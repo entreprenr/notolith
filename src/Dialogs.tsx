@@ -1,0 +1,682 @@
+import { useLayoutEffect, useState, useRef } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { ChevronRight, X } from 'lucide-react'
+import { arrow } from './Sidebar'
+import { TagInput, canonical } from './Book'
+import { emptyFolder, focus, label, moveNote, renameNote, run, shortcut } from './commands'
+import {
+  clean,
+  distinct,
+  folderTag,
+  join,
+  key,
+  metadata,
+  name,
+  parent,
+  parseNote,
+  title,
+  under,
+  validPath,
+  validTag,
+  type Snapshot,
+} from './model'
+import {
+  batch,
+  change,
+  current,
+  dialog,
+  dismiss,
+  ensureSaved,
+  notice,
+  openNote,
+  paths,
+  perform,
+  relocate,
+  resolveConflict,
+  retrySave,
+  select,
+  state,
+  switchLibrary,
+  t,
+  tree,
+  useDesk,
+  type Dialog,
+} from './store'
+import { Settings, Help } from './Settings'
+import { Search, Replace } from './Search'
+import { Viewer } from './Attachments'
+import { label as noteLabel } from './links'
+
+export function Heading({ text }: { text: string }) {
+  return (
+    <div className="line">
+      <h2>{text}</h2>
+      <button type="button" aria-label={t('Close')} onClick={dismiss}>
+        <X />
+      </button>
+    </div>
+  )
+}
+function Menu({ item }: { item: Dialog }) {
+  const { prefs, section, wide } = useDesk()
+  const { path = '', tag = '', chip, directory, kind, position } = item
+  const [copy, setCopy] = useState(kind === 'copy'),
+    [fallback, setFallback] = useState('')
+  const menu = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = menu.current!
+    const rect = element.getBoundingClientRect()
+    element.style.left =
+      Math.max(8, Math.min(position?.x ?? (innerWidth - rect.width) / 2, innerWidth - rect.width - 8)) +
+      'px'
+    element.style.top =
+      Math.max(
+        8,
+        Math.min(position?.y ?? (innerHeight - rect.height) / 2, innerHeight - rect.height - 8),
+      ) + 'px'
+    element.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
+  }, [copy])
+  const folders = tree().get(key(tag))?.folders ?? []
+  const actions = chip
+    ? ['rename', directory ? 'move' : 'remove']
+    : tag
+      ? [
+          'add',
+          'rename',
+          ...(!folders.length || folders.some(emptyFolder) ? ['convert'] : []),
+          ...(folders.length ? ['deleteFolder'] : []),
+        ]
+      : item.section === 'recent'
+        ? ['clear']
+        : item.section === 'all'
+          ? ['add']
+          : path
+            ? [
+                'add',
+                ...(wide ? ['clip'] : []),
+                'pin',
+                'mark',
+                'replace',
+                'rename',
+                'move',
+                'export',
+                'copy',
+                'show',
+                ...(section === 'recent' && item.origin?.closest('nav') ? ['forget'] : []),
+                'delete',
+              ]
+            : []
+  const names: Record<string, string> = {
+    clip: 'Clip to the side',
+    pin: prefs.home === path ? 'Unpin from home' : 'Pin as home',
+    mark:
+      prefs.home === path
+        ? 'Remove earmark and unpin'
+        : prefs.marks.includes(path)
+          ? 'Remove earmark'
+          : 'Earmark',
+    remove: 'Remove',
+    deleteFolder: 'Delete folder',
+    forget: 'Remove from recent notes',
+    clear: 'Clear recent notes',
+    convert: folders.length ? 'Convert to virtual tag' : 'Convert to folder',
+    rename: chip ? 'Rename' : tag ? (folders.length ? 'Rename folder…' : 'Rename tag…') : 'Rename…',
+    move: chip ? 'Move…' : 'Move note…',
+  }
+  async function copyPath(absolute: boolean) {
+    const value = (
+      absolute
+        ? join(
+            state()
+              .root.replace(/^\\\\\?\\/, '')
+              .replaceAll('\\', '/'),
+            path,
+          )
+        : path
+    ).replaceAll('/', navigator.platform.startsWith('Win') ? '\\' : '/')
+    try {
+      await navigator.clipboard.writeText(value)
+      dismiss()
+      notice('Copied')
+    } catch {
+      setFallback(value)
+    }
+  }
+  return (
+    <div
+      id="actions"
+      ref={menu}
+      role="menu"
+      onKeyDown={(event) => {
+        arrow(event)
+        if (copy && ['Escape', 'ArrowLeft'].includes(event.key) && kind !== 'copy') {
+          event.preventDefault()
+          setCopy(false)
+        }
+        if (event.key === 'ArrowRight' && (event.target as HTMLElement).dataset.action === 'copy')
+          setCopy(true)
+      }}
+    >
+      <strong>{tag || title(path) || label(item.section ?? '')}</strong>
+      {copy ? (
+        <>
+          {kind !== 'copy' && (
+            <button onClick={() => setCopy(false)}>← {t('Back to note actions')}</button>
+          )}
+          {['From library folder', 'From system root'].map((text, index) => (
+            <button key={text} onClick={() => void copyPath(!!index)}>
+              {t(text)}
+            </button>
+          ))}
+          {fallback && <input readOnly value={fallback} onFocus={(event) => event.target.select()} />}
+        </>
+      ) : kind === 'references' ? (
+        item.paths?.length ? (
+          item.paths.map((source) => (
+            <button
+              key={source}
+              onClick={() => {
+                dismiss()
+                openNote(source)
+              }}
+            >
+              {noteLabel(source, paths())}
+            </button>
+          ))
+        ) : (
+          <p>{t('No notes link to this attachment.')}</p>
+        )
+      ) : kind === 'property' ? (
+        <>
+          {prefs.properties.map((field) => (
+            <button
+              key={field}
+              onClick={() => {
+                dismiss()
+                requestAnimationFrame(() =>
+                  window.dispatchEvent(new CustomEvent('property', { detail: field })),
+                )
+              }}
+            >
+              {field}
+              {Object.hasOwn(current(path)!.properties, field) && ' ✓'}
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              dismiss()
+              dialog('settings', { tab: 'Properties' })
+            }}
+          >
+            {t('Manage properties…')}
+          </button>
+        </>
+      ) : (
+        actions.map((id) => (
+          <button
+            role="menuitem"
+            key={id}
+            data-action={id}
+            disabled={id === 'clear' && !prefs.recent.length}
+            onClick={() => {
+              if (id === 'copy') return setCopy(true)
+              dismiss()
+              void run(id, item)
+            }}
+          >
+            {names[id] ? t(names[id]) : label(id)}
+            {shortcut(id) && <kbd>{shortcut(id)}</kbd>}
+            {id === 'copy' && <ChevronRight />}
+          </button>
+        ))
+      )}
+    </div>
+  )
+}
+function eligibleRoots(tag: string) {
+  return state().notes.filter(
+    (note) => !parent(note.path) && note.manual.some((value) => key(value) === key(tag)),
+  )
+}
+function destination(tag: string) {
+  let directory = ''
+  let prefix = ''
+  for (const part of tag.split('/')) {
+    prefix = join(prefix, part)
+    const folders = tree().get(key(prefix))?.folders ?? []
+    if (folders.length > 1) return ''
+    directory = folders[0] ?? join(directory, part)
+  }
+  return directory
+}
+async function convert(tag: string, directory: string, move: boolean, eligible: string[]) {
+  if (!validPath(directory)) throw Error(t('Invalid path'))
+  const normalized = folderTag(directory)
+  if (key(normalized) !== key(tag) && tree().has(key(normalized))) throw Error(t('Already exists'))
+  await perform(async () => {
+    const snapshot = await invoke<Snapshot>('scan', { root: state().root, activate: false })
+    if (move) {
+      const latest = Object.entries(snapshot.notes)
+        .filter(
+          ([path, file]) =>
+            !parent(path) && parseNote(path, file.text).manual.some((value) => key(value) === key(tag)),
+        )
+        .map(([path]) => path)
+      if (
+        eligible.length !== latest.length ||
+        eligible.some(
+          (path) => !latest.includes(path) || snapshot.notes[path].text !== current(path)?.text,
+        )
+      )
+        throw Error(t('File changed on disk'))
+      for (const path of eligible) ensureSaved(path)
+    }
+    await change(directory, { kind: 'directory' })
+    if (move)
+      for (const path of eligible) {
+        const target = join(directory, path)
+        await relocate(new Map([[path, target]]), () =>
+          change(path, { kind: 'move', before: current(path)!.text, destination: target }),
+        )
+      }
+  })
+  if (key(normalized) !== key(tag)) await renameTag(tag, normalized)
+}
+async function renameTag(tag: string, value: string) {
+  const changes = state()
+    .notes.filter((note) => note.manual.some((existing) => under(existing, tag)))
+    .map((note) => {
+      const tags = note.manual.map((existing) =>
+        under(existing, tag)
+          ? (existing.startsWith('#') ? '#' : '') +
+            value +
+            clean(existing)
+              .split('/')
+              .slice(tag.split('/').length)
+              .map((part) => '/' + part)
+              .join('')
+          : existing,
+      )
+      return { path: note.path, before: note.text, after: metadata(note.text, 'tags', tags) }
+    })
+  const result = await batch(changes)
+  if (result.skipped.length) throw Error(t('Skipped') + ' ' + result.skipped.join(', '))
+}
+function Action({ item }: { item: Dialog }) {
+  const { kind, path = '', tag = '', directory = '' } = item
+  const { snapshot, prefs, root, section } = useDesk()
+  const [value, setValue] = useState(
+    kind === 'rename' ? title(path) : kind === 'branch' ? directory || tag : '',
+  )
+  const [folder, setFolder] = useState(
+    kind === 'move'
+      ? (item.paths?.[0] ?? (parent(path) ? '' : (Object.keys(snapshot.folders)[0] ?? '')))
+      : kind === 'add' && item.directory === undefined
+        ? '?'
+        : directory,
+  )
+  const [tags, setTags] = useState(kind === 'add' && tag ? [tag] : ([] as string[]))
+  const [input, setInput] = useState(''),
+    [adding, setAdding] = useState(false)
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [move, setMove] = useState(false)
+  const [inventory, setInventory] = useState(snapshot.folders[directory])
+  const [eligible] = useState(() => eligibleRoots(tag).map((note) => note.path))
+  const [initial] = useState(current(path)?.text)
+  const [revision, setRevision] = useState(snapshot.notes[path]?.text)
+  const conflict = state().paused[path] === 'conflict'
+  const danger = ['deleteFolder', 'delete', 'conflict', 'convert'].includes(kind)
+  const names: Record<string, string> = {
+    add: 'Add note',
+    move: 'Move note…',
+    deleteFolder: 'Delete folder',
+    delete: 'Delete note…',
+    branch: directory ? 'Rename folder…' : 'Rename tag…',
+    rename: 'Rename…',
+    conflict: 'Note changed on disk',
+    convert: directory ? 'Convert to virtual tag' : 'Convert to folder',
+  }
+  const submitText: Record<string, string> = {
+    add: 'Create note',
+    move: 'Move',
+    rename: 'Rename',
+    branch: 'Rename',
+    delete: 'Delete',
+    deleteFolder: 'Delete',
+    convert: names.convert,
+  }
+  const target = destination(tag)
+  const directories =
+    item.paths ??
+    ['', ...Object.keys(snapshot.folders)].filter((value) => kind !== 'move' || value !== parent(path))
+  const count = state().notes.filter((note) =>
+    directory ? note.path.startsWith(directory + '/') : note.manual.some((value) => under(value, tag)),
+  ).length
+  async function apply() {
+    if (kind === 'add') {
+      if (!value.trim() || value.includes('/') || !validPath(value.trim() + '.md') || folder === '?')
+        throw Error(t('Invalid name'))
+      const final = distinct([...tags, ...(input.trim() ? [canonical(input)] : [])]).filter(
+        (value) => key(value) !== key(folderTag(folder)),
+      )
+      if (final.some((tag) => !validTag(tag))) throw Error(t('Invalid tag'))
+      const path = join(folder, value.trim() + '.md')
+      await perform(async () => {
+        await change(path, {
+          kind: 'create',
+          text: final.length ? metadata('', 'tags', final) : '',
+          parents: false,
+        })
+      })
+      select(folder ? '#' + folderTag(folder) : tag && final.includes(tag) ? '#' + tag : 'all', path)
+      openNote(path)
+      requestAnimationFrame(() => focus('.cm-content'))
+    }
+    if (kind === 'move') {
+      if (folder === parent(path)) throw Error(t('Missing destination'))
+      await moveNote(path, join(folder, name(path)))
+    }
+    if (kind === 'rename') await renameNote(path, value)
+    if (kind === 'delete')
+      await perform(async () => {
+        ensureSaved(path)
+        await change(path, { kind: 'delete', before: initial })
+      })
+    if (kind === 'deleteFolder' || (kind === 'convert' && directory))
+      await perform(async () => {
+        for (const path of Object.keys(state().drafts))
+          if (path.startsWith(directory + '/')) ensureSaved(path)
+        await change(
+          directory,
+          kind === 'convert'
+            ? { kind: 'removeEmpty' }
+            : { kind: 'deleteDirectory', revision: inventory.revision },
+        )
+      })
+    if (kind === 'convert' && !directory) await convert(tag, target, move, eligible)
+    if (kind === 'branch') {
+      const next = directory ? value : clean(value)
+      const old = directory || tag
+      const sameTag = key(directory ? folderTag(next) : next) === key(tag)
+      if (
+        !validPath(next) ||
+        !validTag(next) ||
+        next === old ||
+        key(next).startsWith(key(old) + '/') ||
+        (!sameTag && tree().has(key(directory ? folderTag(next) : next)))
+      )
+        throw Error(t('Invalid path'))
+      if (directory) {
+        const mapping = new Map(
+          paths()
+            .filter((path) => path.startsWith(directory + '/'))
+            .map((path) => [path, next + path.slice(directory.length)]),
+        )
+        await perform(() =>
+          relocate(mapping, () =>
+            change(directory, {
+              kind: 'moveDirectory',
+              revision: inventory.revision,
+              destination: next,
+            }),
+          ),
+        )
+      } else await renameTag(tag, next)
+      if (section.startsWith('#') && under(section.slice(1), tag))
+        select(
+          '#' + (directory ? folderTag(next) : next) + section.slice(tag.length + 1),
+          state().active,
+        )
+    }
+  }
+  async function submit(operation: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    try {
+      await operation()
+      dismiss()
+    } catch (error) {
+      setError(String(error))
+      setRevision(state().snapshot.notes[path]?.text)
+      setInventory(state().snapshot.folders[directory])
+      setBusy(false)
+    }
+  }
+  return (
+    <form
+      id="noteForm"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (kind !== 'conflict') void submit(apply)
+      }}
+    >
+      <Heading text={t(names[kind])} />
+      {['add', 'branch', 'rename'].includes(kind) && (
+        <label>
+          {t(kind === 'branch' ? 'Name' : 'Title')}
+          <input
+            data-initial
+            required
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            onFocus={(event) => event.target.setSelectionRange(value.lastIndexOf('/') + 1, value.length)}
+          />
+        </label>
+      )}
+      {kind === 'move' && <p>{path}</p>}
+      {['add', 'move'].includes(kind) && (
+        <label>
+          {t('Folder')}
+          <select
+            data-initial={kind === 'move' ? 'yes' : undefined}
+            value={folder}
+            onChange={(event) => setFolder(event.target.value)}
+          >
+            {folder === '?' && (
+              <option disabled value="?">
+                —
+              </option>
+            )}
+            {directories.map((path) => (
+              <option value={path} key={path}>
+                {path || t('Library root')}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {kind === 'add' && (
+        <>
+          <label>{t('Tags')}</label>
+          <div className="tagItems">
+            {tags.map((tag) => (
+              <button
+                className="tagChip"
+                type="button"
+                key={tag}
+                onClick={() => setTags(tags.filter((item) => item !== tag))}
+              >
+                {tag}
+                <X />
+              </button>
+            ))}
+            {adding ? (
+              <TagInput
+                value={input}
+                setValue={setInput}
+                existing={tags}
+                commit={(tag) => setTags([...tags, tag])}
+                cancel={() => setAdding(false)}
+              />
+            ) : (
+              <input aria-label={t('Tags')} value={input} readOnly onFocus={() => setAdding(true)} />
+            )}
+          </div>
+        </>
+      )}
+      {kind === 'branch' && (
+        <p>
+          {directory || tag} → {value} · {count} {t('notes')}
+        </p>
+      )}
+      {kind === 'convert' &&
+        (directory ? (
+          <p>
+            {directory} ·{' '}
+            {t(
+              tree().get(key(tag))?.notes.length
+                ? 'The tag will remain.'
+                : 'No notes use this tag, so it will disappear.',
+            )}
+          </p>
+        ) : (
+          <>
+            <p>
+              {target} → #{folderTag(target)}
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={move}
+                disabled={!eligible.length}
+                onChange={(event) => setMove(event.target.checked)}
+              />
+              {t('Move matching notes from the library root')} ({eligible.length})
+            </label>
+            <p>{t('Notes in subfolders stay where they are.')}</p>
+          </>
+        ))}
+      {kind === 'deleteFolder' && inventory && (
+        <p>
+          {directory} · {inventory.notes} {t('notes')} · {inventory.folders} {t('folders')} ·{' '}
+          {inventory.others} {t('other files')}
+        </p>
+      )}
+      {['delete', 'deleteFolder'].includes(kind) && (
+        <p>
+          {name(root)} / {directory || path}
+          <br />
+          {(directory ? prefs.home.startsWith(directory + '/') : prefs.home === path) && (
+            <strong>{t('Home note')} · </strong>
+          )}
+          {t('Deletion removes the file or folder and all its contents and may sync to colleagues.')}
+        </p>
+      )}
+      {kind === 'conflict' && !conflict && (
+        <>
+          <p>
+            {path} · {state().paused[path]}
+          </p>
+          <button type="button" onClick={() => submit(() => retrySave(path))}>
+            {t('Retry')}
+          </button>
+        </>
+      )}
+      {kind === 'conflict' && conflict && (
+        <>
+          <p>
+            {path} · {t('Autosave paused')}
+          </p>
+          <p>{t('The file changed outside Notolith. Keeping your draft may sync to colleagues.')}</p>
+          {revision !== undefined &&
+            ['Use version on disk', 'Keep my version'].map((text, index) => (
+              <button
+                type="button"
+                key={text}
+                disabled={busy}
+                onClick={() => submit(() => resolveConflict(path, revision, !!index))}
+              >
+                {t(text)}
+              </button>
+            ))}
+        </>
+      )}
+      <div role="alert">{error}</div>
+      <div className="buttons">
+        <button
+          data-initial={danger ? 'yes' : undefined}
+          type="button"
+          disabled={busy}
+          onClick={dismiss}
+        >
+          {t('Cancel')}
+        </button>
+        {kind !== 'conflict' && (
+          <button className="ask" disabled={busy}>
+            {t(submitText[kind])}
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
+function Modal({ item }: { item: Dialog }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const { kind } = item
+  const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
+  const ids: Record<string, string> = {
+    settings: 'preferences',
+    viewer: 'fileViewer',
+    replace: 'replaceDesk',
+    help: 'shortcutHelp',
+  }
+  useLayoutEffect(() => {
+    const element = ref.current!
+    element.showModal()
+    element.querySelector<HTMLElement>('[data-initial]')?.focus()
+    if (menu) element.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
+    return () => element.close()
+  }, [])
+  return (
+    <dialog
+      aria-label={label(kind)}
+      className={menu ? 'popup' : ''}
+      id={ids[kind]}
+      ref={ref}
+      onCancel={(event) => {
+        event.preventDefault()
+        dismiss()
+      }}
+      onClick={(event) => {
+        if (menu && event.target === event.currentTarget) dismiss()
+      }}
+    >
+      {menu ? (
+        <Menu item={item} />
+      ) : kind === 'settings' ? (
+        <Settings initial={item.tab} />
+      ) : kind === 'help' ? (
+        <Help />
+      ) : kind === 'search' ? (
+        <Search />
+      ) : kind === 'replace' ? (
+        <Replace path={item.path!} />
+      ) : kind === 'viewer' ? (
+        <Viewer item={item} />
+      ) : kind === 'libraries' || kind === 'choose' ? (
+        <div onKeyDown={(event) => arrow(event)}>
+          {(item.paths ?? state().roots).map((path) => (
+            <button
+              key={path}
+              className={'result ' + (state().root === path ? 'on' : '')}
+              data-initial={state().root === path ? 'yes' : undefined}
+              onClick={() => {
+                dismiss()
+                if (kind === 'libraries') void switchLibrary(path)
+                else void run(item.tab!, { tag: item.tag, directory: path })
+              }}
+            >
+              {kind === 'libraries' ? name(path) : path}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Action item={item} />
+      )}
+    </dialog>
+  )
+}
+export function Dialogs() {
+  return useDesk().dialogs.map((item, index) => <Modal key={index + item.kind} item={item} />)
+}

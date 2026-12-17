@@ -1,0 +1,108 @@
+import { describe, it, expect } from 'vitest'
+import { branches, folderTag, key, metadata, parseNote, recent, validPath, webAddress } from './model'
+import { anchorRange, headings, links, references, resolve, rewrite, shortest } from './links'
+import { scan, replace } from './matches'
+
+describe('discovery and metadata', () => {
+  it('derives a full path without changing folder spelling', () => {
+    expect(folderTag('Product   Design/Q2 reviews/client')).toBe('ProductDesign/Q2Reviews/client')
+    expect(key('#Café')).toBe(key('cafe\u0301'))
+    const note = parseNote(
+      'Team Work/Plan.md',
+      '---\ntags: [Extra, TeamWork, TeamWork/Alpha]\n---\nplain',
+    )
+    expect(note.tags).toEqual(['TeamWork', 'Extra', 'TeamWork/Alpha'])
+    expect(note.manual).toEqual(['Extra', 'TeamWork', 'TeamWork/Alpha'])
+    const tree = branches([note], ['Team Work', 'TeamWork', 'Empty'])
+    expect(tree.get('teamwork')).toEqual({
+      tag: 'TeamWork',
+      folders: ['Team Work', 'TeamWork'],
+      notes: [note.path],
+    })
+    expect(tree.get('empty')?.notes).toEqual([])
+  })
+  it('preserves the BOM, comments, typed lists, spelling, manual order and Markdown', () => {
+    const text =
+      '\uFEFF---\r\n# retain me\r\ntags: [Test, TeamWork]\r\nList: [true, 3]\r\n---\r\n# Heading\r\n\tExample\r\n'
+    const changed = metadata(text, 'Author', '2026-12-01')
+    expect(changed).toContain('# retain me\r\n')
+    expect(changed).toContain('Author: "2026-12-01"')
+    expect(parseNote('Team Work/A.md', changed).manual).toEqual(['Test', 'TeamWork'])
+    expect(parseNote('Team Work/A.md', changed).body).toBe('# Heading\r\n\tExample\r\n')
+    expect(changed).toContain('List: [ true, 3 ]')
+    expect(changed.startsWith('\uFEFF---\r\n')).toBe(true)
+  })
+  it('adds and removes the final field without serializing the folder', () => {
+    const changed = metadata('Discuss the launch.', 'Author', 'true')
+    expect(changed).toBe('---\nAuthor: "true"\n---\nDiscuss the launch.')
+    expect(metadata(changed, 'Author', null)).toBe('Discuss the launch.')
+    expect(() => metadata('---\ntags: [bad\n---\ntext', 'Source', 'a')).toThrow()
+  })
+  it('deduplicates and discards missing entries before limiting history', () => {
+    const paths = Array.from({ length: 12 }, (_, i) => String(i))
+    expect(recent(['missing', '2', '2', ...paths], paths)).toEqual([
+      '2',
+      '0',
+      '1',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+    ])
+  })
+  it('rejects unsafe paths and credentials', () => {
+    for (const path of ['..', '/Test', 'Attachments/x.md', 'C:\\data', 'a/./b', '../bad', 'a//b'])
+      expect(validPath(path)).toBe(false)
+    expect(webAddress('https://intranet/x?y=1#anchor')).toBe(true)
+    for (const url of ['javascript:alert(1)', 'https://', 'http://user@host', '//example.org'])
+      expect(webAddress(url)).toBe(false)
+  })
+})
+describe('links', () => {
+  it('skips examples and ambiguous references, resolves attachments and deduplicates sources', () => {
+    const source =
+      '`[[Example]]`\n```md\n![[Map.png]]\n```\n![[Map.png|300]] [Plan](Attachments/Work/Map.png) [[Attachments/Work/Map.png]]'
+    const files = ['Attachments/Work/Map.png', 'Attachments/Map/Map.png']
+    expect(links(source).map((link) => resolve(link, 'A.md', files))).toEqual([
+      undefined,
+      files[0],
+      files[0],
+    ])
+    expect(references(files[0], [parseNote('A.md', source)], files)).toHaveLength(1)
+  })
+  it('keeps Markdown labels and Wikilink anchors across a rename', () => {
+    const note = parseNote('Work/Plan.md', '[[Brief#Budget|agreed]] [See](Brief.md#details) `[[Brief]]`')
+    const files = [note.path, 'Work/Brief.md', 'Other/New.md']
+    expect(rewrite(note, files, new Map([['Work/Brief.md', 'Work/New.md']]))).toBe(
+      '[[Work/New#Budget|agreed]] [See](New.md#details) `[[Brief]]`',
+    )
+    expect(shortest('Work/New.md', ['Work/New.md', 'Other/New.md'])).toBe('Work/New')
+  })
+  it('identifies repeated headings by offset, nested anchors and blocks', () => {
+    const body = '## First\n\n#### Second\n\nTask ^id\n\n## First\n\n```\n## Skip\n```'
+    expect(headings(body).map((item) => item.text)).toEqual(['First', 'Second', 'First'])
+    expect(anchorRange(body, ['First', 'Second'])?.from).toBe(body.indexOf('####'))
+    expect(anchorRange(body, ['^id'])?.from).toBe(body.indexOf('Task'))
+  })
+})
+describe('replacement snapshots', () => {
+  const prefix = '---\ntags: [a]\n---\n'
+  const notes = [{ path: 'A.md', prefix, body: 'A.a\naaa', before: prefix + 'A.a\naaa' }]
+  it('treats regular search and replacement literally', () => {
+    const [row] = scan({ query: 'a.', regex: false, notes })
+    expect(replace(row, '$&', false).after).toBe(prefix + '$&a\naaa')
+  })
+  it('expands regex groups once, with Unicode and multiline anchors', () => {
+    const [row] = scan({ query: '^(?<first>a)(a)', regex: true, notes })
+    expect(replace(row, '$<first>-$2-$$-$&', true).after).toBe(prefix + 'A.a\na-a-$-aaa')
+    expect(() => scan({ query: '(', regex: true, notes })).toThrow()
+  })
+  it('enumerates zero-width occurrences once', () => {
+    const [row] = scan({ query: '(?=a)', regex: true, notes })
+    expect(row.matches).toHaveLength(4)
+    expect(replace(row, 'a', true).after).toBe(prefix + 'A.aa\naaaaaa')
+  })
+})

@@ -1,0 +1,33 @@
+# Project instructions
+
+## Code Style
+
+1. Always write human-readable and easy to understand code.
+2. Do not add comments inside a method, unless you're doing something that must be explained. Otherwise, if a comment 
+   would be needed, then create another method.
+3. Use longer variable names rather than abbreviations, e.g., "transaction" instead of "tx".
+
+## Skills
+
+Skills are located in `.agents/skills/`.
+
+## Feature development
+
+Feature specifications are located in `.agents/specs/`.
+
+When implementing a feature:
+1. Read the corresponding `spec.md`.
+2. Inspect the relevant existing code.
+3. Follow established architectural conventions.
+4. Implement all functional requirements.
+5. Add or update automated tests.
+6. Verify the acceptance criteria.
+
+For complex features:
+- Create a `plan.md` beside the specification.
+- Break implementation into small, verifiable steps.
+- Update the plan as implementation progresses.
+
+Do not silently change requirements.
+Report ambiguities or conflicts before making
+significant design decisions.

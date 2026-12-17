@@ -1,0 +1,273 @@
+import { useEffect, useRef, useState, useMemo } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import {
+  ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  File,
+  FileImage,
+  FileText,
+  Link,
+  Link2Off,
+  Minus,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react'
+import { dialog, dismiss, lang, patch, state, t, useDesk, type Dialog } from './store'
+import { name, parent } from './model'
+import { referenceIndex } from './links'
+import { image, loadImage, openFile } from './markdown'
+import { arrow } from './Sidebar'
+import { date } from './Book'
+import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import type { PDFDocumentProxy } from 'pdfjs-dist'
+
+export function Attachments() {
+  const { snapshot, notes } = useDesk()
+  const [query, setQuery] = useState(''),
+    [order, setOrder] = useState('name'),
+    [direction, setDirection] = useState(1)
+  const attachments = snapshot.attachments
+  const files = Object.keys(attachments)
+    .filter((path) => path.toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => {
+      const compare =
+        order === 'name'
+          ? name(a).localeCompare(name(b), lang())
+          : order === 'size'
+            ? attachments[a].size - attachments[b].size
+            : (attachments[a].modified ?? 0) - (attachments[b].modified ?? 0)
+      return direction * (compare || a.localeCompare(b))
+    })
+  const indexByPath = useMemo(
+    () => referenceIndex(notes, [...Object.keys(snapshot.notes), ...Object.keys(attachments)]),
+    [notes, snapshot],
+  )
+  return (
+    <>
+      <div id="fileBar" data-tauri-drag-region>
+        <button id="backToNotes" onClick={() => patch({ files: false })} title={t('Back to notes')}>
+          <ChevronLeft />
+          <span>{t('Back to notes')}</span>
+        </button>
+        <strong>{t('Attachments')}</strong>
+        <label>
+          <Search />
+          <input
+            type="search"
+            id="fileFilter"
+            aria-label={t('Filter files…')}
+            placeholder={t('Filter files…')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      </div>
+      <section>
+        <div id="fileBrowser">
+          <table id="fileTable">
+            <colgroup>
+              {['typeCol', '', 'dateCol', 'sizeCol', 'linkCol'].map((value) => (
+                <col key={value} className={value} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                <th>{files.length}</th>
+                {['name', 'modified', 'size'].map((id, index) => (
+                  <th
+                    key={id}
+                    aria-sort={id !== order ? 'none' : direction === 1 ? 'ascending' : 'descending'}
+                  >
+                    <button
+                      onClick={() => {
+                        setOrder(id)
+                        setDirection(id === order ? -direction : 1)
+                      }}
+                    >
+                      {t(['Name', 'Modified', 'Size'][index])}
+                      <ArrowDown />
+                    </button>
+                  </th>
+                ))}
+                <th>{t('Links')}</th>
+              </tr>
+            </thead>
+            <tbody
+              onKeyDown={(event) => {
+                arrow(event, '[data-file]')
+                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft')
+                  (event.target as HTMLElement)
+                    .closest('tr')
+                    ?.querySelector<HTMLButtonElement>(
+                      event.key === 'ArrowRight' ? '[data-refs]' : '[data-file]',
+                    )
+                    ?.focus()
+              }}
+            >
+              {files.map((path, index) => {
+                const sources = (indexByPath.get(path) ?? []).map((note) => note.path)
+                const { size, modified } = attachments[path]
+                const description = sources.length + ' ' + t('notes')
+                return (
+                  <tr
+                    key={path}
+                    onClick={(event) => {
+                      event.currentTarget.querySelector('button')?.focus()
+                      openFile(path)
+                    }}
+                  >
+                    <td>
+                      {image(path) ? <FileImage /> : path.endsWith('.txt') ? <FileText /> : <File />}
+                    </td>
+                    <td>
+                      <button tabIndex={index ? -1 : 0} data-file title={path}>
+                        {name(path)}
+                        <span>{parent(path).split('/').slice(1).join('/')}</span>
+                      </button>
+                    </td>
+                    <td>{date(modified)}</td>
+                    <td>
+                      {new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }).format(
+                        size > 1024 ? size / 1024 : size,
+                      )}{' '}
+                      {size > 1024 ? 'KB' : 'B'}
+                    </td>
+                    <td>
+                      <button
+                        data-refs
+                        className={sources.length ? '' : 'unused'}
+                        aria-label={description}
+                        title={description}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          dialog('references', {
+                            path,
+                            paths: sources,
+                            position: { x: event.clientX, y: event.clientY },
+                          })
+                        }}
+                      >
+                        {sources.length ? <Link /> : <Link2Off />}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {!files.length && <p className="empty">{t(query ? 'No matching files' : 'No attachments')}</p>}
+        </div>
+      </section>
+    </>
+  )
+}
+export function Viewer({ item }: { item: Dialog }) {
+  const path = item.path!
+  const [scale, setScale] = useState(1),
+    [page, setPage] = useState(item.page || 1),
+    [text, setText] = useState('')
+  const [pdf, setPdf] = useState<PDFDocumentProxy>()
+  const surface = useRef<HTMLDivElement>(null)
+  const plain = /\.txt$/i.test(path)
+  useEffect(() => {
+    let disposed = false
+    let document: PDFDocumentProxy | undefined
+    async function open() {
+      if (image(path)) {
+        const element = new Image()
+        surface.current!.append(element)
+        return loadImage(element, path)
+      }
+      const data = await invoke<ArrayBuffer>('attachment', { root: state().root, path })
+      if (plain) return setText(new TextDecoder().decode(data))
+      const library = await import('pdfjs-dist')
+      library.GlobalWorkerOptions.workerSrc = worker
+      document = await library.getDocument({ data }).promise
+      if (disposed) return document.destroy()
+      setPdf(document)
+      setPage((value) => Math.min(Math.max(value, 1), document!.numPages))
+    }
+    void open().catch((error) => setText(String(error)))
+    return () => {
+      disposed = true
+      void document?.destroy()
+    }
+  }, [path])
+  useEffect(() => {
+    if (!pdf) return
+    let stopped = false
+    void pdf
+      .getPage(page)
+      .then(async (value) => {
+        const canvas = document.createElement('canvas')
+        const viewport = value.getViewport({ scale: 1.6 })
+        canvas.width = viewport.width
+        canvas.height = viewport.height
+        await value.render({ canvas, viewport }).promise
+        if (!stopped) surface.current?.replaceChildren(canvas)
+      })
+      .catch((error) => {
+        if (!stopped) setText(String(error))
+      })
+    function keys(event: KeyboardEvent) {
+      if (event.key === 'ArrowLeft') setPage(Math.max(1, page - 1))
+      if (event.key === 'ArrowRight') setPage(Math.min(pdf!.numPages, page + 1))
+    }
+    window.addEventListener('keydown', keys)
+    return () => {
+      stopped = true
+      window.removeEventListener('keydown', keys)
+    }
+  }, [page, pdf])
+  return (
+    <>
+      <div id="fileHead">
+        <h2>{name(path)}</h2>
+        <button data-initial aria-label={t('Close')} onClick={dismiss}>
+          <X />
+        </button>
+      </div>
+      <div id="fileSurface">
+        <div id="fileCanvas">
+          <div className="preview" style={{ width: scale * 100 + '%' }} ref={surface}>
+            {text && <pre>{text}</pre>}
+          </div>
+        </div>
+      </div>
+      <div id="fileTools">
+        {pdf && (
+          <div>
+            <button disabled={page <= 1} aria-label={t('Previous')} onClick={() => setPage(page - 1)}>
+              <ChevronLeft />
+            </button>
+            {page} / {pdf.numPages}
+            <button
+              disabled={page >= pdf.numPages}
+              aria-label={t('Next')}
+              onClick={() => setPage(page + 1)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        )}
+        {!plain && (
+          <div>
+            <button
+              aria-label={t('Zoom out')}
+              disabled={scale <= 0.25}
+              onClick={() => setScale(scale - 0.25)}
+            >
+              <Minus />
+            </button>
+            {scale * 100}%
+            <button aria-label={t('Zoom in')} onClick={() => setScale(scale + 0.25)}>
+              <Plus />
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  )
+}

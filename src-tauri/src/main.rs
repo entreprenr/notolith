@@ -1,0 +1,271 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod assistant;
+mod index;
+mod library;
+
+use library::{Change, Info, Snapshot};
+use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
+
+#[derive(Default)]
+struct Desk {
+    active: Mutex<Option<(PathBuf, RecommendedWatcher)>>,
+}
+type Result<T> = std::result::Result<T, String>;
+fn message(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+fn storage(app: &AppHandle) -> Result<PathBuf> {
+    let folder = app.path().app_data_dir().map_err(message)?;
+    fs::create_dir_all(&folder).map_err(message)?;
+    Ok(folder)
+}
+fn database(app: &AppHandle, root: &str) -> Result<PathBuf> {
+    Ok(storage(app)?.join(format!("{}.sqlite", blake3::hash(root.as_bytes()).to_hex())))
+}
+impl Desk {
+    fn with_library<T>(&self, root: &str, work: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
+        let guard = self.active.lock().map_err(message)?;
+        let (current, _) = guard.as_ref().ok_or("No active library")?;
+        if current != Path::new(root) {
+            return Err("Library changed".into());
+        }
+        work(current)
+    }
+}
+fn registry(app: &AppHandle) -> Result<PathBuf> {
+    Ok(storage(app)?.join("libraries.json"))
+}
+#[tauri::command]
+fn libraries(app: AppHandle) -> Result<Vec<String>> {
+    let path = registry(&app)?;
+    if !path.exists() {
+        return Ok(vec![]);
+    }
+    serde_json::from_slice(&fs::read(path).map_err(message)?).map_err(message)
+}
+#[tauri::command]
+async fn configure(app: AppHandle, remove: Option<String>) -> Result<Vec<String>> {
+    let mut paths = libraries(app.clone())?;
+    if let Some(root) = remove {
+        paths.retain(|entry| entry != &root);
+        let state = app.state::<Desk>();
+        let mut guard = state.active.lock().map_err(message)?;
+        if guard
+            .as_ref()
+            .is_some_and(|(path, _)| path == Path::new(&root))
+        {
+            *guard = None;
+        }
+    } else if let Some(folder) = app.dialog().file().blocking_pick_folder() {
+        let path = folder
+            .into_path()
+            .map_err(message)?
+            .canonicalize()
+            .map_err(message)?;
+        if storage(&app)?
+            .canonicalize()
+            .map_err(message)?
+            .starts_with(&path)
+        {
+            return Err("Library includes application data".into());
+        }
+        let root = path
+            .into_os_string()
+            .into_string()
+            .map_err(|_| "Invalid path")?;
+        if !paths.contains(&root) {
+            paths.push(root);
+        }
+    }
+    let path = registry(&app)?;
+    let before = fs::read_to_string(&path).ok();
+    library::atomic_write(
+        &path,
+        &serde_json::to_vec(&paths).map_err(message)?,
+        before.as_deref(),
+    )
+    .map_err(message)?;
+    Ok(paths)
+}
+#[tauri::command]
+async fn scan(
+    app: AppHandle,
+    desk: State<'_, Desk>,
+    root: String,
+    activate: bool,
+) -> Result<Snapshot> {
+    if activate {
+        if !libraries(app.clone())?.contains(&root) {
+            return Err("Unknown library".into());
+        }
+        let handle = app.clone();
+        let mut watcher =
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                if !matches!(
+                    event,
+                    Ok(notify::Event {
+                        kind: notify::EventKind::Access(_),
+                        ..
+                    })
+                ) {
+                    let _ = handle.emit("library-change", ());
+                }
+            })
+            .map_err(message)?;
+        watcher
+            .watch(Path::new(&root), RecursiveMode::Recursive)
+            .map_err(message)?;
+        *desk.active.lock().map_err(message)? = Some((PathBuf::from(&root), watcher));
+    }
+    desk.with_library(&root, |path| {
+        let mut snapshot = library::scan(path).map_err(message)?;
+        if let Err(error) = index::refresh(&database(&app, &root)?, &snapshot) {
+            snapshot.errors.push(message(error));
+        }
+        Ok(snapshot)
+    })
+}
+#[tauri::command]
+async fn search(
+    app: AppHandle,
+    desk: State<'_, Desk>,
+    root: String,
+    query: String,
+) -> Result<Vec<String>> {
+    desk.with_library(&root, |_| {
+        index::search(&database(&app, &root)?, query).map_err(message)
+    })
+}
+#[tauri::command]
+async fn change(
+    desk: State<'_, Desk>,
+    root: String,
+    path: String,
+    change: Change,
+) -> Result<Option<Info>> {
+    desk.with_library(&root, |folder| {
+        library::change(folder, &path, change).map_err(|error| format!("{path}: {error}"))
+    })
+}
+#[tauri::command]
+async fn attachment(
+    desk: State<'_, Desk>,
+    root: String,
+    path: String,
+) -> Result<tauri::ipc::Response> {
+    desk.with_library(&root, |folder| {
+        let file = library::resolve(folder, &path, true).map_err(message)?;
+        Ok(tauri::ipc::Response::new(fs::read(file).map_err(message)?))
+    })
+}
+#[tauri::command]
+async fn show_file(
+    app: AppHandle,
+    desk: State<'_, Desk>,
+    root: String,
+    path: String,
+    open: bool,
+) -> Result<()> {
+    desk.with_library(&root, |folder| {
+        let file = library::resolve(folder, &path, open).map_err(message)?;
+        if !file.is_file() {
+            return Err("Missing file".into());
+        }
+        if open {
+            return app
+                .opener()
+                .open_path(file.to_string_lossy(), None::<&str>)
+                .map_err(message);
+        }
+        app.opener()
+            .reveal_item_in_dir(&file)
+            .or_else(|_| {
+                app.opener()
+                    .open_path(file.parent().unwrap().to_string_lossy(), None::<&str>)
+            })
+            .map_err(message)
+    })
+}
+#[tauri::command]
+async fn recover(app: AppHandle, text: String) -> Result<String> {
+    use io::Write;
+    let directory = storage(&app)?.join("recovery");
+    fs::create_dir_all(&directory).map_err(message)?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix("Notolith-")
+        .suffix(".md")
+        .tempfile_in(directory)
+        .map_err(message)?;
+    temporary.write_all(text.as_bytes()).map_err(message)?;
+    temporary.as_file().sync_all().map_err(message)?;
+    let (_, path) = temporary.keep().map_err(message)?;
+    Ok(path.file_name().unwrap().to_string_lossy().into_owned())
+}
+#[tauri::command]
+fn reveal_copy(app: AppHandle, name: String) -> Result<()> {
+    let path = library::resolve(&storage(&app)?.join("recovery"), &name, false).map_err(message)?;
+    app.opener().reveal_item_in_dir(path).map_err(message)
+}
+#[tauri::command]
+async fn export_pdf(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<()> {
+    use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogKind};
+    if let Some(file) = app
+        .dialog()
+        .file()
+        .set_file_name(name)
+        .add_filter("PDF", &["pdf"])
+        .blocking_save_file()
+    {
+        let path = file.into_path().map_err(message)?.with_extension("pdf");
+        let mut temporary = tempfile::NamedTempFile::new_in(path.parent().ok_or("Invalid path")?)
+            .map_err(message)?;
+        std::io::Write::write_all(&mut temporary, &bytes).map_err(message)?;
+        if path.exists() {
+            if app
+                .dialog()
+                .message(format!("Replace / Ersetzen? {}", path.display()))
+                .kind(MessageDialogKind::Warning)
+                .buttons(MessageDialogButtons::OkCancel)
+                .blocking_show()
+            {
+                temporary.persist(path).map_err(message)?;
+            }
+        } else {
+            temporary.persist_noclobber(path).map_err(message)?;
+        }
+    }
+    Ok(())
+}
+fn main() {
+    tauri::Builder::default()
+        .manage(Desk::default())
+        .manage(assistant::Assistant::default())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            assistant::permission,
+            assistant::provider,
+            libraries,
+            configure,
+            scan,
+            search,
+            change,
+            attachment,
+            show_file,
+            recover,
+            reveal_copy,
+            export_pdf
+        ])
+        .run(tauri::generate_context!())
+        .expect("Could not start Notolith");
+}

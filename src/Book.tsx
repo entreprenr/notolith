@@ -1,0 +1,530 @@
+import { useLayoutEffect, useRef, useState, Fragment, useMemo } from 'react'
+import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, X } from 'lucide-react'
+import { Editor } from './Editor'
+import { headings, label, references } from './links'
+import { clean, join, key, metadata, parent, title, validTag, type Note } from './model'
+import { context, drag, external, hint, renameNote, run, tagNote } from './commands'
+import {
+  current,
+  dialog,
+  edit,
+  files,
+  lang,
+  listing,
+  notice,
+  openNote,
+  patch,
+  paths,
+  preference,
+  state,
+  t,
+  tree,
+  turn,
+  useDesk,
+} from './store'
+import { jump, renderMarkdown } from './markdown'
+import { Chat } from './assistant'
+
+export function canonical(tag: string) {
+  let path = ''
+  const branches = tree()
+  for (const part of clean(tag).split('/')) {
+    path = join(path, part)
+    path = branches.get(key(path))?.tag ?? path
+  }
+  return path
+}
+export function TagInput({
+  existing,
+  commit,
+  cancel,
+  value,
+  setValue,
+}: {
+  existing: string[]
+  commit: (tag: string) => void
+  cancel: () => void
+  value: string
+  setValue: (value: string) => void
+}) {
+  const [index, setIndex] = useState(-1)
+  const options = [...tree().values()].filter(
+    (item) => !existing.some((tag) => key(tag) === key(item.tag)) && key(item.tag).includes(key(value)),
+  )
+  const add = validTag(clean(value)) && !tree().has(key(value))
+  function accept(tag: string) {
+    if (!validTag(clean(tag)) || existing.some((value) => key(value) === key(tag))) return
+    commit(canonical(tag))
+    setIndex(-1)
+    setValue('')
+  }
+  return (
+    <div className="tagEditor">
+      <input
+        autoFocus
+        aria-label={t('Add tag')}
+        placeholder={t('Add tag')}
+        value={value}
+        onChange={(event) => {
+          setIndex(-1)
+          setValue(event.target.value)
+        }}
+        onBlur={cancel}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            cancel()
+          }
+          if (event.key === 'Enter' || event.key === ',') {
+            event.preventDefault()
+            accept(options[index]?.tag ?? value)
+          }
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            setIndex(
+              Math.max(-1, Math.min(options.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1))),
+            )
+          }
+        }}
+      />
+      {(!!options.length || add) && (
+        <div id="tagChoices" role="listbox" onMouseDown={(event) => event.preventDefault()}>
+          {options.map((item, position) => (
+            <div
+              role="option"
+              key={item.tag}
+              aria-selected={position === index}
+              onClick={() => accept(item.tag)}
+            >
+              {item.folders.length ? <Folder /> : <Tag />}
+              {item.tag}
+            </div>
+          ))}
+          {add && (
+            <div role="option" onClick={() => accept(value)}>
+              <Plus />
+              {t('Create')} {clean(value)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+function Tags({ note }: { note: Note }) {
+  const [adding, setAdding] = useState(false),
+    [value, setValue] = useState('')
+  return (
+    <div className="tags">
+      <div className="tagItems">
+        {note.tags.map((tag) => {
+          const folder = tag === note.folder
+          const description = t(folder ? 'Folder' : 'Tag') + ' ' + tag
+          return (
+            <button
+              className="tagChip"
+              key={tag}
+              aria-label={description}
+              title={folder ? parent(note.path) : description}
+              data-path={note.path}
+              data-chip="yes"
+              data-tag={tag}
+              data-directory={folder ? parent(note.path) : undefined}
+              onClick={(event) => context(event.currentTarget)}
+            >
+              {folder ? <Folder /> : <Tag />}
+              <span>{tag}</span>
+            </button>
+          )
+        })}
+        {adding && (
+          <TagInput
+            value={value}
+            setValue={setValue}
+            existing={note.tags}
+            cancel={() => {
+              setAdding(false)
+              setValue('')
+            }}
+            commit={(tag) => {
+              tagNote(note.path, tag)
+              setAdding(false)
+            }}
+          />
+        )}
+      </div>
+      <button className="addTag" {...hint('tag')} onClick={() => setAdding(true)}>
+        <Plus />
+      </button>
+    </div>
+  )
+}
+function Outline({ note }: { note: Note }) {
+  const items = useMemo(() => headings(note.body).filter((item) => item.level > 1), [note.body])
+  type Entry = (typeof items)[number] & { children: Entry[] }
+  const roots: Entry[] = [],
+    stack: Entry[] = []
+  for (const item of items) {
+    while (stack.length && stack.at(-1)!.level >= item.level) stack.pop()
+    const entry = { ...item, children: [] }
+    const siblings = stack.at(-1)?.children ?? roots
+    siblings.push(entry)
+    stack.push(entry)
+  }
+  function list(entries: Entry[]): React.ReactNode {
+    return (
+      <ol>
+        {entries.map((item) => (
+          <li key={item.start}>
+            <button onClick={() => jump(item.start)}>{item.text}</button>
+            {item.children.length > 0 && list(item.children)}
+          </li>
+        ))}
+      </ol>
+    )
+  }
+  return (
+    <div className="detailGroup outline">
+      <div className="detailLabel">{t('Table of contents')}</div>
+      {roots.length ? list(roots) : <p>{t('No headings yet')}</p>}
+    </div>
+  )
+}
+export function date(value?: number | null) {
+  return value == null
+    ? t('Unavailable')
+    : new Date(value).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' })
+}
+function Properties({ note }: { note: Note }) {
+  const editing = useDesk((store) => store.property)
+  const setEditing = (property: string) => patch({ property })
+  const info = state().snapshot.notes[note.path]
+  useLayoutEffect(() => {
+    function activate(event: Event) {
+      const field = (event as CustomEvent).detail
+      setEditing(field)
+    }
+    window.addEventListener('property', activate)
+    return () => window.removeEventListener('property', activate)
+  }, [])
+  return (
+    <div className="detailGroup fields">
+      <div className="detailLabel">
+        {t('Properties')}
+        <button className="addField" {...hint('property')} onClick={() => run('property')}>
+          <Plus />
+        </button>
+      </div>
+      <dl className="fileDetails">
+        {[...new Set([...Object.keys(note.properties), editing])].filter(Boolean).map((field) => {
+          const value = note.properties[field] ?? ''
+          const parts = value.split(/((?:https?:\/\/|www\.)[^\s<>"']*[^\s<>"',.!?:;)\]])/gi)
+          return (
+            <Fragment key={field}>
+              <dt>{field}</dt>
+              <dd>
+                {note.structured.has(field) ? (
+                  value
+                ) : editing === field ? (
+                  <textarea
+                    autoFocus
+                    aria-label={field}
+                    value={value}
+                    onChange={(event) => {
+                      try {
+                        edit(note.path, metadata(note.text, field, event.target.value || null))
+                      } catch (error) {
+                        notice(error)
+                      }
+                    }}
+                    onBlur={() => {
+                      setEditing('')
+                    }}
+                  />
+                ) : parts.length > 1 ? (
+                  <>
+                    {parts.map((part, index) =>
+                      index % 2 ? (
+                        <button
+                          className="link"
+                          key={index}
+                          onClick={() => external(/^www\./i.test(part) ? 'https://' + part : part)}
+                        >
+                          {part}
+                        </button>
+                      ) : (
+                        part
+                      ),
+                    )}
+                    <button
+                      aria-label={t('Edit')}
+                      onClick={() => {
+                        setEditing(field)
+                      }}
+                    >
+                      <PenLine />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="value"
+                    onClick={() => {
+                      setEditing(field)
+                    }}
+                  >
+                    {value || '—'}
+                  </button>
+                )}
+              </dd>
+            </Fragment>
+          )
+        })}
+        <dt>{t('Created')}</dt>
+        <dd>{date(info?.created)}</dd>
+        <dt>{t('Modified')}</dt>
+        <dd>{date(info?.modified)}</dd>
+      </dl>
+    </div>
+  )
+}
+function Details({ note }: { note: Note }) {
+  const { notes, snapshot } = useDesk()
+  const incoming = useMemo(() => references(note.path, notes, files()), [notes, snapshot, note.path])
+  return (
+    <>
+      {!!incoming.length && (
+        <div className="detailGroup backlinks">
+          <div className="detailLabel">{t('Backlinks')}</div>
+          {incoming.map((item) => (
+            <button
+              key={item.path}
+              onClick={() => {
+                openNote(item.path)
+                requestAnimationFrame(() =>
+                  document.querySelector<HTMLButtonElement>('.noteTitle')?.focus(),
+                )
+              }}
+            >
+              <Link />
+              {label(item.path, paths())}
+            </button>
+          ))}
+        </div>
+      )}
+      <Properties note={note} />
+    </>
+  )
+}
+function Title({ path }: { path: string }) {
+  const [editing, setEditing] = useState(false),
+    [error, setError] = useState('')
+  const busy = useRef(false)
+  async function save(value: string, blur: boolean) {
+    if (busy.current) return
+    busy.current = true
+    try {
+      await renameNote(path, value)
+      setEditing(false)
+    } catch (error) {
+      if (blur) {
+        setEditing(false)
+        notice(error)
+      } else setError(String(error))
+    } finally {
+      busy.current = false
+    }
+  }
+  return (
+    <h1>
+      {editing ? (
+        <>
+          <input
+            className="titleField"
+            aria-label={t('Title')}
+            defaultValue={title(path)}
+            autoFocus
+            onFocus={(event) => event.target.select()}
+            onBlur={(event) => void save(event.target.value, true)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void save(event.currentTarget.value, false)
+              }
+              if (event.key === 'Escape') {
+                event.stopPropagation()
+                setEditing(false)
+              }
+            }}
+          />
+          {error && <span role="alert">{error}</span>}
+        </>
+      ) : (
+        <button
+          className="noteTitle"
+          draggable
+          onDragStart={(event) => drag(event, path)}
+          onClick={() => {
+            setEditing(true)
+            setError('')
+          }}
+        >
+          {title(path)}
+        </button>
+      )}
+    </h1>
+  )
+}
+export function Sheet({ note }: { note?: Note }) {
+  const body = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (note) body.current?.replaceChildren(renderMarkdown(note.body, note.path))
+  }, [note?.text, note?.path])
+  return (
+    <div
+      className={'sideSheet ' + (!note ? 'chat' : '')}
+      onContextMenu={(event) => event.stopPropagation()}
+    >
+      <svg className="wireClip" viewBox="0 0 30 88">
+        <path
+          d="M5 24V11Q5 1 15 1T25 11V70Q25 85 15 85T5 70V31Q5 22 13 22T20 31V65"
+          fill="none"
+          stroke="#898d89"
+          strokeWidth="4"
+        />
+      </svg>
+      <div className="sheetBar">
+        {t(note ? 'Read-only' : 'Conversation')}
+        <button aria-label={t(note ? 'Unclip note' : 'Close chat')} onClick={() => patch({ clip: '' })}>
+          <X />
+        </button>
+      </div>
+      {note ? (
+        <div className="paper clipText">
+          <h1>{title(note.path)}</h1>
+          <div ref={body} />
+        </div>
+      ) : (
+        <Chat />
+      )}
+    </div>
+  )
+}
+export function Book() {
+  const { wide, active, root, prefs, section, paused, clip } = useDesk()
+  const note = current()
+  const paper = useRef<HTMLDivElement>(null)
+  const touch = useRef<{ x: number; y: number; time: number } | null>(null)
+  useLayoutEffect(() => {
+    if (paper.current) paper.current.scrollTop = prefs.positions[active] ?? 0
+  }, [active, root])
+  if (!note)
+    return (
+      <section>
+        <article className="empty">
+          <div>
+            <BookOpen size={42} />
+            <h1>
+              {!root
+                ? 'Notolith'
+                : section === 'recent'
+                  ? t('No recent notes')
+                  : section === 'marks'
+                    ? t('No earmarked notes')
+                    : t('No notes')}
+            </h1>
+            {!root && <p>{t('Open a folder of Markdown notes.')}</p>}
+            <button
+              className="ask"
+              onClick={() => (root ? run('add') : dialog('settings', { tab: 'Libraries' }))}
+            >
+              <Plus />
+              {t(root ? 'Add note' : 'Add library')}
+            </button>
+          </div>
+        </article>
+      </section>
+    )
+  const marked = prefs.marks.includes(active),
+    home = prefs.home === active
+  const content = (
+    <>
+      <div
+        ref={paper}
+        className="paper reading"
+        onScroll={(event) => {
+          const position = event.currentTarget.scrollTop
+          if (state().active === active && position !== prefs.positions[active])
+            preference({ positions: { ...state().prefs.positions, [active]: position } })
+        }}
+      >
+        <Title path={active} />
+        {note.invalid && <div role="alert">{t('Invalid YAML')}</div>}
+        {paused[active] && (
+          <div role="alert">
+            {t('Autosave paused')}{' '}
+            <button onClick={() => dialog('conflict', { path: active })}>{t('Resolve')}</button>
+          </div>
+        )}
+        {!wide && <Tags note={note} />}
+        <Editor note={note} />
+        {!wide && <Details note={note} />}
+      </div>
+      <div className="number">{listing().indexOf(active) + 1}</div>
+      <button
+        className={'mark ' + (home ? 'home' : marked ? 'yes' : '')}
+        aria-pressed={marked}
+        {...hint('ribbon', t(home ? 'Remove earmark and unpin' : marked ? 'Remove earmark' : 'Earmark'))}
+        onClick={() => run('ribbon')}
+      >
+        {home && <Pin />}
+      </button>
+    </>
+  )
+  return (
+    <section>
+      <article
+        key={active}
+        data-path={active}
+        className={!wide && clip === 'chat' ? 'covered' : ''}
+        onTouchStart={(event) => {
+          const point = event.touches[0]
+          touch.current =
+            event.touches.length === 1 &&
+            point.clientX > 24 &&
+            point.clientX < innerWidth - 24 &&
+            !(event.target as HTMLElement).closest('input,button,textarea,.sideSheet,.cm-focused')
+              ? { x: point.clientX, y: point.clientY, time: Date.now() }
+              : null
+        }}
+        onTouchCancel={() => (touch.current = null)}
+        onTouchEnd={(event) => {
+          const start = touch.current,
+            point = event.changedTouches[0]
+          touch.current = null
+          if (!start || Date.now() - start.time > 500 || !getSelection()?.isCollapsed) return
+          const distance = point.clientX - start.x
+          if (Math.abs(distance) > Math.max(72, 2 * Math.abs(point.clientY - start.y)))
+            turn(distance < 0 ? 1 : -1)
+        }}
+      >
+        {content}
+        {!wide && clip === 'chat' && <Sheet />}
+      </article>
+      {wide && (
+        <article className={'details ' + (clip ? 'covered' : '')} data-path={active}>
+          <div key={active} className="paper" inert={!!clip}>
+            <div className="detailGroup">
+              <div className="detailLabel">{t('Tags')}</div>
+              <Tags note={note} />
+            </div>
+            <Outline note={note} />
+            <Details note={note} />
+          </div>
+          <div className="number">&nbsp;</div>
+          {clip && <Sheet key={clip} note={current(clip)} />}
+        </article>
+      )}
+    </section>
+  )
+}

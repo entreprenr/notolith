@@ -1,0 +1,514 @@
+import { create } from 'zustand'
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import {
+  branches,
+  defaults,
+  key,
+  parseNote,
+  recent,
+  title,
+  type Snapshot,
+  type Preferences,
+  type Note,
+  type Info,
+} from './model'
+import { rewrite } from './links'
+import { german } from './de'
+
+export const native = isTauri()
+export const mac = /Mac/.test(navigator.platform)
+export const narrow = matchMedia('(max-width:680px), (orientation:landscape) and (max-width:920px)')
+export const landscape = matchMedia('(orientation:landscape)')
+export function read<T>(id: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(id) ?? 'null') ?? fallback
+  } catch {
+    return fallback
+  }
+}
+export const preferences = (root: string): Preferences => ({
+  ...defaults(),
+  ...read('preferences:' + root, {}),
+})
+type Draft = { base: string; text: string }
+type Target = { path?: string; tag?: string; directory?: string; chip?: boolean; section?: string }
+export type Dialog = Target & {
+  kind: string
+  tab?: string
+  paths?: string[]
+  page?: number
+  origin?: HTMLElement
+  position?: { x: number; y: number }
+}
+type General = {
+  language: string
+  automatic: boolean
+  bindings: Record<string, string>
+  provider: string
+}
+const empty: Snapshot = { notes: {}, attachments: {}, folders: {}, errors: [] }
+type State = {
+  roots: string[]
+  root: string
+  snapshot: Snapshot
+  notes: Note[]
+  prefs: Preferences
+  general: General
+  drafts: Record<string, Draft>
+  paused: Record<string, string>
+  dialogs: Dialog[]
+  section: string
+  active: string
+  property: string
+  clip: string
+  files: boolean
+  closed: boolean
+  full: boolean
+  wide: boolean
+  notice: string
+  recovery: string
+  version: string
+  ready: boolean
+  connected: string
+}
+export const useDesk = create<State>(() => ({
+  roots: [],
+  root: '',
+  snapshot: empty,
+  notes: [],
+  prefs: defaults(),
+  drafts: {},
+  paused: {},
+  dialogs: [],
+  section: 'all',
+  active: '',
+  property: '',
+  clip: '',
+  files: false,
+  closed: narrow.matches,
+  full: false,
+  wide: landscape.matches,
+  notice: '',
+  recovery: '',
+  version: '1.0.0',
+  ready: false,
+  connected: '',
+  general: read('general', { language: 'system', automatic: true, bindings: {}, provider: 'Codex' }),
+}))
+export const state = useDesk.getState
+export const patch = useDesk.setState
+export const lang = () =>
+  state().general.language === 'system'
+    ? navigator.language.startsWith('de')
+      ? 'de'
+      : 'en'
+    : state().general.language
+export const t = (text: string) => (lang() === 'de' ? (german[text] ?? text) : text)
+export function general(update: Partial<General>) {
+  const general = { ...state().general, ...update }
+  localStorage.setItem('general', JSON.stringify(general))
+  patch({ general })
+}
+export function preference(update: Partial<Preferences>, root = state().root) {
+  if (!root) return
+  const prefs = { ...(root === state().root ? state().prefs : preferences(root)), ...update }
+  localStorage.setItem('preferences:' + root, JSON.stringify(prefs))
+  if (root === state().root) patch({ prefs })
+  else patch({ roots: [...state().roots] })
+}
+let timer: number
+export function notice(message: unknown) {
+  clearTimeout(timer)
+  patch({ notice: t(String(message)) })
+  timer = window.setTimeout(() => patch({ notice: '' }), 5000)
+}
+export function dialog(kind: string, options: Partial<Dialog> = {}) {
+  patch({
+    dialogs: [...state().dialogs, { kind, origin: document.activeElement as HTMLElement, ...options }],
+  })
+}
+export function dismiss() {
+  const previous = state().dialogs.at(-1)
+  patch({ dialogs: state().dialogs.slice(0, -1) })
+  requestAnimationFrame(() => previous?.origin?.focus({ preventScroll: true }))
+}
+export const current = (path = state().active) => state().notes.find((note) => note.path === path)
+export const paths = () => state().notes.map((note) => note.path)
+export const files = () => [...paths(), ...Object.keys(state().snapshot.attachments)]
+let previousTree:
+  { notes: Note[]; folders: Snapshot['folders']; branches: ReturnType<typeof branches> } | undefined
+export function tree() {
+  const {
+    notes,
+    snapshot: { folders },
+  } = state()
+  if (previousTree?.notes !== notes || previousTree.folders !== folders) {
+    previousTree = { notes, folders, branches: branches(notes, Object.keys(folders)) }
+  }
+  return previousTree.branches
+}
+export function listing(section = state().section) {
+  if (section === 'marks' || section === 'recent') return state().prefs[section]
+  if (section === 'all') return paths()
+  return tree().get(key(section.slice(1)))?.notes ?? []
+}
+export function select(section: string, path = listing(section)[0] ?? '') {
+  patch({ section, active: path, files: false, property: '' })
+}
+export function openNote(path: string, remember = true) {
+  if (!current(path)) return
+  select(listing().includes(path) ? state().section : 'all', path)
+  if (remember) preference({ recent: recent([path, ...state().prefs.recent], paths()) })
+  if (narrow.matches) patch({ closed: true })
+  if (!state().wide && state().clip === 'chat') patch({ clip: '' })
+}
+export function turn(delta: number) {
+  const list = listing()
+  const path = list[list.indexOf(state().active) + delta]
+  if (path) openNote(path)
+}
+export function membership(field: 'recent' | 'marks', values: string[], home = state().prefs.home) {
+  const { active, section, prefs } = state()
+  preference({ [field]: values, home: field === 'marks' && !values.includes(home) ? '' : home })
+  if (section === field && !values.includes(active))
+    patch({ active: values[Math.min(prefs[field].indexOf(active), values.length - 1)] ?? '' })
+}
+export function mark(path: string, pin = false) {
+  const { marks, home } = state().prefs
+  const next = marks.includes(path)
+    ? pin
+      ? marks
+      : marks.filter((item) => item !== path)
+    : [...marks, path]
+  membership('marks', next, pin ? (home === path ? '' : path) : home)
+}
+export function keepVisible() {
+  if (!listing().includes(state().active) && current()) patch({ section: 'all' })
+}
+function persistDrafts(drafts: State['drafts']) {
+  patch({ drafts })
+  localStorage.setItem('drafts:' + state().root, JSON.stringify(drafts))
+}
+function dropDraft(path: string) {
+  const drafts = { ...state().drafts },
+    paused = { ...state().paused }
+  delete drafts[path]
+  delete paused[path]
+  patch({ paused })
+  persistDrafts(drafts)
+}
+function pause(path: string, reason: string) {
+  const { paused, dialogs } = state()
+  patch({ paused: { ...paused, [path]: reason } })
+  if (!paused[path] && !dialogs.length && reason === 'conflict') dialog('conflict', { path })
+}
+let pending = Promise.resolve()
+function serial<T>(operation: () => Promise<T>): Promise<T> {
+  const next = pending.then(operation)
+  pending = next.then(
+    () => {},
+    () => {},
+  )
+  return next
+}
+export function change(path: string, change: Record<string, unknown>) {
+  return invoke<Info>('change', { root: state().root, path, change })
+}
+const timeouts = new Map<string, number>()
+export function edit(path: string, text: string, autosave = true) {
+  const { drafts, notes, snapshot } = state()
+  const note = current(path)
+  if (!note || note.text === text) return
+  const base = drafts[path]?.base ?? snapshot.notes[path]?.text
+  if (base === undefined) throw Error('Missing file')
+  patch({ notes: notes.map((item) => (item === note ? parseNote(path, text) : item)) })
+  try {
+    persistDrafts({ ...drafts, [path]: { base, text } })
+  } catch (error) {
+    pause(path, String(error))
+    notice(error)
+    return
+  }
+  clearTimeout(timeouts.get(path))
+  if (autosave && !state().paused[path])
+    timeouts.set(
+      path,
+      window.setTimeout(() => void serial(() => save(path)), 450),
+    )
+}
+async function save(path: string, override?: string) {
+  const { drafts, paused } = state()
+  const draft = drafts[path]
+  if (!draft) return true
+  if (paused[path] && override === undefined) return false
+  const before = override ?? draft.base
+  if (parseNote(path, before).invalid) {
+    pause(path, t('Invalid YAML'))
+    return false
+  }
+  try {
+    if (before === draft.text) {
+      await reload()
+      return !state().drafts[path]
+    }
+    const info = await change(path, { kind: 'save', before, after: draft.text })
+    const { snapshot, drafts } = state()
+    patch({
+      snapshot: { ...snapshot, notes: { ...snapshot.notes, [path]: { ...info, text: draft.text } } },
+    })
+    if (drafts[path]?.text === draft.text) dropDraft(path)
+    else if (drafts[path]) persistDrafts({ ...drafts, [path]: { ...drafts[path], base: draft.text } })
+    return true
+  } catch (error) {
+    if (String(error).includes('changed on disk')) {
+      try {
+        await reload()
+      } catch {
+        pause(path, String(error))
+      }
+    } else {
+      pause(path, String(error))
+      scheduleScan()
+    }
+    return false
+  }
+}
+export function retrySave(path: string) {
+  return serial(async () => {
+    await reload()
+    const draft = state().drafts[path]
+    if (!draft) return
+    if (draft.base !== state().snapshot.notes[path]?.text) throw Error('File changed on disk')
+    if (await save(path, draft.base)) return
+    throw Error(state().paused[path])
+  })
+}
+function protectedDrafts() {
+  const { root, drafts } = state()
+  return !Object.keys(drafts).length || localStorage.getItem('drafts:' + root) === JSON.stringify(drafts)
+}
+export function flush() {
+  return serial(async () => {
+    for (const path of Object.keys(state().drafts)) await save(path)
+    return !Object.keys(state().drafts).length
+  })
+}
+function reconcile(snapshot: Snapshot, initial = false) {
+  const { active, section, prefs, drafts, paused, clip } = state()
+  const oldIndex = listing().indexOf(active)
+  const notes: Note[] = []
+  const previous = new Map(state().notes.map((note) => [note.path, note]))
+  for (const path of new Set([...Object.keys(snapshot.notes), ...Object.keys(drafts)])) {
+    const draft = drafts[path],
+      disk = snapshot.notes[path]?.text
+    if (draft) {
+      if (disk === draft.text || (draft.base === draft.text && disk !== undefined)) dropDraft(path)
+      else if (disk === undefined) pause(path, 'Missing file')
+      else if (disk !== draft.base) pause(path, 'conflict')
+      else if (paused[path] === 'conflict') patch({ paused: { ...state().paused, [path]: '' } })
+    }
+    const text = state().drafts[path]?.text ?? disk
+    const existing = previous.get(path)
+    if (text !== undefined) notes.push(existing?.text === text ? existing : parseNote(path, text))
+  }
+  notes.sort(
+    (a, b) => title(a.path).localeCompare(title(b.path), lang()) || a.path.localeCompare(b.path),
+  )
+  patch({
+    snapshot,
+    notes,
+    clip: clip === 'chat' || notes.some((note) => note.path === clip) ? clip : '',
+  })
+  const available = paths()
+  const marks = [...new Set(prefs.marks)].filter((path) => available.includes(path))
+  const history = recent(prefs.recent, available)
+  const home = marks.includes(prefs.home) ? prefs.home : ''
+  preference({ marks, home, recent: history })
+  if (initial) {
+    const section = marks.length ? 'marks' : history.length ? 'recent' : 'all'
+    patch({ section, active: home || listing(section)[0] || '' })
+  } else {
+    if (section.startsWith('#') && !tree().has(key(section))) {
+      let closest = section
+      while (closest.includes('/') && !tree().has(key(closest)))
+        closest = closest.slice(0, closest.lastIndexOf('/'))
+      patch({ section: tree().has(key(closest)) ? closest : 'all' })
+    }
+    if (current(active)) keepVisible()
+    else patch({ active: listing()[Math.max(0, Math.min(oldIndex, listing().length - 1))] ?? '' })
+  }
+  if (snapshot.errors.length) notice(snapshot.errors.join('\n'))
+}
+async function reload(activate = false) {
+  const { root } = state()
+  if (!root) return
+  const snapshot = await invoke<Snapshot>('scan', { root, activate })
+  if (root !== state().root) return
+  reconcile(snapshot, activate)
+}
+let rescan: number
+export function scheduleScan() {
+  clearTimeout(rescan)
+  rescan = window.setTimeout(() => serial(() => reload()).catch(notice), 400)
+}
+export async function switchLibrary(root: string) {
+  await flush()
+  if (!protectedDrafts()) throw Error(t('Autosave paused'))
+  await serial(async () => {
+    for (const timer of timeouts.values()) clearTimeout(timer)
+    timeouts.clear()
+    patch({
+      root,
+      clip: '',
+      property: '',
+      drafts: read('drafts:' + root, {}),
+      paused: {},
+      prefs: preferences(root),
+      active: '',
+      section: 'all',
+      snapshot: empty,
+      notes: [],
+      dialogs: [],
+      recovery: '',
+    })
+    localStorage.setItem('last', root)
+    await reload(true)
+    if (root) notice(root.split(/[\\/]/).pop())
+  })
+  await flush()
+}
+export async function configure(remove?: string) {
+  await flush()
+  if (!protectedDrafts()) throw Error(t('Autosave paused'))
+  const roots = await invoke<string[]>('configure', { remove: remove ?? null })
+  const added = roots.find((root) => !state().roots.includes(root))
+  patch({ roots })
+  if (added || !roots.includes(state().root)) await switchLibrary(added ?? roots[0] ?? '')
+}
+export async function resolveConflict(path: string, disk: string, keep: boolean) {
+  await serial(async () => {
+    const { root, drafts } = state()
+    const draft = drafts[path]
+    if (!draft) return
+    const latest = await invoke<Snapshot>('scan', { root, activate: false })
+    if (latest.notes[path]?.text !== disk) {
+      reconcile(latest)
+      throw Error('File changed on disk')
+    }
+    const recovery = await invoke<string>('recover', { text: keep ? disk : draft.text })
+    if (keep) {
+      if (!(await save(path, disk))) throw Error('File changed on disk')
+    } else {
+      await change(path, { kind: 'save', before: disk, after: disk })
+      dropDraft(path)
+    }
+    patch({ recovery })
+    await reload()
+  })
+}
+export function perform(operation: () => Promise<void>) {
+  return serial(async () => {
+    for (const path of Object.keys(state().drafts)) await save(path)
+    try {
+      await operation()
+    } finally {
+      await reload()
+    }
+  })
+}
+export function ensureSaved(path: string) {
+  if (state().drafts[path]) throw Error(path + ': ' + t('Autosave paused'))
+}
+export async function relocate(mapping: Map<string, string>, operation: () => Promise<unknown>) {
+  const { notes, prefs, active, clip } = state()
+  const before = files()
+  const next = (path: string) => mapping.get(path) ?? path
+  const updates = notes
+    .map((note) => ({ note, text: rewrite(note, before, mapping) }))
+    .filter(({ note, text }) => note.text !== text)
+  for (const path of [...mapping.keys(), ...updates.map((item) => item.note.path)]) ensureSaved(path)
+  await operation()
+  patch({
+    notes: notes.map((note) => (mapping.has(note.path) ? parseNote(next(note.path), note.text) : note)),
+  })
+  preference({
+    marks: prefs.marks.map(next),
+    recent: prefs.recent.map(next),
+    home: next(prefs.home),
+    positions: Object.fromEntries(
+      Object.entries(prefs.positions).map(([path, value]) => [next(path), value]),
+    ),
+  })
+  patch({ active: next(active), clip: next(clip) })
+  const failures = []
+  for (const { note, text } of updates)
+    try {
+      const path = next(note.path)
+      await change(path, { kind: 'save', before: note.text, after: text })
+      patch({ notes: state().notes.map((item) => (item.path === path ? parseNote(path, text) : item)) })
+    } catch (error) {
+      failures.push(error)
+    }
+  if (failures.length) throw Error(failures.join('\n'))
+}
+export async function batch(updates: { path: string; before: string; after: string }[]) {
+  return serial(async () => {
+    const skipped: string[] = [],
+      done: typeof updates = []
+    for (const update of updates) {
+      const { path, before, after } = update
+      if (
+        current(path)?.text !== before ||
+        current(path)?.invalid ||
+        state().paused[path] ||
+        !(await save(path))
+      ) {
+        skipped.push(path)
+        continue
+      }
+      try {
+        await change(path, { kind: 'save', before, after })
+        done.push(update)
+      } catch {
+        skipped.push(path)
+      }
+    }
+    await reload()
+    return { done, skipped }
+  })
+}
+export async function startup() {
+  landscape.onchange = () => patch({ wide: landscape.matches })
+  narrow.onchange = () => patch({ closed: narrow.matches })
+  window.addEventListener('languagechange', () => patch({ general: { ...state().general } }))
+  window.addEventListener('unhandledrejection', (event) => notice(event.reason))
+  try {
+    if (native) {
+      const window = getCurrentWindow()
+      await window.onCloseRequested(async (event) => {
+        event.preventDefault()
+        await flush()
+        if (!protectedDrafts()) {
+          notice('Autosave paused')
+          return
+        }
+        await window.destroy()
+      })
+      await listen('library-change', scheduleScan)
+      patch({ version: await (await import('@tauri-apps/api/app')).getVersion() })
+      setInterval(scheduleScan, 60000)
+    }
+    if (native || import.meta.env.MODE === 'testdesk') {
+      const roots = await invoke<string[]>('libraries')
+      patch({ roots })
+      const last = localStorage.getItem('last') || ''
+      if (roots.length) await switchLibrary(roots.includes(last) ? last : roots[0])
+    }
+  } catch (error) {
+    notice(error)
+  } finally {
+    patch({ ready: true })
+  }
+}

@@ -1,0 +1,287 @@
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { invoke } from '@tauri-apps/api/core'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import {
+  change,
+  current,
+  dialog,
+  edit,
+  keepVisible,
+  mac,
+  mark,
+  membership,
+  native,
+  notice,
+  openNote,
+  patch,
+  perform,
+  preference,
+  relocate,
+  select,
+  state,
+  switchLibrary,
+  t,
+  tree,
+  turn,
+  type Dialog,
+} from './store'
+import { clean, join, key, metadata, name, parent, validPath, webAddress } from './model'
+
+export const commands: Record<string, [string, string]> = {
+  sidebar: ['Toggle sidebar', 'Ctrl+\\'],
+  search: ['Search', 'Ctrl+F'],
+  replace: ['Replace', mac ? 'Ctrl+Alt+F' : 'Ctrl+H'],
+  fullscreen: ['Toggle fullscreen', 'F11'],
+  settings: ['Settings', 'Ctrl+,'],
+  theme: ['Toggle light and dark mode', 'Alt+Shift+L'],
+  chat: ['Ask your library', 'Ctrl+K'],
+  libraries: ['Switch library', 'Ctrl+O'],
+  cycle: ['Next library', 'Ctrl+Shift+O'],
+  all: ['All notes', 'Alt+1'],
+  recent: ['Recent notes', 'Alt+2'],
+  marks: ['Earmarked notes', 'Alt+3'],
+  files: ['Attachments', 'Alt+4'],
+  tags: ['Focus folders and tags', 'Alt+T'],
+  notes: ['Focus notes', 'Alt+N'],
+  menu: ['Open context menu', 'Shift+F10'],
+  add: ['Add note', 'Alt+Shift+N'],
+  convert: ['Convert to folder', 'Alt+Shift+G'],
+  tag: ['Add tag', 'Alt+Shift+T'],
+  pin: ['Pin as home', 'Alt+Shift+P'],
+  mark: ['Earmark', 'Alt+Shift+E'],
+  backlinks: ['Backlinks', 'Alt+Shift+B'],
+  property: ['Add property', 'Alt+Shift+M'],
+  rename: ['Rename…', 'F2'],
+  move: ['Move note…', 'Alt+Shift+V'],
+  export: ['Export to PDF…', 'Alt+Shift+X'],
+  copy: ['Copy file path', 'Alt+Shift+C'],
+  show: ['Show in system explorer', 'Alt+Shift+F'],
+  delete: ['Delete note…', 'Alt+Shift+D'],
+  previous: ['Previous', 'Alt+←'],
+  next: ['Next', 'Alt+→'],
+  ribbon: ['Toggle earmark', 'Alt+Shift+←'],
+  help: ['Keyboard shortcuts', 'F1'],
+  mode0: ['Everything', 'Alt+1'],
+  mode1: ['Filenames', 'Alt+2'],
+  mode2: ['Contents', 'Alt+3'],
+}
+export const binding = (id: string) => state().general.bindings[id] ?? commands[id]?.[1] ?? ''
+export const shortcut = (id: string) =>
+  mac ? binding(id).replace('Ctrl', 'Cmd').replace('Alt', 'Option') : binding(id)
+export const label = (id: string) => t(commands[id]?.[0] ?? id)
+export const hint = (id: string, text = label(id)) => ({
+  title: text + ' (' + shortcut(id) + ')',
+  'aria-label': text,
+})
+export const eligible = () =>
+  !!(
+    state().connected &&
+    state().prefs.ai &&
+    (state().prefs.provider || state().general.provider) === 'Codex' &&
+    state().notes.length
+  )
+export const focus = (selector: string) =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())
+export const external = (url: string) => {
+  if (webAddress(url)) void openUrl(url).catch(notice)
+}
+export function target(element: Element | null): Partial<Dialog> {
+  const row = element?.closest<HTMLElement>('[data-path],[data-tag],[data-section]')
+  if (!row) return {}
+  const { path, tag, directory, section, chip } = row.dataset
+  return {
+    path,
+    tag,
+    directory,
+    section,
+    chip: !!chip,
+    origin: element?.closest<HTMLElement>('button,input,[contenteditable]') ?? row,
+  }
+}
+export function context(element: HTMLElement, x?: number, y?: number) {
+  const options = target(element)
+  if (!options.path && !options.tag && !options.section) return
+  const rect = element.getBoundingClientRect()
+  dialog('menu', { ...options, position: { x: x ?? rect.left, y: y ?? rect.bottom } })
+}
+export function toggleSidebar() {
+  if (state().full) void fullscreen()
+  patch({ closed: !state().closed })
+}
+export async function fullscreen() {
+  const full = !state().full
+  if (native) await getCurrentWindow().setFullscreen(full)
+  patch({ full })
+  if (full) focus('#exitFullscreen')
+}
+export function tagNote(path: string, tag: string, remove = false) {
+  const note = current(path)!
+  if (!remove && note.tags.some((value) => key(value) === key(tag))) return
+  const tags = remove
+    ? note.manual.filter((value) => key(value) !== key(tag))
+    : [...note.manual, clean(tag)]
+  edit(path, metadata(note.text, 'tags', tags))
+  keepVisible()
+}
+export function moveNote(path: string, destination: string) {
+  if (path === destination) return Promise.resolve()
+  if (!validPath(destination)) return Promise.reject(t('Invalid path'))
+  const before = current(path)!.text
+  return perform(() =>
+    relocate(new Map([[path, destination]]), () => change(path, { kind: 'move', before, destination })),
+  )
+}
+export async function renameNote(path: string, value: string) {
+  if (!value.trim() || value.includes('/') || !validPath(value.trim() + '.md'))
+    throw Error(t('Invalid name'))
+  await moveNote(path, join(parent(path), value.trim() + path.slice(-3)))
+}
+export function run(id: string, options: Partial<Dialog> = {}) {
+  const { root, roots, prefs, active, files, section } = state()
+  const path = options.path || (!files ? active : '')
+  const tag = options.tag
+  if (id === 'previous' || id === 'next') {
+    if (!files) turn(id === 'next' ? 1 : -1)
+    return
+  }
+  if (id === 'sidebar') return toggleSidebar()
+  if (id === 'fullscreen') return fullscreen()
+  if (id === 'settings' || id === 'help') return dialog(id)
+  if (id === 'theme') return preference({ mode: prefs.mode === 'dark' ? 'light' : 'dark' })
+  if (id === 'cycle')
+    return roots.length < 2
+      ? notice('No other library available.')
+      : switchLibrary(roots[(roots.indexOf(root) + 1) % roots.length])
+  if (id === 'libraries') {
+    if (!roots.length) return dialog('settings', { tab: 'Libraries' })
+    if (state().full) void fullscreen()
+    patch({ closed: false })
+    return dialog('libraries')
+  }
+  if (!root) return
+  if (id === 'search') return dialog(id)
+  if (id === 'chat' && eligible() && !files) return patch({ clip: 'chat' })
+  if (['all', 'marks', 'recent'].includes(id)) return select(id)
+  if (id === 'files') return patch({ files: true })
+  if (id === 'notes' || id === 'tags') {
+    if (state().full) void fullscreen()
+    patch({ closed: false })
+    if (id === 'tags' && ((!section.startsWith('#') && section !== 'all') || files)) select('all')
+    return requestAnimationFrame(() => {
+      const target =
+        document.querySelector<HTMLElement>(id === 'tags' ? 'nav [data-tag]' : 'nav [data-path]') ??
+        document.querySelector<HTMLElement>('nav button.on')
+      target?.focus()
+    })
+  }
+  if (id === 'clear') return membership('recent', [])
+  if (id === 'forget')
+    return membership(
+      'recent',
+      prefs.recent.filter((value) => value !== path),
+    )
+  if (id === 'add') {
+    const selected =
+      tag ?? (options.section === 'all' || files ? '' : section.startsWith('#') ? section.slice(1) : '')
+    const folders = tree().get(key(selected))?.folders ?? []
+    return dialog('add', {
+      tag: options.path || !folders.length ? selected : '',
+      directory: options.path ? '' : folders.length > 1 ? undefined : (folders[0] ?? ''),
+    })
+  }
+  if (tag) {
+    const folders = tree().get(key(tag))?.folders ?? []
+    const directory =
+      options.directory ?? (!options.chip && folders.length === 1 ? folders[0] : undefined)
+    if (id === 'remove') return tagNote(path, tag, true)
+    if (id === 'move') return dialog('move', { path })
+    if (['convert', 'deleteFolder', 'rename'].includes(id)) {
+      if (!options.chip && !directory && folders.length > 1)
+        return dialog('choose', { paths: folders, tag, tab: id })
+      if (id === 'deleteFolder' && !directory) return
+      if (id === 'convert' && directory && !emptyFolder(directory)) return
+      if (id === 'deleteFolder' && directory && emptyFolder(directory))
+        return perform(async () => {
+          await change(directory, { kind: 'removeEmpty' })
+        })
+      return dialog(id === 'rename' ? 'branch' : id, { tag, directory })
+    }
+  }
+  if (id === 'ribbon' && active && !files) return mark(active)
+  if (!path || !current(path)) return
+  if (id === 'pin' || id === 'mark') return mark(path, id === 'pin')
+  if (id === 'clip' && state().wide) return patch({ clip: path })
+  if (['property', 'backlinks', 'tag'].includes(id)) {
+    if (files) return
+    if (active !== path) openNote(path)
+    patch({ clip: '' })
+    if (id === 'tag')
+      return requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.addTag')?.click())
+    if (id === 'backlinks')
+      return requestAnimationFrame(() => {
+        const first = document.querySelector<HTMLButtonElement>('.backlinks button')
+        if (first) first.focus()
+        else notice('No notes link to this note.')
+      })
+  }
+  if (id === 'show') return invoke('show_file', { root, path, open: false })
+  if (id === 'export') return import('./export').then((module) => module.exportNote(current(path)!))
+  if (['delete', 'rename', 'move', 'copy', 'property', 'replace'].includes(id))
+    return dialog(id, { path, origin: options.origin ?? (document.activeElement as HTMLElement) })
+}
+export function emptyFolder(directory: string) {
+  const info = state().snapshot.folders[directory]
+  return info && !(info.notes + info.others + info.folders)
+}
+export function chord(event: KeyboardEvent) {
+  const special: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' }
+  const letter = event.code.startsWith('Key') && event.altKey ? event.code.slice(3) : event.key
+  const key = special[letter] ?? (letter.length === 1 ? letter.toUpperCase() : letter)
+  return [
+    event.ctrlKey || event.metaKey ? 'Ctrl' : '',
+    event.altKey ? 'Alt' : '',
+    event.shiftKey ? 'Shift' : '',
+    key,
+  ]
+    .filter(Boolean)
+    .join('+')
+}
+export function shortcuts(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || state().dialogs.length) return
+  const element = event.target as HTMLElement
+  if (event.key === 'Escape') {
+    if (element.matches('input,textarea,[contenteditable]')) {
+      element.blur()
+      return
+    }
+    if (state().clip) {
+      patch({ clip: '' })
+      focus('.noteTitle')
+    } else if (state().full) void fullscreen()
+    return
+  }
+  const id =
+    event.key === 'ContextMenu'
+      ? 'menu'
+      : Object.keys(commands).find((id) => !id.startsWith('mode') && binding(id) === chord(event))
+  if (!id) return
+  event.preventDefault()
+  if (event.repeat) return
+  if (id === 'menu') context(element)
+  else void run(id, target(element))
+}
+export function drag(event: React.DragEvent, path: string) {
+  event.dataTransfer.effectAllowed = 'copyMove'
+  event.dataTransfer.setData('application/x-notolith', JSON.stringify([state().root, path]))
+}
+export function drop(event: React.DragEvent, tag: string) {
+  event.preventDefault()
+  const raw = event.dataTransfer.getData('application/x-notolith')
+  if (!raw) return
+  const [root, path] = JSON.parse(raw)
+  if (root !== state().root || !current(path)) return
+  const folders = tree().get(key(tag))?.folders ?? []
+  if (!folders.length) return tagNote(path, tag)
+  if (folders.length > 1) return dialog('move', { path, paths: folders })
+  return moveNote(path, join(folders[0], name(path)))
+}

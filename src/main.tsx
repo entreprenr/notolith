@@ -1,0 +1,207 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { ChevronLeft, ChevronRight, Copy, Minimize, Minus, Sparkles, Square, X } from 'lucide-react'
+import { Book } from './Book'
+import { Sidebar } from './Sidebar'
+import { Attachments } from './Attachments'
+import { Dialogs } from './Dialogs'
+import { context, eligible, fullscreen, hint, label, run, shortcuts } from './commands'
+import { lang, listing, mac, native, patch, startup, state, t, useDesk } from './store'
+import { scheduleUpdates, UpdatePrompt } from './Updates'
+import { startAssistant } from './assistant'
+import './desk.css'
+import './app.css'
+
+function WindowButtons() {
+  const [maximized, setMaximized] = useState(false)
+  const full = useDesk((store) => store.full)
+  const window = native ? getCurrentWindow() : null
+  useEffect(() => {
+    if (!window) return
+    async function update() {
+      setMaximized(await window!.isMaximized())
+      patch({ full: await window!.isFullscreen() })
+    }
+    void update()
+    const unsubscribe = window.onResized(update)
+    return () => {
+      void unsubscribe.then((stop) => stop())
+    }
+  }, [])
+  const button = (text: string) => ({ title: t(text), 'aria-label': t(text) })
+  return (
+    <div id="windowActions">
+      {window && !mac && !full && (
+        <div id="windowButtons">
+          <button {...button('Minimise window')} onClick={() => void window.minimize()}>
+            <Minus />
+          </button>
+          <button
+            {...button(maximized ? 'Restore window' : 'Maximise window')}
+            onClick={() => void window.toggleMaximize()}
+          >
+            {maximized ? <Copy /> : <Square />}
+          </button>
+          <button id="winClose" {...button('Close window')} onClick={() => void window.close()}>
+            <X />
+          </button>
+        </div>
+      )}
+      {full && (
+        <button
+          id="exitFullscreen"
+          {...hint('fullscreen', t('Exit fullscreen'))}
+          onClick={() => void fullscreen()}
+        >
+          <Minimize />
+        </button>
+      )}
+    </div>
+  )
+}
+function ToolHint() {
+  const [hint, setHint] = useState<{ text: string; x: number; y: number }>()
+  useEffect(() => {
+    function show(event: Event) {
+      const target = (event.target as HTMLElement).closest<HTMLElement>(
+        '.tools button,.addTag,.addField',
+      )
+      if (!target?.title) return
+      const bounds = target.getBoundingClientRect()
+      setHint({
+        text: target.title,
+        x: Math.max(6, Math.min(bounds.left, innerWidth - 260)),
+        y: bounds.bottom + 6,
+      })
+    }
+    function hide() {
+      setHint(undefined)
+    }
+    document.addEventListener('focusin', show)
+    document.addEventListener('focusout', hide)
+    document.addEventListener('pointerover', show)
+    document.addEventListener('pointerout', hide)
+    document.addEventListener('pointerdown', hide)
+    return () => {
+      document.removeEventListener('focusin', show)
+      document.removeEventListener('focusout', hide)
+      document.removeEventListener('pointerover', show)
+      document.removeEventListener('pointerout', hide)
+      document.removeEventListener('pointerdown', hide)
+    }
+  }, [])
+  return hint ? (
+    <div id="hint" role="tooltip" style={{ left: hint.x, top: hint.y }}>
+      {hint.text}
+    </div>
+  ) : null
+}
+function App() {
+  const { section, active, files, root, full, prefs, notice, recovery, version, ready } = useDesk()
+  const list = listing(),
+    index = list.indexOf(active)
+  useLayoutEffect(() => {
+    const html = document.documentElement
+    html.dataset.theme = prefs.theme === 'medieval' ? 'medieval' : 'modern'
+    html.dataset.mode = prefs.mode === 'dark' ? 'dark' : 'light'
+    html.toggleAttribute('data-fullscreen', full)
+    html.toggleAttribute('data-native', native && !mac)
+    html.toggleAttribute('data-mac', native && mac)
+    html.lang = lang()
+  })
+  if (!ready) return null
+  return (
+    <>
+      <Sidebar />
+      <main className={files ? 'browsing' : ''}>
+        {files ? (
+          <Attachments key={root} />
+        ) : (
+          <>
+            <header data-tauri-drag-region>
+              <button
+                id="prev"
+                {...hint('previous')}
+                disabled={index <= 0}
+                onClick={() => run('previous')}
+              >
+                <ChevronLeft />
+                {label('previous')}
+              </button>
+              <strong data-tauri-drag-region id="heading">
+                {root ? (section.startsWith('#') ? section.slice(1) : label(section)) : ''}
+              </strong>
+              <button
+                id="next"
+                {...hint('next')}
+                disabled={index < 0 || index === list.length - 1}
+                onClick={() => run('next')}
+              >
+                {label('next')}
+                <ChevronRight />
+              </button>
+            </header>
+            <Book key={root} />
+          </>
+        )}
+        <WindowButtons />
+        <footer>
+          <span className="note" id="deskCaption">
+            Notolith {version}
+          </span>
+          <span id="position" aria-live="polite">
+            {!files && active && index + 1 + ' ' + t('of') + ' ' + list.length}
+          </span>
+          {!files && eligible() && (
+            <button className="ask" {...hint('chat')} onClick={() => run('chat')}>
+              <Sparkles />
+              {label('chat')}
+            </button>
+          )}
+        </footer>
+      </main>
+      <div id="notice" role="status">
+        {notice}
+      </div>
+      {recovery && (
+        <div className="updatePrompt">
+          <button onClick={() => void invoke('reveal_copy', { name: recovery })}>
+            {t('Reveal recovery copy')}
+          </button>
+          <button aria-label={t('Close')} onClick={() => patch({ recovery: '' })}>
+            <X />
+          </button>
+        </div>
+      )}
+      <UpdatePrompt />
+      <ToolHint />
+      <Dialogs />
+    </>
+  )
+}
+document.addEventListener('keydown', shortcuts)
+document.addEventListener('contextmenu', (event) => {
+  const element = event.target as HTMLElement
+  if (state().dialogs.length || element.closest('.sideSheet,textarea,input')) return
+  event.preventDefault()
+  context(element, event.clientX, event.clientY)
+})
+let hold = 0
+document.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'touch' || state().dialogs.length) return
+  const element = event.target as HTMLElement
+  hold = window.setTimeout(() => {
+    if (element.closest('.addTag,.addField')) element.closest<HTMLElement>('button')?.focus()
+    else if (!element.closest('.sideSheet,input,textarea'))
+      context(element, event.clientX, event.clientY)
+  }, 550)
+})
+for (const type of ['pointermove', 'pointerup', 'pointercancel'])
+  document.addEventListener(type, () => clearTimeout(hold))
+createRoot(document.getElementById('root')!).render(<App />)
+void startup().then(() => {
+  startAssistant()
+  scheduleUpdates()
+})

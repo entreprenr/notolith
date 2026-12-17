@@ -1,0 +1,413 @@
+import { useState, useLayoutEffect } from 'react'
+import {
+  BookOpen,
+  Check,
+  Globe,
+  Keyboard,
+  Link,
+  Palette,
+  Plus,
+  Server,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import {
+  configure,
+  dialog,
+  dismiss,
+  general,
+  preference,
+  preferences,
+  switchLibrary,
+  t,
+  useDesk,
+} from './store'
+import { chord, commands, eligible, label, shortcut, binding } from './commands'
+import { key, name, webAddress } from './model'
+import { Updates } from './Updates'
+import { Integration, Servers } from './assistant'
+const sections = [
+  'General',
+  'Libraries',
+  'Links',
+  'AI integration',
+  'Keyboard shortcuts',
+  'MCP servers',
+  'Properties',
+  'Themes',
+]
+const icons = [Globe, BookOpen, Link, Sparkles, Keyboard, Server, SlidersHorizontal, Palette]
+const themes = [
+  { id: 'modern', name: 'Modern' },
+  { id: 'medieval', name: 'Medieval' },
+]
+function Themes({ root }: { root: string }) {
+  const prefs = preferences(root)
+  return (
+    <div id="themePicker" data-preview={prefs.mode}>
+      <fieldset>
+        <legend>{t('Theme')}</legend>
+        <div className="themeCards">
+          {themes.map((theme) => (
+            <label className="themeCard" key={theme.id}>
+              <input
+                type="radio"
+                name="theme"
+                checked={theme.id === prefs.theme}
+                onChange={() => preference({ theme: theme.id }, root)}
+              />
+              <span className={'swatch ' + theme.id}>
+                <span className="tinyBook">
+                  <span>Aa</span>
+                  <span />
+                </span>
+              </span>
+              <span className="themeName">
+                {t(theme.name)}
+                <Check />
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>{t('Appearance')}</legend>
+        <div className="modePair">
+          {['Light', 'Dark'].map((mode) => (
+            <label key={mode}>
+              <input
+                name="mode"
+                type="radio"
+                checked={prefs.mode === mode.toLowerCase()}
+                onChange={() => preference({ mode: mode.toLowerCase() }, root)}
+              />
+              <span>{t(mode)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </div>
+  )
+}
+function Fields({ root, links }: { root: string; links: boolean }) {
+  const prefs = preferences(root)
+  const [error, setError] = useState('')
+  const items = links ? prefs.links : prefs.properties.map((name) => ({ name, url: '' }))
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const field = form.elements.namedItem('field') as HTMLInputElement
+    const address = form.elements.namedItem('url') as HTMLInputElement
+    const name = field.value.trim(),
+      url = address?.value.trim()
+    if (
+      !name ||
+      (!links && (key(name) === 'tags' || items.some((item) => key(item.name) === key(name))))
+    ) {
+      field.focus()
+      return setError(t('Invalid name'))
+    }
+    if (links && !webAddress(url)) {
+      address.focus()
+      return setError(t('Invalid URL'))
+    }
+    preference(
+      links ? { links: [...items, { name, url }] } : { properties: [...prefs.properties, name] },
+      root,
+    )
+    setError('')
+    form.reset()
+    field.focus()
+  }
+  return (
+    <>
+      {items.map((item, index) => (
+        <div key={index} className="prefRow">
+          <div className="detail">
+            <b>{item.name}</b>
+            <div>{item.url}</div>
+          </div>
+          <button
+            className="remove"
+            onClick={() =>
+              preference(
+                links
+                  ? { links: items.filter((_, i) => index !== i) }
+                  : { properties: prefs.properties.filter((_, i) => index !== i) },
+                root,
+              )
+            }
+          >
+            {t('Remove')}
+          </button>
+        </div>
+      ))}
+      <form className="prefForm" onSubmit={submit}>
+        <label>
+          {t('Name')}
+          <input name="field" />
+        </label>
+        {links && (
+          <label>
+            URL
+            <input name="url" />
+          </label>
+        )}
+        <div role="alert">{error}</div>
+        <button className="primary">
+          <Plus />
+          {t(links ? 'Add link' : 'Add property')}
+        </button>
+      </form>
+    </>
+  )
+}
+function Keys({ help = false }: { help?: boolean }) {
+  const { general: settings } = useDesk()
+  const [filter, setFilter] = useState(''),
+    [recording, record] = useState(''),
+    [error, setError] = useState('')
+  const ids = Object.keys(commands).filter(
+    (id) =>
+      (label(id) + ' ' + shortcut(id)).toLowerCase().includes(filter.toLowerCase()) &&
+      (!help || id !== 'chat' || eligible()),
+  )
+  function assign(id: string, value: string) {
+    const conflict = Object.keys(commands).find(
+      (other) =>
+        other !== id && id.startsWith('mode') === other.startsWith('mode') && binding(other) === value,
+    )
+    if (conflict) return setError(t('Already assigned') + ' · ' + label(conflict))
+    general({ bindings: { ...settings.bindings, [id]: value } })
+    record('')
+    setError('')
+  }
+  return (
+    <div
+      onKeyDown={(event) => {
+        if (!recording) return
+        event.preventDefault()
+        if (event.key === 'Escape') return record('')
+        if (!['Meta', 'Control', 'Shift', 'Alt', 'Tab'].includes(event.key))
+          assign(recording, chord(event.nativeEvent))
+      }}
+    >
+      <div className="keyTools">
+        <input
+          type="search"
+          aria-label={t('Filter shortcuts')}
+          placeholder={t('Find a command…')}
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+        {!help && (
+          <>
+            <button aria-label={t('Keyboard shortcuts')} onClick={() => dialog('help')}>
+              <Keyboard />
+            </button>
+            <button onClick={() => general({ bindings: {} })}>{t('Reset all')}</button>
+          </>
+        )}
+      </div>
+      <div role="alert">{error}</div>
+      <span role="status" className="screenReader">
+        {ids.length}
+      </span>
+      {['Reading desk', 'Search'].map((group, index) => (
+        <div key={group}>
+          <h3>{t(group)}</h3>
+          {ids
+            .filter((id) => id.startsWith('mode') === !!index)
+            .map((id) => (
+              <div className="keyRow" key={id}>
+                <span>{label(id)}</span>
+                {help ? (
+                  <kbd>{shortcut(id)}</kbd>
+                ) : (
+                  <>
+                    <button className="binding" onClick={() => record(id)}>
+                      {recording === id ? '…' : shortcut(id)}
+                    </button>
+                    <button onClick={() => assign(id, commands[id][1])}>{t('Reset')}</button>
+                  </>
+                )}
+              </div>
+            ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+export function Help() {
+  return (
+    <>
+      <div className="line">
+        <h2 data-initial tabIndex={-1}>
+          {t('Keyboard shortcuts')}
+        </h2>
+        <button aria-label={t('Close')} onClick={dismiss}>
+          <X />
+        </button>
+      </div>
+      <Keys help />
+    </>
+  )
+}
+export function Settings({ initial = 'General' }: { initial?: string }) {
+  const { roots, root, general: settings } = useDesk()
+  const [tab, setTab] = useState(initial),
+    [scope, setScope] = useState(root),
+    [remove, setRemove] = useState('')
+  useLayoutEffect(() => {
+    document.querySelector<HTMLButtonElement>('#prefTabs [aria-selected=true]')?.focus()
+    document.getElementById('prefContent')?.scrollTo(0, 0)
+    setScope(root)
+    setRemove('')
+  }, [tab, root])
+  const scoped = ['Links', 'Properties', 'Themes', 'MCP servers'].includes(tab)
+  return (
+    <>
+      <div id="prefMenu">
+        <h2>{t('Settings')}</h2>
+        <div
+          id="prefTabs"
+          role="tablist"
+          aria-orientation="vertical"
+          onKeyDown={(event) => {
+            if (['ArrowUp', 'ArrowDown'].includes(event.key)) {
+              event.preventDefault()
+              setTab(
+                sections[
+                  (sections.indexOf(tab) + (event.key === 'ArrowDown' ? 1 : -1) + sections.length) %
+                    sections.length
+                ],
+              )
+            }
+          }}
+        >
+          {sections.map((section, index) => {
+            const Icon = icons[index]
+            return (
+              <button
+                role="tab"
+                tabIndex={section === tab ? 0 : -1}
+                aria-selected={section === tab}
+                key={section}
+                onClick={() => setTab(section)}
+              >
+                <Icon />
+                {t(section)}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <div id="prefBody">
+        <div id="prefBar">
+          <h2>{t(tab)}</h2>
+          <button id="prefClose" aria-label={t('Close settings')} onClick={dismiss}>
+            <X />
+          </button>
+        </div>
+        <div id="prefContent" role="tabpanel">
+          {tab === 'General' && (
+            <>
+              <div className="prefRow">
+                <div className="detail">
+                  <b>{t('Language')}</b>
+                  <p>
+                    {t('System')} · {t(navigator.language.startsWith('de') ? 'German' : 'English')}
+                  </p>
+                </div>
+                <select
+                  aria-label={t('Language')}
+                  value={settings.language}
+                  onChange={(event) => general({ language: event.target.value })}
+                >
+                  {['System', 'English', 'German'].map((text, index) => (
+                    <option value={['system', 'en', 'de'][index]} key={text}>
+                      {t(text)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Updates />
+            </>
+          )}
+          {tab === 'Libraries' && (
+            <>
+              {roots.map((path) => (
+                <div className="prefRow" key={path}>
+                  <div className="detail">
+                    <b>{name(path)}</b>
+                    <p>{path}</p>
+                  </div>
+                  {root === path ? (
+                    <span className="badge">{t('Active')}</span>
+                  ) : (
+                    <button onClick={() => void switchLibrary(path)}>{t('Open')}</button>
+                  )}
+                  {remove === path ? (
+                    <>
+                      <button autoFocus onClick={() => setRemove('')}>
+                        {t('Cancel')}
+                      </button>
+                      <button
+                        className="danger"
+                        onClick={() => {
+                          void configure(path)
+                          setRemove('')
+                        }}
+                      >
+                        {t('Confirm removal')}
+                      </button>
+                    </>
+                  ) : (
+                    <button className="remove" onClick={() => setRemove(path)}>
+                      {t('Remove')}
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button className="primary" onClick={() => void configure()}>
+                <Plus />
+                {t('Add library')}
+              </button>
+            </>
+          )}
+          {tab === 'Keyboard shortcuts' && <Keys />}
+          {tab === 'AI integration' && <Integration />}
+          {(scoped || tab === 'AI integration') && !roots.length && (
+            <button className="primary" onClick={() => setTab('Libraries')}>
+              {t('Add library')}
+            </button>
+          )}
+          {scoped && scope && (
+            <>
+              <select
+                aria-label={t('Library')}
+                value={scope}
+                onChange={(event) => setScope(event.target.value)}
+              >
+                {roots.map((path) => (
+                  <option key={path} value={path}>
+                    {name(path)}
+                  </option>
+                ))}
+              </select>
+              {tab === 'Themes' ? (
+                <Themes root={scope} />
+              ) : tab === 'MCP servers' ? (
+                <Servers root={scope} />
+              ) : (
+                <Fields key={scope + tab} root={scope} links={tab === 'Links'} />
+              )}
+            </>
+          )}
+        </div>
+        <div id="prefFoot">{t('Settings are saved on this device.')}</div>
+      </div>
+    </>
+  )
+}

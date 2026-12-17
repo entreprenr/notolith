@@ -1,0 +1,283 @@
+import { useLayoutEffect, useRef } from 'react'
+import { EditorView, Decoration, WidgetType, keymap, type DecorationSet } from '@codemirror/view'
+import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
+import { markdown } from '@codemirror/lang-markdown'
+import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
+import {
+  autocompletion,
+  completionKeymap,
+  type CompletionContext,
+  type Completion,
+} from '@codemirror/autocomplete'
+import { marked } from 'marked'
+import { current, edit, files, paths, state, t } from './store'
+import { type Note, name, title } from './model'
+import { headings, resolve, shortest } from './links'
+import { renderMarkdown } from './markdown'
+
+function completions(context: CompletionContext) {
+  const match = context.matchBefore(/\[\[[^\]\n]*/)
+  if (!match) return null
+  const typed = match.text.slice(2)
+  const global = typed.startsWith('##') || typed.startsWith('^^')
+  const blocks = typed.includes('#^') || typed.startsWith('^^')
+  const options: Completion[] = []
+  const target = typed.split('#')[0]
+  const notePath = resolve(
+    {
+      offset: 0,
+      path: target,
+      wiki: true,
+      raw: '',
+      embed: false,
+      label: '',
+      anchors: [],
+      start: 0,
+      end: 0,
+    },
+    state().active,
+    files(),
+  )
+  if (global || typed.includes('#')) {
+    for (const note of state().notes) {
+      if (!global && note.path !== notePath) continue
+      const reference = global ? shortest(note.path, paths()) : target
+      if (blocks) {
+        for (const line of note.body
+          .split(/\r?\n/)
+          .filter((value) => value.trim() && !value.startsWith('```'))) {
+          const existing = line.match(/\^([\w-]+)$/)?.[1]
+          options.push({
+            label: line,
+            detail: note.path,
+            apply(view, _completion, from, to) {
+              const id = existing ?? crypto.randomUUID().slice(0, 8)
+              const insertion = reference + '#^' + id + ']]'
+              const offset = note.body.indexOf(line) + line.length
+              if (!existing && note.path !== state().active)
+                edit(
+                  note.path,
+                  note.prefix + note.body.slice(0, offset) + ' ^' + id + note.body.slice(offset),
+                )
+              const changes = [{ from, to, insert: insertion }]
+              if (!existing && note.path === state().active) {
+                const position = note.body.slice(0, offset).replaceAll('\r\n', '\n').length
+                changes.push({ from: position, to: position, insert: ' ^' + id })
+              }
+              view.dispatch({ changes })
+            },
+          })
+        }
+      } else
+        for (const heading of headings(note.body))
+          options.push({
+            label: heading.text,
+            detail: note.path,
+            apply: reference + '#' + heading.text + ']]',
+          })
+    }
+  } else {
+    for (const note of state().notes) {
+      const reference = shortest(note.path, paths())
+      options.push({ label: title(note.path), detail: note.path, apply: reference + ']]' })
+      for (const alias of note.aliases)
+        options.push({ label: alias, detail: note.path, apply: reference + '|' + alias + ']]' })
+    }
+    for (const path of Object.keys(state().snapshot.attachments))
+      options.push({ label: name(path), detail: path, apply: path + ']]' })
+  }
+  const filter = typed
+    .split(/#\^?|\^\^/)
+    .at(-1)!
+    .toLowerCase()
+  return {
+    from: match.from + 2,
+    options: options.filter(
+      (item) => item.label.toLowerCase().includes(filter) || item.detail?.toLowerCase().includes(filter),
+    ),
+    filter: false,
+  }
+}
+class Preview extends WidgetType {
+  constructor(
+    readonly source: string,
+    readonly offset: number,
+    readonly path: string,
+    readonly revision: number,
+  ) {
+    super()
+  }
+  eq(other: Preview) {
+    return (
+      this.source === other.source && this.offset === other.offset && this.revision === other.revision
+    )
+  }
+  toDOM(view: EditorView) {
+    const block = renderMarkdown(this.source, this.path, [this.path], (index) => {
+      const task = [...this.source.matchAll(/^\s*[-*+] \[([ xX])\]/gm)][index]
+      if (!task) return
+      const from = this.offset + task.index! + task[0].length - 2
+      view.dispatch({ changes: { from, to: from + 1, insert: task[1] === ' ' ? 'x' : ' ' } })
+    })
+    block.tabIndex = -1
+    block.dataset.offset = String(this.offset)
+    block.onmousedown = (event) => {
+      if ((event.target as Element).closest('button,a,input') || event.button !== 0) return
+      event.preventDefault()
+      const range = document.caretRangeFromPoint?.(event.clientX, event.clientY)
+      let offset = 0
+      if (range && block.contains(range.startContainer)) {
+        const prefix = document.createRange()
+        prefix.selectNodeContents(block)
+        prefix.setEnd(range.startContainer, range.startOffset)
+        offset = prefix.toString().length
+        const first = this.source.indexOf(block.textContent?.trim().slice(0, 5) ?? '')
+        offset += Math.max(0, first)
+      }
+      view.dispatch({
+        selection: {
+          anchor: Math.min(view.state.doc.length, this.offset + Math.min(offset, this.source.length)),
+        },
+      })
+      view.focus()
+    }
+    return block
+  }
+}
+const focusChange = StateEffect.define<boolean>(),
+  refresh = StateEffect.define<null>()
+function previews(path: string) {
+  let focused = false,
+    revision = 0
+  function build(state: EditorState) {
+    const decorations: Range<Decoration>[] = []
+    const source = state.doc.toString(),
+      line = state.doc.lineAt(state.selection.main.head)
+    let offset = 0
+    function preview(from: number, to: number) {
+      if (from >= to) return
+      const body = source.slice(from, to)
+      if (!body.trim()) return
+      decorations.push(
+        Decoration.replace({ widget: new Preview(body, from, path, revision), block: true }).range(
+          from,
+          to,
+        ),
+      )
+    }
+    for (const token of marked.lexer(source)) {
+      const start = offset
+      offset += token.raw.length
+      const end = start + token.raw.replace(/\n+$/, '').length
+      if (!focused || line.from > end || line.to < start) preview(start, end)
+      else if (token.type === 'paragraph' || token.type === 'list') {
+        preview(start, line.from - 1)
+        preview(line.to + 1, end)
+      }
+    }
+    return Decoration.set(decorations)
+  }
+  return StateField.define<DecorationSet>({
+    create: build,
+    update(value, transaction) {
+      let changed = transaction.docChanged || transaction.selection
+      for (const effect of transaction.effects) {
+        if (effect.is(focusChange)) {
+          focused = effect.value
+          changed = true
+        }
+        if (effect.is(refresh)) {
+          revision++
+          changed = true
+        }
+      }
+      return changed ? build(transaction.state) : value
+    },
+    provide: (field) => EditorView.decorations.from(field),
+  })
+}
+export function Editor({ note }: { note: Note }) {
+  const host = useRef<HTMLDivElement>(null)
+  const editor = useRef<EditorView | null>(null)
+  const dependencies = useRef(new Map<string, string>())
+  const attachmentPaths = Object.keys(state().snapshot.attachments).join('\n')
+  useLayoutEffect(() => {
+    let receiving = false
+    const view = new EditorView({
+      parent: host.current!,
+      doc: note.body.replaceAll('\r\n', '\n'),
+      extensions: [
+        EditorView.lineWrapping,
+        markdown(),
+        history(),
+        previews(note.path),
+        EditorView.contentAttributes.of({ 'aria-label': t('Note') }),
+        autocompletion({ override: [completions], activateOnTypingDelay: 80 }),
+        keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap]),
+        EditorView.inputHandler.of((view, from, to, text) => {
+          if (text !== '[' || from === to) return false
+          view.dispatch({
+            changes: { from, to, insert: '[[' + view.state.sliceDoc(from, to) + ']]' },
+            selection: { anchor: to + 4 },
+          })
+          return true
+        }),
+        EditorView.focusChangeEffect.of((_, focused) => focusChange.of(focused)),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged || receiving) return
+          const latest = current(note.path)
+          if (latest)
+            edit(note.path, latest.prefix + update.state.doc.toString().replaceAll('\n', latest.newline))
+        }),
+      ],
+    })
+    editor.current = view
+    function heading(event: Event) {
+      const offset = (event as CustomEvent).detail
+      view.contentDOM.blur()
+      view.dispatch({
+        effects: EditorView.scrollIntoView(Math.min(offset, view.state.doc.length), { y: 'start' }),
+      })
+      requestAnimationFrame(() => {
+        const target = view.dom.querySelector<HTMLElement>('[data-offset="' + offset + '"]')
+        target?.focus({ preventScroll: true })
+        target?.scrollIntoView({ block: 'start' })
+      })
+    }
+    const update = () => {
+      const body = current(note.path)?.body.replaceAll('\r\n', '\n')
+      if (body !== undefined && body !== view.state.doc.toString()) {
+        receiving = true
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: body },
+          selection: { anchor: Math.min(view.state.selection.main.head, body.length) },
+        })
+        receiving = false
+      }
+    }
+    window.addEventListener('heading', heading)
+    host.current!.addEventListener('sync', update)
+    return () => {
+      window.removeEventListener('heading', heading)
+      host.current?.removeEventListener('sync', update)
+      view.destroy()
+    }
+  }, [note.path])
+  useLayoutEffect(() => {
+    host.current?.dispatchEvent(new Event('sync'))
+  }, [note.body])
+  useLayoutEffect(() => {
+    const others = state().notes.filter((other) => other.path !== note.path)
+    const changed =
+      others.length !== dependencies.current.size ||
+      others.some((other) => dependencies.current.get(other.path) !== other.text)
+    if (changed) {
+      dependencies.current = new Map(others.map((other) => [other.path, other.text]))
+      editor.current?.dispatch({ effects: refresh.of(null) })
+    }
+  }, [state().notes])
+  useLayoutEffect(() => {
+    editor.current?.dispatch({ effects: refresh.of(null) })
+  }, [attachmentPaths])
+  return <div ref={host} className="prose noteBody" />
+}
