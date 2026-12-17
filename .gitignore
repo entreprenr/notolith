@@ -27,3 +27,4 @@ src-tauri/icons/StoreLogo.png
 .codex/
 *.pfx
 *.p8
+.agents/specs/initial-development/mockup.html
