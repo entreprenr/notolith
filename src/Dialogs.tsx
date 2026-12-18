@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { ChevronRight, X } from 'lucide-react'
+import { Dropdown } from './Dropdown'
 import { arrow } from './Sidebar'
 import { TagInput, canonical } from './Book'
 import { emptyFolder, focus, label, moveNote, renameNote, run, shortcut } from './commands'
@@ -508,7 +509,8 @@ function Action({ item }: { item: Dialog }) {
       {['add', 'move'].includes(kind) && (
         <label>
           {t('Folder')}
-          <select
+          <Dropdown
+            aria-label={t('Folder')}
             data-initial={kind === 'move' ? 'yes' : undefined}
             value={folder}
             onChange={(event) => setFolder(event.target.value)}
@@ -523,7 +525,7 @@ function Action({ item }: { item: Dialog }) {
                 {path || t('Library root')}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </label>
       )}
       {kind === 'add' && (

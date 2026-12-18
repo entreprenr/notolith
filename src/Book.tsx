@@ -100,7 +100,12 @@ export function TagInput({
         }}
       />
       {(!!options.length || add) && (
-        <div id="tagChoices" role="listbox" onMouseDown={(event) => event.preventDefault()}>
+        <div
+          id="tagChoices"
+          className="dropdownOptions"
+          role="listbox"
+          onMouseDown={(event) => event.preventDefault()}
+        >
           {options.map((item, position) => (
             <div
               role="option"

@@ -11,7 +11,7 @@ Notolith is a desktop Markdown editor for local folders, built with Tauri.
 - Image and PDF viewing, plus PDF export for notes
 - Optional Codex assistant with per-library access controls
 
-Press **Ctrl+N** (**Cmd+N** on macOS) to add a note. With a dropdown focused, press **↓** to open its list without changing the selection. In Settings, use the arrow keys to preview choices, **Enter** to confirm, or **Esc** to keep the previous value.
+Press **Ctrl+N** (**Cmd+N** on macOS) to add a note. With a dropdown focused, press **↓** to open its list without changing the selection. Use the arrow keys to preview choices, **Enter** to confirm, or **Esc** to keep the previous value.
 
 Click a horizontal rule in a note or the space just above or below it to edit its Markdown source, such as `---`.
 

@@ -59,25 +59,22 @@ footer,
 }
 aside .line {
   position: relative;
-  background: var(--panel, #fafaf5);
-  border: 1px solid var(--line, #d4d7cd);
-  border-radius: 7px;
+  background: var(--well, #fff);
+  border: 1px solid var(--edge, #bfcbbf);
+  border-radius: 6px;
+  background-clip: padding-box;
   color: var(--strong, #314f42);
 }
 aside .line:focus-within {
-  border-color: var(--focus, #496b57);
+  border-color: var(--focus, #496647);
 }
-aside .line svg {
+aside .line > svg {
   position: absolute;
   pointer-events: none;
-}
-aside .line svg:first-child {
   left: 10px;
 }
-aside .line svg:last-child {
-  right: 10px;
-}
 aside .line select {
+  display: block;
   appearance: none;
   outline: none;
   padding-inline: 37px;
@@ -2141,50 +2138,14 @@ html[data-fullscreen] #fileViewer {
   z-index: 3;
   left: 0;
   top: calc(100% - 12px);
-  padding: 5px;
   width: min(100%, 330px);
   max-height: min(230px, 34dvh);
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--panel, #fffef9);
-  border: 1px solid var(--line, #d5d9cd);
-  border-radius: 9px;
-  box-shadow: 0 8px 24px #25322422;
-  color: var(--secondary, #385544);
-}
-#tagChoices [role='option'],
-#tagChoices .note {
-  padding: 9px 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-wrap: anywhere;
-  border-radius: 5px;
-  line-height: 1.35;
 }
 #tagChoices [role='option'] {
-  cursor: pointer;
-}
-#tagChoices [role='option']:hover,
-#tagChoices [aria-selected='true'] {
-  background: var(--hover, #e2eadc);
-  color: var(--strong, #224634);
-}
-#tagChoices .create {
-  position: sticky;
-  bottom: 0;
-  border-top: 1px solid var(--line, #e1e5dd);
-  background: var(--panel, #fffef9);
-}
-#tagChoices:has(.create) {
-  scroll-padding-bottom: 42px;
-}
-#tagChoices .create:is(:hover, [aria-selected='true']) {
-  background: var(--hover, #e2eadc);
+  display: flex;
+  gap: 8px;
 }
 #tagChoices svg {
-  width: 15px;
-  height: 15px;
   flex: none;
 }
 .folderDestination {
@@ -2211,7 +2172,7 @@ html[data-fullscreen] #fileViewer {
   .tags .tagChip {
     min-height: 36px;
   }
-  #tagChoices [role='option'] {
+  .dropdownOptions [role='option'] {
     min-height: 43px;
   }
 }
@@ -3050,7 +3011,6 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] aside:not(.closed) {
     background-image: linear-gradient(90deg, #7c3b1a14, transparent 18%, transparent 93%, #52270a12);
   }
-  :where(html[data-theme='medieval']) aside .line,
   html[data-theme='medieval'] #fileBar label {
     border-color: var(--edge);
     background-color: var(--panel);
@@ -3075,7 +3035,7 @@ h1 [role='alert']:not(:empty) {
     font-weight: 700;
     color: var(--titleInk);
   }
-  html[data-theme='medieval'] :is(#actions, dialog, #tagChoices) {
+  html[data-theme='medieval'] :is(#actions, dialog) {
     border: 1px solid var(--edge);
     border-radius: 7px;
   }

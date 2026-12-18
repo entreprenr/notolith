@@ -15,7 +15,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import { SettingsSelect } from './SettingsSelect'
+import { Dropdown } from './Dropdown'
 import {
   configure,
   dialog,
@@ -450,7 +450,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                     {t('System')} · {t(navigator.language.startsWith('de') ? 'German' : 'English')}
                   </p>
                 </div>
-                <SettingsSelect
+                <Dropdown
                   aria-label={t('Language')}
                   value={settings.language}
                   onChange={(event) => general({ language: event.target.value })}
@@ -460,7 +460,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                       {t(text)}
                     </option>
                   ))}
-                </SettingsSelect>
+                </Dropdown>
               </div>
               <Updates />
             </>
@@ -515,7 +515,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
           )}
           {scoped && scope && (
             <>
-              <SettingsSelect
+              <Dropdown
                 aria-label={t('Library')}
                 value={scope}
                 onChange={(event) => setScope(event.target.value)}
@@ -525,7 +525,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                     {name(path)}
                   </option>
                 ))}
-              </SettingsSelect>
+              </Dropdown>
               {tab === 'Themes' ? (
                 <Themes root={scope} />
               ) : tab === 'MCP servers' ? (

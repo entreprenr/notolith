@@ -127,20 +127,6 @@ dialog :is(input:not([type='radio'], [type='checkbox']), textarea, select),
   font: 14px system-ui;
   margin-top: 6px;
 }
-select.dropdownList {
-  position: fixed;
-  z-index: 1000;
-  display: block;
-  margin: 0;
-  padding: 3px;
-  border: 1px solid var(--edge, #bfcbbf);
-  background: var(--well, #fff);
-  color: var(--ink, #303932);
-  font: 14px system-ui;
-}
-.dropdownList option {
-  padding: 5px 8px;
-}
 #noteForm label {
   margin: 15px 0;
 }
@@ -161,20 +147,24 @@ select.dropdownList {
   justify-content: flex-end;
   gap: 10px;
 }
-#prefContent .settingsSelect {
+.dropdown {
   display: block;
   position: relative;
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
 }
-#prefContent label .settingsSelect {
+#prefContent .dropdown {
+  width: fit-content;
+}
+label .dropdown {
   margin-top: 6px;
 }
-#prefContent .settingsSelect select {
+:is(#prefContent, #noteForm) .dropdown select {
   appearance: none;
   margin: 0;
   padding: 6px 32px 6px 10px;
+  font-size: 13px;
   line-height: 18px;
   min-width: 120px;
   max-width: 100%;
@@ -182,7 +172,7 @@ select.dropdownList {
   background-clip: padding-box;
   text-overflow: ellipsis;
 }
-.settingsSelect > svg {
+.dropdown > svg {
   position: absolute;
   right: 9px;
   top: 50%;
@@ -192,13 +182,14 @@ select.dropdownList {
   pointer-events: none;
   color: var(--secondary, #56655a);
 }
-#prefContent .settingsSelect select:is(:focus-visible, [aria-expanded='true']) {
+:is(#prefContent, #noteForm) .dropdown select:is(:focus-visible, [aria-expanded='true']) {
   outline: none;
   border-color: var(--focus, #496647);
 }
-.settingsOptions {
+.dropdownOptions {
   position: fixed;
-  z-index: 2;
+  z-index: 10;
+  text-align: left;
   width: max-content;
   max-width: calc(100vw - 16px);
   overflow: auto;
@@ -212,7 +203,7 @@ select.dropdownList {
   box-shadow: 0 5px 18px #0002;
   font: 13px/18px system-ui;
 }
-.settingsOptions [role='option'] {
+.dropdownOptions [role='option'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16px;
   align-items: center;
@@ -222,17 +213,22 @@ select.dropdownList {
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.settingsOptions [role='option']:hover {
+.dropdownOptions [aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
+.dropdownOptions [role='option']:not([aria-disabled='true']):hover {
   background: var(--hover, #e7ecdf);
 }
-.settingsOptions [data-active='true'] {
+#tagChoices [aria-selected='true'],
+.dropdownOptions [data-active='true'] {
   background: var(--selected, #d3ddce);
 }
-.settingsOptions svg {
+.dropdownOptions svg {
   width: 15px;
   height: 15px;
 }
-.settingsSelect + .orderedSetting {
+.dropdown + .orderedSetting {
   margin-top: 16px;
 }
 .orderedSetting:has(+ .prefForm) {

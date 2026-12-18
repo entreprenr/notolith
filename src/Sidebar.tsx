@@ -16,6 +16,7 @@ import {
   Settings,
   Tag,
 } from 'lucide-react'
+import { Dropdown } from './Dropdown'
 import { useRef, useState, useEffect } from 'react'
 import { drag, drop, external, hint, label, run } from './commands'
 import { listing, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
@@ -158,7 +159,7 @@ export function Sidebar() {
         </div>
         <div className="line">
           <BookOpen />
-          <select
+          <Dropdown
             {...hint('libraries')}
             value={root}
             onChange={(event) => void switchLibrary(event.target.value)}
@@ -169,8 +170,7 @@ export function Sidebar() {
                 {name(path)}
               </option>
             ))}
-          </select>
-          <ChevronDown />
+          </Dropdown>
         </div>
         {root && (
           <nav onKeyDown={(event) => arrow(event)} aria-label={t('Library')}>

@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 
-export function SettingsSelect(props: ComponentProps<'select'>) {
+export function Dropdown(props: ComponentProps<'select'>) {
   const trigger = useRef<HTMLSelectElement>(null)
   const menu = useRef<HTMLSpanElement>(null)
   const id = useId()
@@ -21,12 +21,14 @@ export function SettingsSelect(props: ComponentProps<'select'>) {
     if (list.offsetHeight + 8 <= below) list.style.top = bounds.bottom + 4 + 'px'
     else list.style.bottom = innerHeight - bounds.top + 4 + 'px'
 
-    const content = select.closest('#prefContent')!
     const close = () => setActive(null)
-    content.addEventListener('scroll', close)
+    function onScroll(event: Event) {
+      if (event.target instanceof Node && event.target.contains(select)) close()
+    }
+    document.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', close)
     return () => {
-      content.removeEventListener('scroll', close)
+      document.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
     }
   }, [open])
@@ -39,11 +41,22 @@ export function SettingsSelect(props: ComponentProps<'select'>) {
     const select = trigger.current!
     select.focus({ preventScroll: true })
     search.current.text = ''
-    setActive(open ? null : select.selectedIndex)
+    if (open) return setActive(null)
+    const index = select.selectedIndex
+    if (index >= 0 && !select.options[index].disabled) setActive(index)
+    else highlight(0, 1)
+  }
+
+  function highlight(start: number, step: number) {
+    const options = trigger.current!.options
+    for (let index = start; index >= 0 && index < options.length; index += step) {
+      if (!options[index].disabled) return setActive(index)
+    }
   }
 
   function choose(index: number) {
     const select = trigger.current!
+    if (select.options[index].disabled) return
     setActive(null)
     if (index === select.selectedIndex) return
     select.selectedIndex = index
@@ -68,26 +81,26 @@ export function SettingsSelect(props: ComponentProps<'select'>) {
       case ' ':
         return choose(active)
       case 'Home':
-        return setActive(0)
+        return highlight(0, 1)
       case 'End':
-        return setActive(options.length - 1)
+        return highlight(options.length - 1, -1)
       case 'ArrowDown':
-        return setActive(Math.min(active + 1, options.length - 1))
+        return highlight(active + 1, 1)
       case 'ArrowUp':
-        return setActive(Math.max(active - 1, 0))
+        return highlight(active - 1, -1)
     }
     if (event.key.length !== 1) return
     const previous = event.timeStamp - search.current.time < 700 ? search.current.text : ''
     const text = previous + event.key.toLocaleLowerCase()
     search.current = { text, time: event.timeStamp }
-    const match = Array.from(options).findIndex((option) =>
-      option.label.toLocaleLowerCase().startsWith(text),
+    const match = Array.from(options).findIndex(
+      (option) => !option.disabled && option.label.toLocaleLowerCase().startsWith(text),
     )
     if (match >= 0) setActive(match)
   }
 
   return (
-    <span className="settingsSelect">
+    <span className="dropdown">
       <select
         {...props}
         ref={trigger}
@@ -106,7 +119,7 @@ export function SettingsSelect(props: ComponentProps<'select'>) {
         <span
           ref={menu}
           id={id}
-          className="settingsOptions"
+          className="dropdownOptions"
           role="listbox"
           aria-label={
             props['aria-label'] ?? trigger.current?.labels?.[0]?.firstChild?.textContent ?? undefined
@@ -118,6 +131,7 @@ export function SettingsSelect(props: ComponentProps<'select'>) {
               key={option.value}
               id={id + '-' + index}
               role="option"
+              aria-disabled={option.disabled}
               aria-selected={option.selected}
               data-active={index === active}
               onClick={(event) => {

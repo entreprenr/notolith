@@ -27,7 +27,6 @@ import {
   type Dialog,
 } from './store'
 import { clean, join, key, metadata, name, parent, validPath, webAddress } from './model'
-import { openDropdown } from './dropdown'
 import { pageZoom } from './settingsStorage'
 
 export const commands: Record<string, [string, string]> = {
@@ -294,16 +293,6 @@ export function shortcuts(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return
   const element = event.target as HTMLElement
   const key = chord(event)
-  if (
-    key === 'ArrowDown' &&
-    element instanceof HTMLSelectElement &&
-    !element.multiple &&
-    element.size <= 1
-  ) {
-    event.preventDefault()
-    if (!event.repeat) openDropdown(element)
-    return
-  }
   const modal = state().dialogs.at(-1)
   if (modal && (modal.kind !== 'viewer' || key !== binding('fullscreen'))) return
   if (event.key === 'Escape') {
