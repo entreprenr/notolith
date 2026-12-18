@@ -317,6 +317,10 @@ footer .ask {
   width: 100%;
   height: auto;
 }
+.preview canvas {
+  display: block;
+  height: 100%;
+}
 .matching {
   display: flex;
   align-items: center;

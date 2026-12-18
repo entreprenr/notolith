@@ -4,6 +4,8 @@ Notolith is a Tauri desktop Markdown editor for local folders. Open a folder fro
 
 Click a note to edit it in place. Up and Down reach every Markdown line, including blank lines and horizontal rules. Headings keep their size when their syntax appears. A list stays in source form while the caret is anywhere inside it. Click outside the note to restore formatting. The preview preserves single line breaks.
 
+PDFs open at **Fit width**. Choose **Fit page** to see the entire page. Both modes update the zoom percentage as you resize the viewer or turn pages. Click the percentage to reset to **100%**, or use **−** and **+** to adjust zoom in 25-point steps.
+
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.
 
 [Issues](https://github.com/entreprenr/notolith/issues) · [Releases](https://github.com/entreprenr/notolith/releases)

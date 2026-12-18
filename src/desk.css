@@ -1670,9 +1670,8 @@ main.browsing #fileBar {
   min-width: 54px;
   text-align: center;
 }
-#fileTools button#zoomFit {
-  padding-inline: 9px;
-  font-size: 13px;
+#fileTools button[aria-pressed='true'] {
+  background: var(--selected, #d3ddce);
 }
 #fileSurface {
   background: var(--soft, #e0e4db);

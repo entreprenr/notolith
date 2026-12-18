@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { jsPDF } from 'jspdf'
 
 async function pressShortcut(page: Page, command: 'replace' | 'search' | 'settings' | 'nextLibrary') {
   const mac = await page.evaluate(() => /Mac/.test(navigator.platform))
@@ -56,7 +57,9 @@ test.beforeEach(async ({ page }) => {
               Object.entries(notes).map(([path, text]) => [path, { ...info, text }]),
             ),
             folders,
-            attachments: { 'Attachments/Example.txt': info },
+            attachments: sessionStorage.getItem('testPdf')
+              ? { 'Attachments/Guide.pdf': info }
+              : { 'Attachments/Example.txt': info },
             errors: [],
           }
         case 'change':
@@ -82,6 +85,10 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem('recovered', text)
           return 'draft.md'
         case 'attachment':
+          if (path === 'Attachments/Guide.pdf')
+            return Uint8Array.from(sessionStorage.getItem('testPdf')!, (character) =>
+              character.charCodeAt(0),
+            ).buffer
           return new TextEncoder().encode('<html>literal</html>')
         default:
           throw Error(command)
@@ -466,6 +473,66 @@ test('one Escape dismisses a populated search and restores focus without opening
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('#search')).toBeFocused()
   await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+test('PDF fit modes track page and viewer dimensions until zoom is adjusted or reset', async ({
+  page,
+}) => {
+  const pdf = new jsPDF({ unit: 'pt', format: [450, 675] })
+  pdf.addPage([900, 450], 'landscape')
+  await page.evaluate((data) => sessionStorage.setItem('testPdf', data), pdf.output())
+  await page.reload()
+  await page.locator('#attachmentToggle').click()
+  const file = page.locator('[data-file]')
+  await file.click()
+  const viewer = page.locator('#fileViewer')
+  const reset = viewer.getByRole('button', { name: /Reset zoom/ })
+  const fitPage = viewer.getByRole('button', { name: 'Fit page' })
+  const fitWidth = viewer.getByRole('button', { name: 'Fit width' })
+  const canvas = viewer.locator('canvas')
+
+  async function expectFit(width: number, height: number, mode: 'width' | 'page') {
+    await expect(mode === 'width' ? fitWidth : fitPage).toHaveAttribute('aria-pressed', 'true')
+    await expect(async () => {
+      const area = await viewer.locator('#fileCanvas').evaluate((element) => ({
+        width: element.clientWidth,
+        height: element.clientHeight,
+      }))
+      const dimensions = await canvas.boundingBox()
+      const scale =
+        mode === 'width' ? area.width / width : Math.min(area.width / width, area.height / height)
+      expect(dimensions!.width).toBeCloseTo(width * scale, 0)
+      expect(dimensions!.height).toBeCloseTo(height * scale, 0)
+      expect(parseFloat(await reset.innerText())).toBeCloseTo(scale * 100, 2)
+    }).toPass({ timeout: 3000 })
+  }
+
+  await expectFit(600, 900, 'width')
+  await fitPage.click()
+  await expectFit(600, 900, 'page')
+  await page.keyboard.press('ArrowRight')
+  await expectFit(1200, 600, 'page')
+  await page.keyboard.press('ArrowLeft')
+  await page.setViewportSize({ width: 400, height: 800 })
+  await expectFit(600, 900, 'page')
+  await fitWidth.click()
+  await expectFit(600, 900, 'width')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expectFit(600, 900, 'width')
+  const fittedWidth = (await canvas.boundingBox())!.width
+  await viewer.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(fitWidth).toHaveAttribute('aria-pressed', 'false')
+  await expect(canvas).toHaveCSS('width', fittedWidth + 150 + 'px')
+  await fitPage.click()
+  await expectFit(600, 900, 'page')
+  await reset.click()
+  await expect(fitPage).toHaveAttribute('aria-pressed', 'false')
+  await expect(reset).toHaveText('100%')
+  await expect(canvas).toHaveCSS('width', '600px')
+  await viewer.getByRole('button', { name: 'Zoom out' }).click()
+  await expect(reset).toHaveText('75%')
+  await page.keyboard.press('Escape')
+  await expect(file).toBeFocused()
 })
 
 test('replace review, undo, search and attachments', async ({ page }) => {

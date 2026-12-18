@@ -9,7 +9,9 @@ import {
   FileText,
   Link,
   Link2Off,
+  Maximize,
   Minus,
+  MoveHorizontal,
   Plus,
   Search,
   X,
@@ -163,14 +165,37 @@ export function Attachments() {
     </>
   )
 }
+
+type Size = { width: number; height: number }
+type Zoom = number | 'width' | 'page'
+const cssPixelsPerPoint = 96 / 72
+
+function zoomScale(zoom: Zoom, page: Size | undefined, viewer: Size | undefined) {
+  if (typeof zoom === 'number') return zoom
+  if (!page || !viewer) return 1
+  const widthScale = viewer.width / page.width
+  return zoom === 'width' ? widthScale : Math.min(widthScale, viewer.height / page.height)
+}
+
 export function Viewer({ item }: { item: Dialog }) {
   const path = item.path!
-  const [scale, setScale] = useState(1),
-    [page, setPage] = useState(item.page || 1),
-    [text, setText] = useState('')
-  const [pdf, setPdf] = useState<PDFDocumentProxy>()
-  const surface = useRef<HTMLDivElement>(null)
   const plain = /\.txt$/i.test(path)
+  const [text, setText] = useState('')
+  const [pdf, setPdf] = useState<PDFDocumentProxy>()
+  const [page, setPage] = useState(item.page || 1)
+  const [zoom, setZoom] = useState<Zoom>(plain || image(path) ? 1 : 'width')
+  const [pageSize, setPageSize] = useState<Size>()
+  const [viewerSize, setViewerSize] = useState<Size>()
+  const viewer = useRef<HTMLDivElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
+
+  const scale = zoomScale(zoom, pageSize, viewerSize)
+  const percentage =
+    new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(scale * 100) + '%'
+  const previewSize = pageSize
+    ? { width: pageSize.width * scale, height: pageSize.height * scale }
+    : { width: scale * 100 + '%' }
+
   useEffect(() => {
     let disposed = false
     let document: PDFDocumentProxy | undefined
@@ -197,6 +222,12 @@ export function Viewer({ item }: { item: Dialog }) {
   }, [path])
   useEffect(() => {
     if (!pdf) return
+    const observer = new ResizeObserver(([entry]) => setViewerSize(entry.contentRect))
+    observer.observe(viewer.current!)
+    return () => observer.disconnect()
+  }, [pdf])
+  useEffect(() => {
+    if (!pdf) return
     let stopped = false
     void pdf
       .getPage(page)
@@ -206,7 +237,9 @@ export function Viewer({ item }: { item: Dialog }) {
         canvas.width = viewport.width
         canvas.height = viewport.height
         await value.render({ canvas, viewport }).promise
-        if (!stopped) surface.current?.replaceChildren(canvas)
+        if (stopped) return
+        setPageSize(value.getViewport({ scale: cssPixelsPerPoint }))
+        surface.current?.replaceChildren(canvas)
       })
       .catch((error) => {
         if (!stopped) setText(String(error))
@@ -230,8 +263,8 @@ export function Viewer({ item }: { item: Dialog }) {
         </button>
       </div>
       <div id="fileSurface">
-        <div id="fileCanvas">
-          <div className="preview" style={{ width: scale * 100 + '%' }} ref={surface}>
+        <div id="fileCanvas" ref={viewer}>
+          <div className="preview" style={previewSize} ref={surface}>
             {text && <pre>{text}</pre>}
           </div>
         </div>
@@ -252,18 +285,44 @@ export function Viewer({ item }: { item: Dialog }) {
             </button>
           </div>
         )}
-        {!plain && (
+        {(image(path) || (pageSize && viewerSize)) && (
           <div>
             <button
               aria-label={t('Zoom out')}
               disabled={scale <= 0.25}
-              onClick={() => setScale(scale - 0.25)}
+              onClick={() => setZoom(Math.max(0.25, scale - 0.25))}
             >
               <Minus />
             </button>
-            {scale * 100}%
-            <button aria-label={t('Zoom in')} onClick={() => setScale(scale + 0.25)}>
+            <button
+              title={t('Reset zoom')}
+              aria-label={t('Reset zoom') + ', ' + percentage}
+              onClick={() => setZoom(1)}
+            >
+              <output>{percentage}</output>
+            </button>
+            <button aria-label={t('Zoom in')} onClick={() => setZoom(scale + 0.25)}>
               <Plus />
+            </button>
+          </div>
+        )}
+        {pdf && (
+          <div>
+            <button
+              title={t('Fit width')}
+              aria-label={t('Fit width')}
+              aria-pressed={zoom === 'width'}
+              onClick={() => setZoom('width')}
+            >
+              <MoveHorizontal />
+            </button>
+            <button
+              title={t('Fit page')}
+              aria-label={t('Fit page')}
+              aria-pressed={zoom === 'page'}
+              onClick={() => setZoom('page')}
+            >
+              <Maximize />
             </button>
           </div>
         )}

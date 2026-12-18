@@ -78,6 +78,8 @@ export const german: Record<string, string> = {
   'Filter shortcuts': 'Tastenkürzel filtern',
   Find: 'Suchen',
   'Find a command…': 'Befehl suchen…',
+  'Fit page': 'Ganze Seite anzeigen',
+  'Fit width': 'An Seitenbreite anpassen',
   'Focus folders and tags': 'Ordner und Tags fokussieren',
   'Focus notes': 'Notizen fokussieren',
   Folder: 'Ordner',
