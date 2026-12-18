@@ -119,7 +119,7 @@ Uncheck a server in chat to leave it out of a question. **Disconnect** disables 
 
 ## Direct distribution
 
-The [desktop workflow](.github/workflows/desktop.yml) verifies Linux, Windows and macOS on pull requests, pushes to `main` or `master`, and pushes of `v*` tags. To run the checks manually, select **Actions → Desktop → Run workflow** and choose a branch.
+The [desktop workflow](.github/workflows/desktop.yml) is paused on GitHub. To resume automatic checks and release builds, select **Actions → Desktop → Enable workflow**. Once enabled, it verifies Linux, Windows and macOS on pull requests, pushes to `main` or `master`, and pushes of `v*` tags. For a manual check, select **Run workflow** and choose a branch.
 
 This repository uses Git’s **SHA-256 object format**. Both the `verify` and `draft` jobs require `actions/checkout@v7` so runners detect SHA-256 and initialize Git correctly before fetching the 64-character commit ID.
 
