@@ -174,6 +174,7 @@ export function Sidebar() {
               </option>
             ))}
           </select>
+          <ChevronDown />
         </div>
         {root && (
           <nav onKeyDown={(event) => arrow(event)} aria-label={t('Library')}>

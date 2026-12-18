@@ -87,6 +87,29 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
 })
+test('the library selector shows focus on its outer border only', async ({ page }) => {
+  const switcher = page.locator('aside .line')
+  const select = switcher.locator('select')
+  await expect(select).toHaveCSS('appearance', 'none')
+  await expect(select).toHaveCSS('border-width', '0px')
+  for (const theme of ['modern', 'medieval']) {
+    for (const mode of ['light', 'dark']) {
+      await page.evaluate(
+        ({ theme, mode }) => {
+          Object.assign(document.documentElement.dataset, { theme, mode })
+        },
+        { theme, mode },
+      )
+      await page.locator('aside .tools button').last().focus()
+      const border = await switcher.evaluate((element) => getComputedStyle(element).borderColor)
+      await page.keyboard.press('Tab')
+      await expect(select).toBeFocused()
+      await expect(select).toHaveCSS('outline-style', 'none')
+      await expect(switcher).not.toHaveCSS('border-color', border)
+    }
+  }
+})
+
 test('landscape, portrait, page turns, earmarks and library isolation', async ({ page }) => {
   await expect(page.locator('article')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/desk.png' })

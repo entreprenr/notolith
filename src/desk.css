@@ -57,11 +57,30 @@ footer,
   gap: 6px;
 }
 aside .line {
+  position: relative;
   background: var(--panel, #fafaf5);
   border: 1px solid var(--line, #d4d7cd);
   border-radius: 7px;
-  padding-left: 10px;
   color: var(--strong, #314f42);
+}
+aside .line:focus-within {
+  border-color: var(--focus, #496b57);
+}
+aside .line svg {
+  position: absolute;
+  pointer-events: none;
+}
+aside .line svg:first-child {
+  left: 10px;
+}
+aside .line svg:last-child {
+  right: 10px;
+}
+aside .line select {
+  appearance: none;
+  outline: none;
+  padding-inline: 37px;
+  text-overflow: ellipsis;
 }
 select {
   width: 100%;
@@ -3032,7 +3051,8 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] aside:not(.closed) {
     background-image: linear-gradient(90deg, #7c3b1a14, transparent 18%, transparent 93%, #52270a12);
   }
-  html[data-theme='medieval'] :is(aside .line, #fileBar label) {
+  :where(html[data-theme='medieval']) aside .line,
+  html[data-theme='medieval'] #fileBar label {
     border-color: var(--edge);
     background-color: var(--panel);
     border-radius: 4px;
