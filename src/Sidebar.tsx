@@ -7,6 +7,7 @@ import {
   FileText,
   Folder,
   Globe,
+  GripVertical,
   PanelLeftClose,
   PanelLeftOpen,
   Paperclip,
@@ -17,9 +18,10 @@ import {
   Tag,
 } from 'lucide-react'
 import { Dropdown } from './Dropdown'
+import { OrderPreview, useOrderDrag } from './OrderPreview'
 import { useRef, useState, useEffect } from 'react'
-import { drag, drop, external, hint, label, run } from './commands'
-import { listing, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
+import { drag, drop, dropNote, external, hint, label, run } from './commands'
+import { listing, moveEarmark, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
 import { childBranches, key, name, parent, title, under } from './model'
 
 export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabled)') {
@@ -33,6 +35,7 @@ export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabl
       buttons.length
   ]?.focus()
 }
+
 export function Sidebar() {
   const { closed, root, roots, active, section, prefs, files, branches } = useDeskLayout()
   const [hover, setHover] = useState('')
@@ -40,6 +43,25 @@ export function Sidebar() {
   const selected = files ? '' : section
   const expanded = hover || selected
   const tag = expanded.startsWith('#') ? expanded.slice(1) : ''
+  const { start, dragged, target, pointer } = useOrderDrag<{ root: string; path: string }>(
+    (source, element) => {
+      const destination = element.closest('button')?.dataset
+      if (source.root !== root || !destination) return
+      if (destination.tag) void dropNote(root, source.path, destination.tag)
+      else if (expanded === 'marks' && destination.path) moveEarmark(source.path, destination.path)
+    },
+  )
+  const row = target?.closest('button')?.dataset
+  const hoverTarget = row?.tag ? '#' + row.tag : row?.section === 'all' ? 'all' : ''
+  useEffect(() => {
+    if (!dragged || !hoverTarget) return
+    const timer = window.setTimeout(() => setHover(hoverTarget), 450)
+    return () => clearTimeout(timer)
+  }, [dragged, hoverTarget])
+  useEffect(() => {
+    if (dragged) return () => setHover('')
+  }, [dragged])
+
   function reset() {
     clearTimeout(timeout.current)
     setHover('')
@@ -57,10 +79,16 @@ export function Sidebar() {
     }
   }
   function rows(paths: string[], empty: string) {
+    const reorderable = expanded === 'marks' && paths.length > 1
+    const from = reorderable && dragged?.root === root ? paths.indexOf(dragged.path) : -1
+    function dropPosition(path: string, index: number) {
+      if (from < 0 || path !== row?.path || from === index) return
+      return from < index ? 'after' : 'before'
+    }
     return (
       <div className="inlineNotes">
         {!paths.length && empty && <div className="treeEmpty">{t(empty)}</div>}
-        {paths.map((path) => (
+        {paths.map((path, index) => (
           <button
             key={path}
             tabIndex={-1}
@@ -68,11 +96,21 @@ export function Sidebar() {
             title={path}
             aria-current={active === path ? 'page' : undefined}
             className={active === path ? 'visibleNote on' : ''}
-            draggable
+            draggable={expanded !== 'marks'}
+            data-drop={dropPosition(path, index)}
+            onPointerDown={(event) => {
+              if (expanded === 'marks') start(event, { root, path }, event.currentTarget.closest('nav')!)
+            }}
             onDragStart={(event) => drag(event, path)}
             onClick={() => openNote(path)}
           >
-            <FileText />
+            {reorderable ? (
+              <span className="earmarkHandle" title={t('Drag to reorder')} aria-hidden="true">
+                <GripVertical />
+              </span>
+            ) : (
+              <FileText />
+            )}
             <span className="treeLabel">{title(path)}</span>
             {prefs.home === path ? (
               <Pin />
@@ -236,6 +274,7 @@ export function Sidebar() {
             ))}
           </nav>
         )}
+        {dragged && pointer && <OrderPreview pointer={pointer} name={title(dragged.path)} />}
       </aside>
       <div id="shade" onClick={() => patch({ closed: true })} />
     </>

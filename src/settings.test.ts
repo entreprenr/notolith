@@ -124,3 +124,24 @@ it('serializes library moves against the last saved order and drains them before
   expect(state()).toMatchObject({ roots: second, root: '/Notes', active: 'A.md' })
   await Promise.all([moving, movingAgain])
 })
+
+it('keeps rapid earmark moves and the home pin through a failed settings save', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  const { patch, moveEarmark, state, flush } = await import('./store')
+  const root = '/Notes'
+  const marks = ['One/A.md', 'Two/A.md', 'Z.md']
+  const prefs = { ...state().prefs, marks, home: 'Z.md' }
+  patch({ root, prefs, section: 'marks', active: 'Two/A.md' })
+  moveEarmark('One/A.md', 'Z.md')
+  moveEarmark('Z.md', 'Two/A.md')
+  moveEarmark('Missing.md', 'Z.md')
+  moveEarmark('Z.md', 'Missing.md')
+  const order = ['Z.md', 'Two/A.md', 'One/A.md']
+  expect(state().prefs.marks).toEqual(order)
+  expect(state().active).toBe('Two/A.md')
+  vi.mocked(invoke).mockRejectedValueOnce(Error('Disk full')).mockResolvedValueOnce('saved')
+  await expect(flush()).rejects.toThrow('Disk full')
+  await flush()
+  expect(invoke).toHaveBeenCalledTimes(2)
+  expect(settings.value.preferences[root]).toMatchObject({ marks: order, home: 'Z.md' })
+})

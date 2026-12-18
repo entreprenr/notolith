@@ -260,7 +260,10 @@ label .dropdown {
 }
 .orderPreview {
   position: fixed;
-  z-index: 1;
+  z-index: 20;
+  color: var(--ink, #293e33);
+  font-family: system-ui;
+  line-height: 18px;
   pointer-events: none;
   padding: 5px 10px;
   max-width: min(260px, 45vw);
@@ -274,9 +277,16 @@ label .dropdown {
   border-radius: 6px;
   box-shadow: 0 3px 10px #0002;
 }
+nav .earmarkHandle {
+  display: inline-flex;
+  touch-action: none;
+  cursor: grab;
+}
+nav .inlineNotes [data-drop='before'],
 .orderedSetting[data-drop='before'] {
   box-shadow: inset 0 2px var(--accent, #4c6857);
 }
+nav .inlineNotes [data-drop='after'],
 .orderedSetting[data-drop='after'] {
   box-shadow: inset 0 -2px var(--accent, #4c6857);
 }

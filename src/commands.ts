@@ -330,6 +330,9 @@ export function drop(event: React.DragEvent, tag: string) {
   const raw = event.dataTransfer.getData('application/x-notolith')
   if (!raw) return
   const [root, path] = JSON.parse(raw)
+  return dropNote(root, path, tag)
+}
+export function dropNote(root: string, path: string, tag: string) {
   if (root !== state().root || !current(path)) return
   const folders = tree().get(key(tag))?.folders ?? []
   if (!folders.length) return tagNote(path, tag)

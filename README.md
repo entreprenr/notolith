@@ -19,6 +19,8 @@ The preview uses em dashes for unordered lists at every level. Numbered lists an
 
 Modern uses the sidebar’s system font for paragraphs, lists and H3 through H6. Titles, H1 and H2 keep their serif typeface. In landscape, each table of contents entry matches the typeface, size, weight, style and color of its heading in the note.
 
+In the sidebar, drag a note in **Earmarked notes** onto another to change their reading order. The note title follows the pointer in the same preview used in Settings. Each library remembers its own order. Reordering keeps the current note open and leaves the home pin in place.
+
 In **Settings → Libraries**, drag the handle on the left or use the up and down buttons on the right to reorder libraries. The sidebar switcher, library dropdowns and next-library shortcut follow this order. Reordering keeps the current library and note open.
 
 Use the same controls in **Settings → Links** and **Settings → Properties** to set the order for the selected library. While dragging, the item name follows the pointer and a line marks the drop position. Press **Esc** to cancel the drag. Links appear in that order in the sidebar. Notes and PDF exports show configured properties in that order, followed by any unlisted properties in their original order. Reordering leaves the Markdown front matter unchanged.

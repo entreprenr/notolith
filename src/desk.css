@@ -1087,7 +1087,7 @@ nav .inlineNotes svg {
   flex: none;
   color: var(--secondary, #52695a);
 }
-nav .inlineNotes svg:last-child {
+nav .inlineNotes button > svg:last-child {
   color: var(--pin, #90582f);
   margin-left: auto;
 }

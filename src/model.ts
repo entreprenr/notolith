@@ -85,6 +85,13 @@ export function folderTag(path: string) {
     })
     .join('/')
 }
+export function reordered<Item>(items: Item[], from: number, to: number) {
+  const result = [...items]
+  result.splice(from, 1)
+  result.splice(to, 0, items[from])
+  return result
+}
+
 export function distinct(values: string[]) {
   const seen = new Set<string>()
   return values.filter((value) => {

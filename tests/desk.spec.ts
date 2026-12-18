@@ -30,6 +30,10 @@ test.beforeEach(async ({ page }) => {
       },
       '/Other': { 'Private.md': 'Personal library.' },
     }
+    if (sessionStorage.getItem('sharedNoteNames')) {
+      libraries['/Other']['A.md'] = 'Another A.'
+      libraries['/Other']['Z.md'] = 'Another Z.'
+    }
     if (sessionStorage.getItem('thirdLibrary')) libraries['/Archive'] = { 'Archived.md': 'Old notes.' }
     const libraryOrder = () =>
       JSON.parse(sessionStorage.getItem('libraryOrder') ?? 'null') ?? Object.keys(libraries)
@@ -975,6 +979,103 @@ test('external change before autosave pauses writes and protects the discarded d
   await expect(page.locator('.prose')).toHaveText('another edit')
   expect(await page.evaluate(() => sessionStorage.getItem('recovered'))).toContain('new edits')
 })
+test('dragging earmarks changes reading order per library and preserves the home pin', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('sharedNoteNames', 'yes'))
+  await page.reload()
+  const row = (path: string) => page.locator('nav [data-path="' + path + '"]')
+  const titles = page.locator('nav .inlineNotes .treeLabel')
+  const marks = page.locator('[data-section="marks"]')
+  await row('A.md').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Pin as home/ }).click()
+  await page.locator('#next').click()
+  await page.locator('.mark').click()
+  await page.locator('#next').click()
+  await page.locator('.mark').click()
+  await marks.click()
+  await expect(titles).toHaveText(['A', 'Plan', 'Z'])
+
+  await row('A.md').locator('.earmarkHandle').dragTo(row('Z.md'))
+  await expect(titles).toHaveText(['Plan', 'Z', 'A'])
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await expect(page.locator('.mark.home')).toBeVisible()
+  await row('Z.md').dragTo(row('Team Work/Plan.md'))
+  await expect(titles).toHaveText(['Z', 'Plan', 'A'])
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.locator('#prev').click()
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+  await page.locator('#next').click()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.rendered')).toContainText('Another A.')
+  await page.locator('.mark').click()
+  await row('Z.md').click()
+  await page.locator('.mark').click()
+  await marks.click()
+  await expect(titles).toHaveText(['A', 'Z'])
+  await pressShortcut(page, 'nextLibrary')
+  await expect(titles).toHaveText(['Z', 'Plan', 'A'])
+  await page.reload()
+  await expect(titles).toHaveText(['Z', 'Plan', 'A'])
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await expect(page.locator('.mark.home')).toBeVisible()
+  await pressShortcut(page, 'nextLibrary')
+  await expect(titles).toHaveText(['A', 'Z'])
+})
+
+test('earmark drag feedback clears when a drag is cancelled or dropped outside the list', async ({
+  page,
+}) => {
+  await page.locator('.mark').click()
+  const last = page.locator('nav [data-path="Z.md"]')
+  await last.click()
+  await page.locator('.mark').click()
+  await page.locator('[data-section="marks"]').click()
+  const first = page.locator('nav [data-path="A.md"]')
+  await previewReorder(first, last, 'A')
+  await expect(last).toHaveAttribute('data-drop', 'after')
+  const preview = page.locator('.orderPreview')
+  await page.mouse.move(160, 270)
+  await expect(preview).toHaveCSS('left', '172px')
+  await expect(preview).toHaveCSS('top', '280px')
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.locator('nav [data-drop]')).toHaveCount(0)
+  await first.dragTo(page.locator('[data-section="recent"]'))
+  await expect(page.locator('nav .inlineNotes .treeLabel')).toHaveText(['A', 'Z'])
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await last.click()
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await expect(preview).toHaveCount(0)
+  await page.locator('[data-section="all"]').click()
+  await expect(page.locator('nav .earmarkHandle')).toHaveCount(0)
+})
+
+test('dragging an earmark over All notes still lets it be dropped onto a tag', async ({ page }) => {
+  await page.locator('.mark').click()
+  const last = page.locator('nav [data-path="Z.md"]')
+  await last.click()
+  await page.locator('.mark').click()
+  await page.locator('[data-section="marks"]').click()
+  await last.hover()
+  await page.mouse.down()
+  const all = page.locator('[data-section="all"]')
+  await all.hover({ force: true })
+  const tag = page.locator('nav [data-tag="Strategy"]')
+  await expect(tag).toBeVisible()
+  await expect(page.locator('.orderPreview')).toHaveText('Z')
+  await tag.hover({ force: true })
+  await page.mouse.up()
+  await expect(page.locator('.orderPreview')).toHaveCount(0)
+  await expect(page.locator('nav .inlineNotes .treeLabel')).toHaveText(['A', 'Z'])
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
+    .toContain('Strategy')
+})
+
 test('pin, clip and remove history independently', async ({ page }) => {
   await page.locator('[data-path="Z.md"]').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Pin as home/ }).click()
@@ -1007,6 +1108,8 @@ async function previewReorder(source: Locator, destination: Locator, name: strin
   await expect(preview).toBeVisible()
   await expect(preview).toHaveText(name)
   await expect(preview).toHaveCSS('font-size', '14px')
+  await expect(preview).toHaveCSS('padding', '5px 10px')
+  await expect(preview).toHaveCSS('pointer-events', 'none')
   await expect(preview.locator('svg')).toHaveCount(0)
   await expect(destination).toHaveAttribute('data-drop', /before|after/)
 }

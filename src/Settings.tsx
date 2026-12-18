@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { Dropdown } from './Dropdown'
+import { OrderPreview, useOrderDrag } from './OrderPreview'
 import {
   configure,
   dialog,
@@ -29,7 +30,7 @@ import {
   useDesk,
 } from './store'
 import { chord, commands, eligible, label, shortcut, binding } from './commands'
-import { key, name, webAddress } from './model'
+import { key, name, reordered, webAddress } from './model'
 import { Updates } from './Updates'
 import { Integration, Servers } from './assistant'
 const sections = [
@@ -95,8 +96,8 @@ function Themes({ root }: { root: string }) {
     </div>
   )
 }
-function settingAt(x: number, y: number) {
-  const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('.orderedSetting')
+function settingIndex(element: Element | null) {
+  const row = element?.closest<HTMLElement>('.orderedSetting')
   return row ? Number(row.dataset.index) : null
 }
 
@@ -109,60 +110,20 @@ function OrderedSettings<Item>({
   describe: (item: Item) => { name: string; detail?: string; actions?: React.ReactNode }
   onChange: (items: Item[]) => void
 }) {
-  const [dragged, setDragged] = useState<number | null>(null)
-  const [target, setTarget] = useState<number | null>(null)
-  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
-
-  useLayoutEffect(() => {
-    if (dragged === null) return
-    function cancel(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      endDrag()
-    }
-    window.addEventListener('keydown', cancel)
-    window.addEventListener('blur', endDrag)
-    return () => {
-      window.removeEventListener('keydown', cancel)
-      window.removeEventListener('blur', endDrag)
-    }
-  }, [dragged])
-
-  useLayoutEffect(() => {
-    if (!pointer) return
-    const { x, y } = pointer
-    const content = document.getElementById('prefContent')!
-    const bounds = content.getBoundingClientRect()
-    const step = y < bounds.top + 28 ? -6 : y > bounds.bottom - 28 ? 6 : 0
-    let frame = 0
-    function updateTarget() {
-      setTarget(settingAt(x, y))
-      if (!step || x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return
-      const previous = content.scrollTop
-      content.scrollTop += step
-      if (content.scrollTop !== previous) frame = requestAnimationFrame(updateTarget)
-    }
-    updateTarget()
-    return () => cancelAnimationFrame(frame)
-  }, [pointer])
+  const { start, dragged, target, pointer } = useOrderDrag<number>((from, element) => {
+    const to = settingIndex(element)
+    if (to !== null) move(from, to)
+  })
 
   function move(from: number, to: number) {
     if (from === to) return
-    const reordered = [...items]
-    reordered.splice(from, 1)
-    reordered.splice(to, 0, items[from])
-    onChange(reordered)
+    onChange(reordered(items, from, to))
   }
 
+  const destination = settingIndex(target)
   function dropPosition(index: number) {
-    if (target !== index || dragged === null || dragged === index) return
+    if (destination !== index || dragged === undefined || dragged === index) return
     return dragged < index ? 'after' : 'before'
-  }
-
-  function endDrag() {
-    setPointer(null)
-    setDragged(null)
-    setTarget(null)
   }
 
   return items.map((item, index) => {
@@ -179,39 +140,11 @@ function OrderedSettings<Item>({
         <span
           className="orderHandle"
           title={t('Drag to reorder')}
-          onPointerDown={(event) => {
-            if (event.button !== 0 || !event.isPrimary) return
-            event.preventDefault()
-            event.currentTarget.setPointerCapture(event.pointerId)
-            setDragged(index)
-          }}
-          onPointerMove={(event) => {
-            if (dragged === index && event.isPrimary) setPointer({ x: event.clientX, y: event.clientY })
-          }}
-          onPointerUp={(event) => {
-            if (dragged !== index || !event.isPrimary) return
-            const destination = settingAt(event.clientX, event.clientY)
-            if (destination !== null) move(index, destination)
-            endDrag()
-          }}
-          onLostPointerCapture={endDrag}
+          onPointerDown={(event) => start(event, index, event.currentTarget.closest('#prefContent')!)}
         >
           <GripVertical />
         </span>
-        {dragged === index && pointer && (
-          <span
-            className="orderPreview"
-            aria-hidden="true"
-            style={{
-              top: Math.min(pointer.y + 10, window.innerHeight - 40),
-              ...(pointer.x < window.innerWidth / 2
-                ? { left: pointer.x + 12 }
-                : { right: window.innerWidth - pointer.x + 12 }),
-            }}
-          >
-            {name}
-          </span>
-        )}
+        {dragged === index && pointer && <OrderPreview pointer={pointer} name={name} />}
         <div className="detail">
           <b>{name}</b>
           {detail && <div className="copyable">{detail}</div>}

@@ -11,6 +11,7 @@ import {
   key,
   parseNote,
   recent,
+  reordered,
   title,
   type Snapshot,
   type Preferences,
@@ -176,6 +177,14 @@ export function membership(field: 'recent' | 'marks', values: string[], home = s
   if (section === field && !values.includes(active))
     patch({ active: values[Math.min(prefs[field].indexOf(active), values.length - 1)] ?? '' })
 }
+export function moveEarmark(path: string, destination: string) {
+  const { marks } = state().prefs
+  const from = marks.indexOf(path)
+  const to = marks.indexOf(destination)
+  if (from < 0 || to < 0 || from === to) return
+  membership('marks', reordered(marks, from, to))
+}
+
 export function mark(path: string, pin = false) {
   const { marks, home } = state().prefs
   const next = marks.includes(path)
