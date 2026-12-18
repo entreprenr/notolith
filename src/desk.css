@@ -245,10 +245,6 @@ input {
 input[type='checkbox'] {
   margin: 0 10px 0 0;
 }
-label:has(:checked) {
-  color: var(--subtle, #888d80);
-  text-decoration: line-through;
-}
 .ask {
   background: var(--primary, #345949);
   color: white;
@@ -2700,9 +2696,6 @@ h1 [role='alert']:not(:empty) {
   html[data-mode='dark'] dialog::backdrop {
     background: #04030280;
   }
-  html[data-mode='dark'] label:has(:checked) {
-    color: var(--subtle);
-  }
   html[data-mode='dark'] .printNote {
     color: #26342b;
     background: white;
@@ -3319,9 +3312,6 @@ h1 [role='alert']:not(:empty) {
   }
   html[data-theme='medieval'] article:only-child .mark {
     right: 14%;
-  }
-  html[data-theme='medieval'] .paper label:has(:checked) {
-    color: var(--subtle);
   }
   html[data-theme='medieval'] #fileBrowser {
     margin: 6.55cqh 9cqw 6.8cqh;

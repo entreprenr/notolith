@@ -127,6 +127,20 @@ dialog :is(input:not([type='radio'], [type='checkbox']), textarea, select),
   font: 14px system-ui;
   margin-top: 6px;
 }
+select.dropdownList {
+  position: fixed;
+  z-index: 1000;
+  display: block;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--edge, #bfcbbf);
+  background: var(--well, #fff);
+  color: var(--ink, #303932);
+  font: 14px system-ui;
+}
+.dropdownList option {
+  padding: 5px 8px;
+}
 #noteForm label {
   margin: 15px 0;
 }
@@ -154,10 +168,6 @@ dialog :is(input:not([type='radio'], [type='checkbox']), textarea, select),
 #prefContent .prefRow {
   flex-wrap: wrap;
   overflow-wrap: anywhere;
-}
-#prefContent label:has(:checked) {
-  text-decoration: none;
-  color: inherit;
 }
 .prefRow p {
   margin: 0.35em 0 0;
@@ -313,7 +323,7 @@ footer .ask {
 .rendered li:has(> input, > p > input) {
   list-style: none;
 }
-.rendered li:has(> :checked, > p > :checked) {
+.rendered li:has(> input[type='checkbox']:checked, > p > input[type='checkbox']:checked) {
   text-decoration: line-through;
 }
 .rendered .link {

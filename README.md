@@ -11,6 +11,8 @@ Notolith is a desktop Markdown editor for local folders, built with Tauri.
 - Image and PDF viewing, plus PDF export for notes
 - Optional Codex assistant with per-library access controls
 
+Press **Ctrl+N** (**Cmd+N** on macOS) to add a note. With a dropdown focused, press **↓** to open its list without changing the selection.
+
 Click a horizontal rule in a note or the space just above or below it to edit its Markdown source, such as `---`.
 
 The preview uses em dashes for unordered lists at every level. Numbered lists and task checkboxes keep their own markers. Editing a list reveals the original Markdown.
@@ -66,7 +68,7 @@ pnpm exec playwright install chromium
 pnpm e2e
 ```
 
-Set `CHROME_PATH` to an existing Chrome executable to use that instead of downloading Chromium. Playwright supplies a test IPC bridge and two in-memory libraries. Rust tests operate on temporary directories. Verify native file dialogs, permissions and window behavior on each shipping platform. See [the checklist](.agents/specs/initial-development/plan.md) for verification status.
+Set `CHROME_PATH` to an existing Chrome executable to use that instead of downloading Chromium. Playwright supplies a test IPC bridge and two in-memory libraries. Rust tests operate on temporary directories. Verify native file dialogs, permissions and window behavior on each shipping platform.
 
 ## Local data
 

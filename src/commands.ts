@@ -27,6 +27,7 @@ import {
   type Dialog,
 } from './store'
 import { clean, join, key, metadata, name, parent, validPath, webAddress } from './model'
+import { openDropdown } from './dropdown'
 import { pageZoom } from './settingsStorage'
 
 export const commands: Record<string, [string, string]> = {
@@ -49,7 +50,7 @@ export const commands: Record<string, [string, string]> = {
   tags: ['Focus folders and tags', 'Alt+T'],
   notes: ['Focus notes', 'Alt+N'],
   menu: ['Open context menu', 'Shift+F10'],
-  add: ['Add note', 'Alt+Shift+N'],
+  add: ['Add note', 'Ctrl+N'],
   convert: ['Convert to folder', 'Alt+Shift+G'],
   tag: ['Add tag', 'Alt+Shift+T'],
   pin: ['Pin as home', 'Alt+Shift+P'],
@@ -288,9 +289,20 @@ export function chord(event: KeyboardEvent) {
 }
 export function shortcuts(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return
-  const modal = state().dialogs.at(-1)
-  if (modal && (modal.kind !== 'viewer' || chord(event) !== binding('fullscreen'))) return
   const element = event.target as HTMLElement
+  const key = chord(event)
+  if (
+    key === 'ArrowDown' &&
+    element instanceof HTMLSelectElement &&
+    !element.multiple &&
+    element.size <= 1
+  ) {
+    event.preventDefault()
+    if (!event.repeat) openDropdown(element)
+    return
+  }
+  const modal = state().dialogs.at(-1)
+  if (modal && (modal.kind !== 'viewer' || key !== binding('fullscreen'))) return
   if (event.key === 'Escape') {
     if (element.matches('input,textarea,[contenteditable]')) {
       element.blur()
@@ -302,7 +314,6 @@ export function shortcuts(event: KeyboardEvent) {
     } else if (state().full) void fullscreen()
     return
   }
-  const key = chord(event)
   let id = event.key === 'ContextMenu' ? 'menu' : boundCommand(key)
   if (
     !id &&

@@ -1,10 +1,14 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { jsPDF } from 'jspdf'
 
-async function pressShortcut(page: Page, command: 'replace' | 'search' | 'settings' | 'nextLibrary') {
+async function pressShortcut(
+  page: Page,
+  command: 'add' | 'replace' | 'search' | 'settings' | 'nextLibrary',
+) {
   const mac = await page.evaluate(() => /Mac/.test(navigator.platform))
   const modifier = mac ? 'Meta' : 'Control'
   const shortcuts = {
+    add: modifier + '+n',
     replace: mac ? 'Meta+Alt+f' : 'Control+h',
     search: modifier + '+f',
     settings: modifier + '+,',
@@ -898,6 +902,67 @@ test('checked bulk operations preserve metadata and can be undone', async ({ pag
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(rows).toHaveCount(3)
 })
+test('Add note shortcut focuses the title and Down opens Folder without changing it', async ({
+  page,
+}) => {
+  await pressShortcut(page, 'add')
+  await expect(page.getByLabel('Title')).toBeFocused()
+  await page.keyboard.press('Tab')
+  const folder = page.getByRole('combobox', { name: 'Folder' })
+  await expect(folder).toBeFocused()
+  await expect(page.locator('#noteForm label:has(select)')).toHaveCSS('text-decoration-line', 'none')
+  await expect(folder).toHaveCSS('text-decoration-line', 'none')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#noteForm select:open')).toBeVisible()
+  await expect(folder).toHaveValue('')
+})
+
+test('macOS shows and accepts Cmd+N for Add note', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }))
+  await page.reload()
+  await expect(page.locator('#add')).toHaveAttribute('title', 'Add note (Cmd+N)')
+  await expect(page.locator('#add')).toBeEnabled()
+  await page.keyboard.press('Meta+n')
+  await expect(page.getByRole('dialog', { name: 'Add note' })).toBeVisible()
+})
+
+test('Down opens the sidebar library picker without switching libraries', async ({ page }) => {
+  const library = page.getByRole('combobox', { name: 'Switch library' })
+  await library.press('ArrowDown')
+  await expect(page.locator('aside select:open')).toBeVisible()
+  await expect(library).toHaveValue('/Notes')
+})
+
+test('dropdowns without showPicker preview options until confirmed', async ({ page }) => {
+  await page.evaluate(() => Reflect.deleteProperty(HTMLSelectElement.prototype, 'showPicker'))
+  await pressShortcut(page, 'settings')
+  const language = page.getByRole('combobox', { name: 'Language' })
+  await language.press('ArrowDown')
+  const options = page.getByRole('listbox', { name: 'Language' })
+  await expect(options).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(options).toHaveValue('en')
+  await expect(language).toHaveValue('system')
+  await page.keyboard.press('Escape')
+  await expect(language).toBeFocused()
+  await expect(language).toHaveValue('system')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(language).toHaveValue('en')
+  await expect(language).toBeFocused()
+})
+
+test('checked folder conversion options remain readable', async ({ page }) => {
+  await page.locator('nav [data-tag="Strategy"]').click({ button: 'right' })
+  await page.locator('[data-action="convert"]').click()
+  await page.getByRole('checkbox', { name: /Move matching notes/ }).check()
+  await expect(page.locator('#noteForm label:has(input:checked)')).toHaveCSS(
+    'text-decoration-line',
+    'none',
+  )
+})
+
 test('folder defaults, task toggles and path-only moves', async ({ page }) => {
   await page.getByRole('button', { name: /Folder TeamWork/ }).click()
   await page.locator('#add').click()
@@ -908,10 +973,15 @@ test('folder defaults, task toggles and path-only moves', async ({ page }) => {
   expect(await page.evaluate(() => (window as any).libraries['/Notes']['Team Work/Draft.md'])).toBe('')
   await page.locator('.tagChip').click()
   await page.getByRole('menuitem', { name: /Move/ }).click()
+  await expect(page.locator('#noteForm label:has(select)')).toHaveCSS('text-decoration-line', 'none')
   await page.getByRole('button', { name: 'Move', exact: true }).click()
   await expect(page.locator('.tagChip')).toHaveCount(0)
   await page.locator('[data-section="all"]').click()
   await page.getByRole('checkbox', { name: 'Review' }).check()
+  await expect(page.locator('.rendered li:has(input:checked)')).toHaveCSS(
+    'text-decoration-line',
+    'line-through',
+  )
   await expect
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
     .toContain('[x] Review')
