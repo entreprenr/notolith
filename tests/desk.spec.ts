@@ -1008,6 +1008,8 @@ test('link buttons and drag handles reorder sidebar destinations and persist acr
     await page.getByRole('button', { name: 'Add link' }).click()
   }
   const rows = page.locator('.orderedSetting b')
+  await expect(page.locator('.orderedSetting').first()).toHaveCSS('margin-top', '16px')
+  await expect(page.locator('.orderedSetting').last()).toHaveCSS('border-bottom-width', '1px')
   const docs = page.getByRole('group', { name: 'Docs' })
   const news = page.getByRole('group', { name: 'News' })
   const forum = page.getByRole('group', { name: 'Forum' })
@@ -1186,22 +1188,100 @@ test('Down opens the sidebar library picker without switching libraries', async 
 
 test('dropdowns without showPicker preview options until confirmed', async ({ page }) => {
   await page.evaluate(() => Reflect.deleteProperty(HTMLSelectElement.prototype, 'showPicker'))
-  await pressShortcut(page, 'settings')
-  const language = page.getByRole('combobox', { name: 'Language' })
-  await language.press('ArrowDown')
-  const options = page.getByRole('listbox', { name: 'Language' })
+  await pressShortcut(page, 'add')
+  const folder = page.getByRole('combobox', { name: 'Folder' })
+  await folder.press('ArrowDown')
+  const options = page.getByRole('listbox', { name: 'Folder' })
   await expect(options).toBeFocused()
   await page.keyboard.press('ArrowDown')
-  await expect(options).toHaveValue('en')
+  await expect(options).toHaveValue('Team Work')
+  await expect(folder).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await expect(folder).toBeFocused()
+  await expect(folder).toHaveValue('')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(folder).toHaveValue('Team Work')
+  await expect(folder).toBeFocused()
+})
+
+test('Settings dropdowns preview, cancel and confirm choices with keyboard and mouse', async ({
+  page,
+}) => {
+  await pressShortcut(page, 'settings')
+  const language = page.getByRole('combobox', { name: 'Language' })
+  await expect(language).toHaveCSS('appearance', 'none')
+  await expect(language).toHaveCSS('height', '32px')
+  await expect(language).toHaveCSS('border-width', '1px')
+  await language.press('ArrowDown')
+  const options = page.getByRole('listbox', { name: 'Language' })
+  await expect(options).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await expect(options.getByRole('option', { name: 'English' })).toHaveAttribute('data-active', 'true')
   await expect(language).toHaveValue('system')
   await page.keyboard.press('Escape')
+  await expect(options).toHaveCount(0)
   await expect(language).toBeFocused()
   await expect(language).toHaveValue('system')
-  await page.keyboard.press('ArrowDown')
+  await language.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(language).toHaveValue('en')
   await expect(language).toBeFocused()
+  await language.click()
+  await options.getByRole('option', { name: 'System' }).click()
+  await expect(language).toHaveValue('system')
+  await expect(options).toHaveCount(0)
+})
+
+test('provider dropdowns support type-ahead, Tab and outside clicks', async ({ page }) => {
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  const provider = page.getByRole('group', { name: 'Notes' }).getByRole('combobox')
+  await provider.click()
+  await page.keyboard.press('c')
+  await page.keyboard.press('Enter')
+  await expect(provider).toHaveValue('Codex')
+  await provider.press('Space')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(provider).not.toBeFocused()
+  await provider.click()
+  await page.locator('#prefBar h2').click()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+})
+
+test('Settings lists have matching rules and padded library choices across themes', async ({ page }) => {
+  for (const [theme, mode] of [
+    ['Modern', 'Light'],
+    ['Modern', 'Dark'],
+    ['Medieval', 'Light'],
+    ['Medieval', 'Dark'],
+  ]) {
+    await selectTheme(page, theme, mode)
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'Properties' }).click()
+    const library = page.getByRole('combobox', { name: 'Library', exact: true })
+    const rows = page.locator('.orderedSetting')
+    await expect(rows.first()).toHaveCSS('margin-top', '16px')
+    await expect(rows.last()).toHaveCSS(
+      'border-bottom',
+      await rows.first().evaluate((row) => getComputedStyle(row).borderTop),
+    )
+    await library.click()
+    const list = page.getByRole('listbox', { name: 'Library' })
+    await expect(list).toBeVisible()
+    await expect(list.getByRole('option').first()).toHaveCSS('padding', '8px 10px')
+    await expect(library).toHaveCSS('outline-style', 'none')
+    await page
+      .locator('#preferences')
+      .screenshot({ path: 'test-results/settings-' + theme + mode + '.png' })
+    await list.getByRole('option', { name: 'Other' }).click()
+    await expect(library).toHaveValue('/Other')
+    await page.keyboard.press('Escape')
+  }
 })
 
 test('checked folder conversion options remain readable', async ({ page }) => {

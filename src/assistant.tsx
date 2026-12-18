@@ -2,6 +2,7 @@ import { settings as savedSettings } from './settingsStorage'
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'
+import { SettingsSelect } from './SettingsSelect'
 import { eligible, external } from './commands'
 import {
   general,
@@ -82,25 +83,25 @@ export function Integration() {
             </label>
             <label>
               {t('AI provider')}
-              <select
+              <SettingsSelect
                 value={prefs.provider}
                 onChange={(event) => preference({ provider: event.target.value }, path)}
               >
                 <option value="">{t('Default')}</option>
                 <option>Codex</option>
-              </select>
+              </SettingsSelect>
             </label>
           </div>
         )
       })}
       <label>
         {t('Default provider')}
-        <select
+        <SettingsSelect
           value={settings.provider}
           onChange={(event) => general({ provider: event.target.value })}
         >
           <option>Codex</option>
-        </select>
+        </SettingsSelect>
       </label>
       <p>
         {t('Questions and matching passages go to Codex. Disconnecting affects every enabled library.')}
