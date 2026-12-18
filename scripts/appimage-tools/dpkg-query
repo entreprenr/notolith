@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# linuxdeploy asks for each library separately. Match literal paths in this build's
+# package list and delegate all other queries to dpkg-query.
+if [[ $# == 2 && $1 == -S && $2 =~ ^/[[:alnum:][:space:]_./+:-]+\.so[.0-9]*$ ]]; then
+    awk -F ': ' -v path="$2" '$NF == path { print; found = 1 } END { exit !found }' "$NOTOLITH_LIBRARY_OWNERS"
+else
+    exec "$NOTOLITH_DPKG_QUERY" "$@"
+fi

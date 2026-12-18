@@ -21,6 +21,8 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
+On Linux, select **Run Notolith** in IntelliJ IDEA with the Shell Script plugin to run these commands. Leave it running while you edit. Vite updates the frontend as you save, and Tauri rebuilds and restarts the app after Rust changes. This skips AppImage packaging and leaves the installed version alone.
+
 Use `pnpm tauri build --debug --no-bundle` for a local executable in `src-tauri/target/debug` or `pnpm tauri build` for a platform bundle under `src-tauri/target/release/bundle`. The Vite server on its own has no native library access.
 
 ## Linux AppImage
@@ -28,6 +30,8 @@ Use `pnpm tauri build --debug --no-bundle` for a local executable in `src-tauri/
 Run **Install AppImage** in IntelliJ IDEA with the Shell Script plugin, or run `./scripts/appimage.sh install` from the project root. It builds a release AppImage and copies it to `~/Applications/Notolith/`. A failed build leaves the installed version untouched. Other versions stay in place.
 
 To run the steps separately, use `./scripts/appimage.sh build` to create the image in `src-tauri/target/release/bundle/appimage/` and `./scripts/appimage.sh copy` to install an existing build.
+
+Local AppImage builds use incremental Rust and TypeScript compilation. The script checks dependencies and runs Cargo each time. It reuses the frontend and AppImage when their inputs and outputs still match, and skips copying an identical installation. To force a fresh frontend build and packaging step, delete `src-tauri/target/appimage-cache/` before running the configuration again.
 
 Launch the installed file once, for example `~/Applications/Notolith/Notolith-0.1.AppImage`. Notolith registers a launcher at `~/.local/share/applications/com.entreprenr.notolith.desktop` and an icon under `~/.local/share/icons/hicolor/`. A custom `XDG_DATA_HOME` takes precedence. Launching a newer version refreshes the entry. Launching the same version from a new location updates its path. Running an older version leaves the newer launcher intact. The GTK application ID matches the launcher filename so GNOME can group windows and display the icon. GTK registers that ID on the session bus, which can limit the app to one running instance per session.
 

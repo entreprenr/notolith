@@ -50,3 +50,11 @@ Verified on Linux with 10 Rust, 14 Vitest and 14 Playwright tests. An upgrade fr
 - [x] Route search indexes and WebKit caches to the XDG cache directory. Retire the completed profile, registry and browser migrations.
 - [x] Update the desk, library and release skills.
 - [x] Verified cache recreation with the packaged AppImage and an isolated XDG profile. Full-text search, settings, drafts and recovery data survived a cache reset. All 40 tests and three skill validations passed.
+
+## Local AppImage build time
+
+- [x] Measure an unchanged build and identify repeated compilation and packaging work.
+- [x] Enable incremental compilation and reuse verified frontend and bundle outputs.
+- [x] Batch Debian library ownership lookups and check packaged notices against the original.
+- [x] Test cache invalidation and failed builds, benchmark repeat builds and document the workflow.
+- [x] Verify **Run Notolith** and launch the packaged app with isolated settings. All 62 Linux tests passed. An unchanged AppImage build fell from 54.92 seconds to 1.19 seconds. Repeating the full installation took 1.51 seconds. Adding and removing a frontend asset took 39.24 and 35.28 seconds respectively.

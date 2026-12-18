@@ -26,6 +26,43 @@ function appImageProject() {
   return { project, build, destination, manifest, run }
 }
 
+function mockBuild(project: string) {
+  for (const directory of ['src', 'tests', 'public', 'src-tauri/icons', '.build-tools/bin']) {
+    mkdirSync(join(project, directory), { recursive: true })
+  }
+  for (const file of ['index.html', 'package.json', 'pnpm-lock.yaml', 'src-tauri/tauri.conf.json']) {
+    writeFileSync(join(project, file), '')
+  }
+  writeFileSync(join(project, 'src-tauri/Cargo.toml'), '[package]\nversion = "0.1.0"\n')
+  writeFileSync(join(project, 'src/page.ts'), 'fresh')
+  writeFileSync(join(project, 'src-tauri/backend.rs'), '')
+  const pnpm = join(project, '.build-tools/bin/pnpm')
+  writeFileSync(
+    pnpm,
+    `#!/bin/bash
+set -eu
+case "$1" in
+  install) exit 0 ;;
+  build)
+    mkdir -p dist
+    cp src/page.ts dist/index.html
+    echo "Frontend built" ;;
+  tauri)
+    if [[ "$2" == build ]]; then
+      test "$CARGO_PROFILE_RELEASE_INCREMENTAL" = true
+      bash scripts/appimage.sh frontend
+      cat dist/index.html src-tauri/backend.rs > src-tauri/target/release/notolith
+    elif [[ "$2" == bundle ]]; then
+      cp src-tauri/target/release/notolith src-tauri/target/release/bundle/appimage/Notolith_0.1.0_amd64.AppImage
+      echo "AppImage packaged"
+    fi ;;
+esac
+`,
+    { mode: 0o755 },
+  )
+  return pnpm
+}
+
 linuxTest('copies only the requested version and makes it executable', ({ onTestFinished }) => {
   const { project, build, destination, manifest, run } = appImageProject()
   onTestFinished(() => rmSync(project, { recursive: true, force: true }))
@@ -49,20 +86,9 @@ linuxTest('copies only the requested version and makes it executable', ({ onTest
 linuxTest(
   'install copies a fresh build and preserves it if the next build fails',
   ({ onTestFinished }) => {
-    const { project, build, destination, manifest, run } = appImageProject()
+    const { project, build, destination, run } = appImageProject()
     onTestFinished(() => rmSync(project, { recursive: true, force: true }))
-    writeFileSync(manifest, '[package]\nversion = "0.1.0"\n')
-    const tools = join(project, '.build-tools/bin')
-    mkdirSync(tools, { recursive: true })
-    const pnpm = join(tools, 'pnpm')
-    writeFileSync(
-      pnpm,
-      `#!/bin/bash
-if [[ "$1" == "install" ]]; then exit 0; fi
-echo fresh > src-tauri/target/release/bundle/appimage/Notolith_0.1.0_amd64.AppImage
-`,
-      { mode: 0o755 },
-    )
+    const pnpm = mockBuild(project)
     const filename = 'Notolith-0.1.AppImage'
     writeFileSync(join(build, filename), 'stale')
     run('install')
@@ -74,3 +100,45 @@ echo fresh > src-tauri/target/release/bundle/appimage/Notolith_0.1.0_amd64.AppIm
     expect(readFileSync(join(destination, filename), 'utf8').trim()).toBe('fresh')
   },
 )
+
+linuxTest('only repeats the affected build steps and repairs damaged outputs', ({ onTestFinished }) => {
+  const { project, build, destination, run } = appImageProject()
+  onTestFinished(() => rmSync(project, { recursive: true, force: true }))
+  mockBuild(project)
+  const filename = run('name')
+  const installed = () => readFileSync(join(destination, filename), 'utf8')
+  run('install')
+  const repeat = run('install')
+  expect(repeat).not.toMatch(/Frontend built|AppImage packaged/)
+  expect(repeat).toContain('Already installed')
+
+  writeFileSync(join(project, 'src-tauri/backend.rs'), ' backend')
+  expect(run('install')).not.toContain('Frontend built')
+  expect(installed()).toBe('fresh backend')
+  writeFileSync(join(project, 'src/page.ts'), 'updated')
+  expect(run('install')).toContain('Frontend built')
+  expect(installed()).toBe('updated backend')
+
+  writeFileSync(join(project, 'src-tauri/icons/icon.png'), 'new icon')
+  expect(run('build')).toContain('AppImage packaged')
+  writeFileSync(join(project, 'dist/index.html'), 'damaged')
+  expect(run('build')).toContain('Frontend built')
+  writeFileSync(join(build, filename), 'damaged')
+  expect(run('install')).toContain('AppImage packaged')
+  expect(installed()).toBe('updated backend')
+})
+
+linuxTest('matches exact library paths and delegates other package queries', ({ onTestFinished }) => {
+  const directory = mkdtempSync(join(tmpdir(), 'Notolith owners '))
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
+  const owners = join(directory, 'owners')
+  writeFileSync(owners, 'first:amd64: /usr/lib/test.so.1\nsecond: /usr/lib/test.so.10\n')
+  const query = (...args: string[]) =>
+    execFileSync('scripts/appimage-tools/dpkg-query', args, {
+      env: { ...process.env, NOTOLITH_LIBRARY_OWNERS: owners, NOTOLITH_DPKG_QUERY: '/bin/echo' },
+      encoding: 'utf8',
+    }).trim()
+  expect(query('-S', '/usr/lib/test.so.1')).toBe('first:amd64: /usr/lib/test.so.1')
+  expect(() => query('-S', '/usr/lib/missing.so')).toThrow()
+  expect(query('-S', '*.so*')).toBe('-S *.so*')
+})
