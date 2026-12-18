@@ -57,9 +57,7 @@ test.beforeEach(async ({ page }) => {
               Object.entries(notes).map(([path, text]) => [path, { ...info, text }]),
             ),
             folders,
-            attachments: sessionStorage.getItem('testPdf')
-              ? { 'Attachments/Guide.pdf': info }
-              : { 'Attachments/Example.txt': info },
+            attachments: { [sessionStorage.getItem('testFile') ?? 'Attachments/Example.txt']: info },
             errors: [],
           }
         case 'change':
@@ -85,8 +83,8 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem('recovered', text)
           return 'draft.md'
         case 'attachment':
-          if (path === 'Attachments/Guide.pdf')
-            return Uint8Array.from(sessionStorage.getItem('testPdf')!, (character) =>
+          if (path === sessionStorage.getItem('testFile'))
+            return Uint8Array.from(sessionStorage.getItem('testData')!, (character) =>
               character.charCodeAt(0),
             ).buffer
           return new TextEncoder().encode('<html>literal</html>')
@@ -439,7 +437,13 @@ test('search lists attachment filenames after notes and opens the selected file'
   await expect(search).toHaveCount(0)
   await expect(page.locator('#fileHead h2')).toHaveText('Example.txt')
   await expect(page.locator('pre')).toHaveText('<html>literal</html>')
+  await page.keyboard.press('F11')
+  await expect(page.locator('#fileViewer')).toHaveCSS('width', '1280px')
   await page.keyboard.press('Escape')
+  await expect(page.locator('#fileViewer')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-fullscreen')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('html')).not.toHaveAttribute('data-fullscreen')
   await expect(page.locator('.noteTitle')).toHaveText('A')
 
   await pressShortcut(page, 'search')
@@ -475,16 +479,68 @@ test('one Escape dismisses a populated search and restores focus without opening
   await expect(page.locator('.noteTitle')).toHaveText('A')
 })
 
+async function openAttachment(page: Page, filename: string, data: string) {
+  await page.evaluate(
+    ({ filename, data }) => {
+      sessionStorage.setItem('testFile', 'Attachments/' + filename)
+      sessionStorage.setItem('testData', data)
+    },
+    { filename, data },
+  )
+  await page.reload()
+  await page.locator('#attachmentToggle').click()
+  const file = page.locator('[data-file]')
+  await file.click()
+  return file
+}
+
+test('images fit the viewer with only the three zoom controls centered', async ({ page }) => {
+  await openAttachment(
+    page,
+    'Portrait.svg',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"/>',
+  )
+  const tools = page.locator('#fileTools')
+  const image = page.locator('#fileCanvas img')
+  const reset = tools.getByRole('button', { name: /Reset zoom/ })
+  await expect(tools.getByRole('button')).toHaveCount(3)
+  await expect(reset).toHaveText('100%')
+
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(async () => {
+      const viewer = (await page.locator('#fileCanvas').boundingBox())!
+      const picture = (await image.boundingBox())!
+      const controls = (await tools.locator('div').boundingBox())!
+      expect(controls.x + controls.width / 2).toBeCloseTo(width / 2, 0)
+      expect(picture.width).toBeCloseTo(Math.min(viewer.width, (viewer.height * 2) / 3), 0)
+      expect(picture.height).toBeCloseTo(picture.width * 1.5, 0)
+    }).toPass({ timeout: 3000 })
+  }
+
+  const fittedWidth = (await image.boundingBox())!.width
+  await tools.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(reset).toHaveText('125%')
+  await page.keyboard.press('F11')
+  const viewer = page.locator('#fileViewer')
+  await expect(viewer).toHaveCSS('width', '360px')
+  await expect(viewer).toHaveCSS('height', '800px')
+  await expect(reset).toHaveText('125%')
+  await viewer.getByRole('button', { name: 'Exit fullscreen' }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-fullscreen')
+  await expect(reset).toHaveText('125%')
+  expect((await image.boundingBox())!.width).toBeGreaterThan(fittedWidth)
+  await reset.click()
+  await expect(reset).toHaveText('100%')
+  await expect.poll(async () => (await image.boundingBox())!.width).toBeCloseTo(fittedWidth, 0)
+})
+
 test('PDF fit modes track page and viewer dimensions until zoom is adjusted or reset', async ({
   page,
 }) => {
   const pdf = new jsPDF({ unit: 'pt', format: [450, 675] })
   pdf.addPage([900, 450], 'landscape')
-  await page.evaluate((data) => sessionStorage.setItem('testPdf', data), pdf.output())
-  await page.reload()
-  await page.locator('#attachmentToggle').click()
-  const file = page.locator('[data-file]')
-  await file.click()
+  const file = await openAttachment(page, 'Guide.pdf', pdf.output())
   const viewer = page.locator('#fileViewer')
   const reset = viewer.getByRole('button', { name: /Reset zoom/ })
   const fitPage = viewer.getByRole('button', { name: 'Fit page' })
@@ -511,6 +567,13 @@ test('PDF fit modes track page and viewer dimensions until zoom is adjusted or r
   await fitPage.click()
   await expectFit(600, 900, 'page')
   await page.keyboard.press('ArrowRight')
+  await expectFit(1200, 600, 'page')
+  await page.keyboard.press('F11')
+  await expect(viewer).toHaveCSS('width', '1280px')
+  await expect(viewer).toHaveCSS('height', '800px')
+  await expectFit(1200, 600, 'page')
+  await page.keyboard.press('F11')
+  await expect(viewer).toHaveCSS('width', '890px')
   await expectFit(1200, 600, 'page')
   await page.keyboard.press('ArrowLeft')
   await page.setViewportSize({ width: 400, height: 800 })
@@ -552,7 +615,13 @@ test('replace review, undo, search and attachments', async ({ page }) => {
   await page.locator('#attachmentToggle').click()
   await page.locator('[data-file]').click()
   await expect(page.locator('pre')).toHaveText('<html>literal</html>')
+  await page.keyboard.press('F11')
+  await expect(page.locator('#fileViewer')).toHaveCSS('width', '1280px')
   await page.keyboard.press('Escape')
+  await expect(page.locator('#fileViewer')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-fullscreen')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('html')).not.toHaveAttribute('data-fullscreen')
   await page.locator('#backToNotes').click()
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
 })

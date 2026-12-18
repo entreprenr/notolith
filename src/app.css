@@ -314,11 +314,8 @@ footer .ask {
   margin: auto;
 }
 .preview :is(canvas, img) {
-  width: 100%;
-  height: auto;
-}
-.preview canvas {
   display: block;
+  width: 100%;
   height: 100%;
 }
 .matching {

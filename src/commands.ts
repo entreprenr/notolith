@@ -125,7 +125,7 @@ export async function fullscreen() {
   const full = !state().full
   if (native) await getCurrentWindow().setFullscreen(full)
   patch({ full })
-  if (full) focus('#exitFullscreen')
+  if (full && !state().dialogs.length) focus('#exitFullscreen')
 }
 export function tagNote(path: string, tag: string, remove = false) {
   const note = current(path)!
@@ -273,7 +273,9 @@ export function chord(event: KeyboardEvent) {
     .join('+')
 }
 export function shortcuts(event: KeyboardEvent) {
-  if (event.defaultPrevented || event.isComposing || state().dialogs.length) return
+  if (event.defaultPrevented || event.isComposing) return
+  const modal = state().dialogs.at(-1)
+  if (modal && (modal.kind !== 'viewer' || chord(event) !== binding('fullscreen'))) return
   const element = event.target as HTMLElement
   if (event.key === 'Escape') {
     if (element.matches('input,textarea,[contenteditable]')) {

@@ -1,10 +1,15 @@
 # Notolith
 
-Notolith is a Tauri desktop Markdown editor for local folders. Open a folder from **Settings → Libraries**. In landscape, a thin line separates the title from the note body on the left page, and the facing page shows the note's details. In a square or portrait window the details follow the note on a single page. Press **F1** for shortcuts.
+Notolith is a desktop Markdown editor for local folders, built with Tauri.
 
-Click a note to edit it in place. Up and Down reach every Markdown line, including blank lines and horizontal rules. Headings keep their size when their syntax appears. A list stays in source form while the caret is anywhere inside it. Click outside the note to restore formatting. The preview preserves single line breaks.
+## Feature highlights
 
-PDFs open at **Fit width**. Choose **Fit page** to see the entire page. Both modes update the zoom percentage as you resize the viewer or turn pages. Click the percentage to reset to **100%**, or use **−** and **+** to adjust zoom in 25-point steps.
+- Offline editing across multiple libraries of plain Markdown files
+- Live Markdown preview with a single-page or two-page reading layout
+- Folders, tags, properties, note links and backlinks
+- Library-wide search and replace
+- Image and PDF viewing, plus PDF export for notes
+- Optional Codex assistant with per-library access controls
 
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.
 
@@ -57,7 +62,7 @@ Set `CHROME_PATH` to an existing Chrome executable to use that instead of downlo
 
 ## Local data
 
-Notes are UTF-8 Markdown files. Keep attachments in the top-level `Attachments` folder. Folder chips come from paths. Adding a manual tag or property writes YAML front matter. The library contains no Notolith database.
+Libraries contain UTF-8 Markdown files with optional YAML front matter and a top-level `Attachments` folder.
 
 On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` directories override `~/.config`, `~/.local/share` and `~/.cache` respectively.
 
@@ -69,29 +74,13 @@ On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA
 | `~/.cache/notolith/*.sqlite` | Rebuildable SQLite full-text search indexes, one per library |
 | `~/.cache/notolith/WebKitCache/` and `~/.cache/notolith/CacheStorage/` | WebKit caches |
 
-Close Notolith before clearing `~/.cache/notolith/`. On restart, Notolith recreates the WebKit caches and rebuilds each library’s search index when it scans the library. Indexes contain searchable note text. WebKit shares a base directory for persistent data and cache files, so the two cache entries under `~/.local/share/notolith/` are symbolic links. Cookies, drafts, recovery copies, Codex state and server launchers remain in the data directory.
+Close Notolith before clearing the cache or editing JSON files. Search indexes contain note text. Notolith rebuilds missing indexes on the next scan. Settings, drafts and recovery copies can contain private information and may remain on disk after removing a library.
 
-Close Notolith before editing JSON by hand. These files can contain private information. The app writes them atomically with owner-only permissions on creation. Credentials stay in the OS credential store. Recovery copies remain Markdown files in the app data directory.
+## Optional assistant setup
 
-Missing configuration files start with defaults. Notolith reads settings and drafts from JSON only. It ignores old browser settings and the former library registry backup.
+The assistant requires a compatible `codex` executable on the app’s PATH, Codex App Server and a working OS keyring. Connect an individual subscription in **Settings → AI integration** and enable access only for approved libraries. Questions can send note text, file paths, chat history and tool results to Codex.
 
-Removing a library leaves its folder intact. Private local data can remain after removal. A relocated library root is treated as a new location.
-
-Edits are available in memory immediately. Notolith batches recovery drafts after 120 ms of inactivity or every 500 ms during continuous typing. It autosaves the Markdown file after a 450 ms pause. Closing the app or switching libraries flushes pending changes.
-
-Notolith checks the last loaded content before saving. If the disk and draft diverge, cancel to pause autosave or choose the version to keep. A recovery copy is retained before either version is discarded. Multi-file changes can partially succeed. Review reported paths before retrying. The app does not provide distributed locks or merge concurrent offline edits.
-
-## Optional assistant and team setup
-
-Reading and writing work without an account. AI starts off in every new library. The experimental integration requires a compatible `codex` executable on the desktop application's PATH, Codex App Server and a working OS keyring. Notolith starts it with a dedicated Codex home, separate from IDE credentials.
-
-1. Each teammate configures their cloud storage and opens the locally available team folder. Local paths may differ. Let sync complete before opening files.
-2. Confirm that the provider and data handling terms permit sharing the intended content. Under **Settings → AI integration**, connect an individual Codex subscription through the browser. Enable AI only for the permitted library.
-3. In **MCP servers**, choose the open team library. Enter the name and the HTTPS Streamable HTTP endpoint supplied by your administrator. For example, `https://knowledge.example.org/mcp` is a placeholder. Choose **Connect** and complete the server's own OAuth flow. Repeat for each approved server.
-4. For a trusted local stdio service, place an executable launcher at `servers/<id>` in the native app data directory, with `.exe` on Windows. Register `stdio:<id>`. IDs accept letters, digits and hyphens. The launcher supplies any arguments. A local executable runs with the user's OS permissions.
-5. In **Ask your library**, choose the current note or the library and narrow the enabled sources. A question can send matching text, note paths, recent exchanges and tool results to Codex. Use read-only endpoints that enforce employee permissions. Treat answers as suggestions and verify the linked sources. Disconnecting in Notolith disables use of that source. Revoke grants at the service when offboarding.
-
-Test two users on disposable synced folders first. Check conflict copies, permissions, source isolation and access revocation. Previously synced files, cached indexes and history may remain on each device.
+Use trusted MCP servers with appropriate permissions. For local stdio services, install a launcher in the app data directory at `servers/<id>` (with `.exe` on Windows) and register `stdio:<id>`. Launchers run with your OS permissions. Revoke remote grants at the service when offboarding.
 
 ## Direct distribution
 

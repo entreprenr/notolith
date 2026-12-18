@@ -10,6 +10,7 @@ import {
   Link,
   Link2Off,
   Maximize,
+  Minimize,
   Minus,
   MoveHorizontal,
   Plus,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { dialog, dismiss, lang, patch, state, t, useDesk, type Dialog } from './store'
+import { fullscreen, hint } from './commands'
 import { name, parent } from './model'
 import { referenceIndex } from './links'
 import { image, loadImage, openFile } from './markdown'
@@ -167,41 +169,48 @@ export function Attachments() {
 }
 
 type Size = { width: number; height: number }
-type Zoom = number | 'width' | 'page'
+type FitMode = 'width' | 'page'
 const cssPixelsPerPoint = 96 / 72
 
-function zoomScale(zoom: Zoom, page: Size | undefined, viewer: Size | undefined) {
-  if (typeof zoom === 'number') return zoom
-  if (!page || !viewer) return 1
+function zoomScale(zoom: FitMode, page: Size | undefined, viewer: Size | undefined) {
+  if (!page || !viewer?.width || !viewer.height) return 1
   const widthScale = viewer.width / page.width
-  return zoom === 'width' ? widthScale : Math.min(widthScale, viewer.height / page.height)
+  const heightScale = viewer.height / page.height
+  if (zoom === 'width') return widthScale
+  return Math.min(widthScale, heightScale)
 }
 
 export function Viewer({ item }: { item: Dialog }) {
   const path = item.path!
   const plain = /\.txt$/i.test(path)
+  const isImage = image(path)
+  const full = useDesk((store) => store.full)
   const [text, setText] = useState('')
   const [pdf, setPdf] = useState<PDFDocumentProxy>()
   const [page, setPage] = useState(item.page || 1)
-  const [zoom, setZoom] = useState<Zoom>(plain || image(path) ? 1 : 'width')
-  const [pageSize, setPageSize] = useState<Size>()
+  const [zoom, setZoom] = useState<number | FitMode>(plain || isImage ? 1 : 'width')
+  const [contentSize, setContentSize] = useState<Size>()
   const [viewerSize, setViewerSize] = useState<Size>()
   const viewer = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLDivElement>(null)
 
-  const scale = zoomScale(zoom, pageSize, viewerSize)
+  const scale = typeof zoom === 'number' ? zoom : zoomScale(zoom, contentSize, viewerSize)
+  const displayScale = isImage ? zoomScale('page', contentSize, viewerSize) * scale : scale
   const percentage =
     new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(scale * 100) + '%'
-  const previewSize = pageSize
-    ? { width: pageSize.width * scale, height: pageSize.height * scale }
+  const previewSize = contentSize
+    ? { width: contentSize.width * displayScale, height: contentSize.height * displayScale }
     : { width: scale * 100 + '%' }
 
   useEffect(() => {
     let disposed = false
     let document: PDFDocumentProxy | undefined
     async function open() {
-      if (image(path)) {
+      if (isImage) {
         const element = new Image()
+        element.addEventListener('load', () => {
+          setContentSize({ width: element.naturalWidth, height: element.naturalHeight })
+        })
         surface.current!.append(element)
         return loadImage(element, path)
       }
@@ -221,11 +230,11 @@ export function Viewer({ item }: { item: Dialog }) {
     }
   }, [path])
   useEffect(() => {
-    if (!pdf) return
+    if (plain) return
     const observer = new ResizeObserver(([entry]) => setViewerSize(entry.contentRect))
     observer.observe(viewer.current!)
     return () => observer.disconnect()
-  }, [pdf])
+  }, [plain])
   useEffect(() => {
     if (!pdf) return
     let stopped = false
@@ -238,13 +247,14 @@ export function Viewer({ item }: { item: Dialog }) {
         canvas.height = viewport.height
         await value.render({ canvas, viewport }).promise
         if (stopped) return
-        setPageSize(value.getViewport({ scale: cssPixelsPerPoint }))
+        setContentSize(value.getViewport({ scale: cssPixelsPerPoint }))
         surface.current?.replaceChildren(canvas)
       })
       .catch((error) => {
         if (!stopped) setText(String(error))
       })
     function keys(event: KeyboardEvent) {
+      if (event.defaultPrevented) return
       if (event.key === 'ArrowLeft') setPage(Math.max(1, page - 1))
       if (event.key === 'ArrowRight') setPage(Math.min(pdf!.numPages, page + 1))
     }
@@ -258,6 +268,11 @@ export function Viewer({ item }: { item: Dialog }) {
     <>
       <div id="fileHead">
         <h2>{name(path)}</h2>
+        {full && (
+          <button {...hint('fullscreen', t('Exit fullscreen'))} onClick={() => void fullscreen()}>
+            <Minimize />
+          </button>
+        )}
         <button data-initial aria-label={t('Close')} onClick={dismiss}>
           <X />
         </button>
@@ -285,7 +300,7 @@ export function Viewer({ item }: { item: Dialog }) {
             </button>
           </div>
         )}
-        {(image(path) || (pageSize && viewerSize)) && (
+        {contentSize && viewerSize && (
           <div>
             <button
               aria-label={t('Zoom out')}
