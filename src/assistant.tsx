@@ -1,9 +1,9 @@
 import { settings as savedSettings } from './settingsStorage'
 import { Channel, invoke } from '@tauri-apps/api/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Send, Square } from 'lucide-react'
 import { Dropdown } from './Dropdown'
-import { eligible, external } from './commands'
+import { eligible } from './commands'
 import {
   general,
   native,
@@ -18,7 +18,7 @@ import {
 } from './store'
 import { name, serverAddress, type McpCall, type Server } from './model'
 import { libraryTools, type ToolCall } from './libraryTools'
-import { openFile } from './markdown'
+import { openFile, renderAnswer } from './markdown'
 
 type ChatResult = { answer: string; calls: (Omit<McpCall, 'server'> & { url: string })[] }
 
@@ -284,6 +284,14 @@ export async function clearChat() {
   }
 }
 
+function Answer({ markdown }: { markdown: string }) {
+  const body = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    body.current?.replaceChildren(renderAnswer(markdown))
+  }, [markdown])
+  return <div ref={body} />
+}
+
 export function Chat() {
   const { prefs, root, active, assistantAction } = useDesk()
   const busy = assistantAction === 'ask'
@@ -330,15 +338,7 @@ export function Chat() {
           <div key={index}>
             <div className="question">{message.question}</div>
             <div className="reply">
-              {message.answer.split(/(https?:\/\/[^\s)]+)/g).map((part, i) =>
-                i % 2 ? (
-                  <button key={i} className="link" onClick={() => external(part)}>
-                    {part}
-                  </button>
-                ) : (
-                  part
-                ),
-              )}
+              <Answer markdown={message.answer} />
               <p>
                 {message.sources.map((path) => (
                   <button className="link" key={path} onClick={() => openSource(path)}>

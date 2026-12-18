@@ -155,7 +155,7 @@ test.beforeEach(async ({ page }) => {
             for (const call of calls) await parameters.tools.onmessage(call)
             const receipts = JSON.parse(sessionStorage.getItem('mcpResults') ?? '[]')
             return {
-              answer: 'A test response',
+              answer: sessionStorage.getItem('testAnswer') ?? 'A test response',
               calls: receipts.filter((call: { url: string }) => servers.includes(call.url)),
             }
           }
@@ -1762,6 +1762,106 @@ async function openSavedChat(page: Page) {
   await page.getByRole('button', { name: 'Ask your library' }).click()
   await expect(page.getByRole('log')).toContainText('Answer for /Notes')
 }
+
+test('chat renders Markdown for new and saved answers while questions and code stay literal', async ({
+  page,
+}) => {
+  await openSavedChat(page)
+  const markdown = [
+    '## Expenses',
+    '',
+    'The limit is **CHF 500** per *employee*.',
+    '',
+    '- Save the `receipt`',
+    '- [x] Read the policy',
+    '',
+    '> Reimbursement is annual.',
+    '',
+    '| Item | Amount |',
+    '| --- | ---: |',
+    '| Laptop | CHF 500 |',
+    '',
+    '```text',
+    '**literal** <b>code</b> https://example.org/code',
+    '```',
+    '',
+    '[Details](https://example.org/expenses#limit) or https://example.org/help.',
+  ].join('\n')
+  await page.evaluate((answer) => sessionStorage.setItem('testAnswer', answer), markdown)
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('**How much?**')
+  await message.press('Enter')
+  const thread = page.getByRole('log')
+  const answer = thread.locator('.reply').last()
+  await expect(answer.getByRole('heading', { level: 2 })).toHaveText('Expenses')
+  await expect(thread.locator('.question').last()).toHaveText('**How much?**')
+  await expect(answer.locator('strong')).toHaveText('CHF 500')
+  await expect(answer.locator('em')).toHaveText('employee')
+  await expect(answer.locator('li code')).toHaveText('receipt')
+  await expect(answer.getByRole('checkbox')).toBeChecked()
+  await expect(answer.getByRole('checkbox')).toBeDisabled()
+  await expect(answer.locator('blockquote')).toContainText('Reimbursement is annual.')
+  await expect(answer.getByRole('cell')).toHaveText(['Laptop', 'CHF 500'])
+  await expect(answer.getByRole('cell').last()).toHaveCSS('text-align', /^(?:-webkit-)?right$/)
+  await expect(answer.locator('pre code')).toHaveText('**literal** <b>code</b> https://example.org/code')
+  await expect(answer.getByRole('button')).toHaveCount(2)
+  await answer.getByRole('button', { name: 'Details' }).press('Enter')
+  expect(await page.evaluate(() => sessionStorage.getItem('openedUrl'))).toBe(
+    'https://example.org/expenses#limit',
+  )
+  await answer.getByRole('button', { name: 'https://example.org/help' }).click()
+  expect(await page.evaluate(() => sessionStorage.getItem('openedUrl'))).toBe('https://example.org/help')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem('settings')!).value.preferences['/Notes'].history.at(-1)
+            .answer,
+      ),
+    )
+    .toBe(markdown)
+  await page.reload()
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  await expect(answer.locator('strong')).toHaveText('CHF 500')
+  await message.fill('Follow up')
+  await message.press('Enter')
+  await expect(thread.locator('.reply')).toHaveCount(3)
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('prompt')!).history.at(-1).answer),
+  ).toBe(markdown)
+})
+
+test('chat keeps unsafe links, HTML and image embeds inert and contains wide tables', async ({
+  page,
+}) => {
+  await openSavedChat(page)
+  const markdown = [
+    '[Unsafe](javascript:alert(1)) [File](file:///etc/passwd) [Local](../private.md)',
+    '',
+    '![No download](https://example.org/tracker.png)',
+    '',
+    '<img src="https://example.org/tracker.png" onerror="alert(1)">',
+    '',
+    '<script>alert(1)</script>',
+    '',
+    '| A | B | C | D | E | F | G | H |',
+    '| - | - | - | - | - | - | - | - |',
+    '| 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |',
+  ].join('\n')
+  await page.evaluate((answer) => sessionStorage.setItem('testAnswer', answer), markdown)
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Show me the data')
+  await message.press('Enter')
+  const thread = page.getByRole('log')
+  const answer = thread.locator('.reply').last()
+  await expect(answer).toContainText('Unsafe')
+  await expect(answer).toContainText('No download')
+  await expect(answer.locator('a, button, img, script, [onerror]')).toHaveCount(0)
+  const table = answer.locator('table')
+  await expect(table).toBeVisible()
+  expect(await table.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  expect(await thread.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+})
 
 async function openServerSettings(page: Page) {
   await page.getByRole('button', { name: 'Close chat' }).click()

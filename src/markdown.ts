@@ -1,4 +1,4 @@
-import { marked } from 'marked'
+import { Marked, marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { invoke } from '@tauri-apps/api/core'
 import { anchorRange, links, resolve, type Link } from './links'
@@ -85,27 +85,26 @@ function renderLink(link: Link, source: string, visited: string[]) {
         : link.path + (link.anchors.length ? '#' + link.anchors.join('#') : '')
   return button
 }
-export function renderMarkdown(
-  markdown: string,
-  path: string,
-  visited = [path],
-  toggle?: (index: number) => void,
-) {
+
+const answerParser = new Marked({
+  renderer: {
+    html: () => '',
+    image({ tokens }) {
+      return this.parser.parseInline(tokens)
+    },
+  },
+})
+
+export function renderAnswer(markdown: string) {
+  const html = answerParser.parse(markdown, { async: false, breaks: true })
+  const container = sanitizedMarkdown(html)
+  configureTasks(container)
+  return container
+}
+
+function sanitizedMarkdown(html: string) {
   const container = document.createElement('div')
   container.className = 'rendered'
-  const found = links(markdown)
-  let cursor = 0
-  const marker = crypto.randomUUID().replaceAll('-', '')
-  const source =
-    found
-      .map((link, index) => {
-        const position = link.offset
-        const prefix = markdown.slice(cursor, position)
-        cursor = position + link.raw.length
-        return prefix + marker + index + 'X'
-      })
-      .join('') + markdown.slice(cursor)
-  const html = marked.parse(source, { async: false, breaks: true })
   container.innerHTML = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: [
       'h1',
@@ -135,18 +134,58 @@ export function renderMarkdown(
       'hr',
       'a',
     ],
-    ALLOWED_ATTR: ['type', 'disabled', 'checked', 'start', 'href'],
+    ALLOWED_ATTR: ['type', 'disabled', 'checked', 'start', 'href', 'align'],
     ALLOW_DATA_ATTR: false,
   })
   for (const anchor of container.querySelectorAll('a')) {
     const url = anchor.getAttribute('href') || ''
-    anchor.removeAttribute('href')
-    if (webAddress(url)) {
-      anchor.tabIndex = 0
-      anchor.className = 'link'
-      anchor.onclick = () => external(url)
+    if (!webAddress(url)) {
+      anchor.replaceWith(...anchor.childNodes)
+      continue
     }
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'link'
+    button.title = url
+    button.append(...anchor.childNodes)
+    button.onclick = () => external(url)
+    anchor.replaceWith(button)
   }
+  return container
+}
+
+function configureTasks(container: HTMLElement, toggle?: (index: number) => void) {
+  container.querySelectorAll('input').forEach((input, index) => {
+    if (input.type !== 'checkbox') {
+      input.remove()
+      return
+    }
+    input.disabled = !toggle
+    input.setAttribute('aria-label', input.parentElement?.textContent || t('Task'))
+    input.onchange = () => toggle?.(index)
+  })
+}
+
+export function renderMarkdown(
+  markdown: string,
+  path: string,
+  visited = [path],
+  toggle?: (index: number) => void,
+) {
+  const found = links(markdown)
+  let cursor = 0
+  const marker = crypto.randomUUID().replaceAll('-', '')
+  const source =
+    found
+      .map((link, index) => {
+        const position = link.offset
+        const prefix = markdown.slice(cursor, position)
+        cursor = position + link.raw.length
+        return prefix + marker + index + 'X'
+      })
+      .join('') + markdown.slice(cursor)
+  const html = marked.parse(source, { async: false, breaks: true })
+  const container = sanitizedMarkdown(html)
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   while (walker.nextNode()) nodes.push(walker.currentNode as Text)
@@ -159,14 +198,6 @@ export function renderMarkdown(
         ),
       )
   }
-  container.querySelectorAll('input').forEach((input, index) => {
-    if (input.type !== 'checkbox') {
-      input.remove()
-      return
-    }
-    input.disabled = !toggle
-    input.setAttribute('aria-label', input.parentElement?.textContent || t('Task'))
-    input.onchange = () => toggle?.(index)
-  })
+  configureTasks(container, toggle)
   return container
 }

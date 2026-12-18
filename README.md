@@ -12,7 +12,7 @@ Notolith is a desktop Markdown editor for local folders, built with Tauri.
 - Optional Codex assistant with per-library access controls
 - Optional read-only access to MCP servers for the Codex assistant
 
-This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.
+This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Keep backups.
 
 [Issues](https://github.com/entreprenr/notolith/issues) · [Releases](https://github.com/entreprenr/notolith/releases)
 
@@ -104,7 +104,7 @@ Desktop builds include Codex. No separate client, server, API key or Node.js ins
 
 Questions, the active note path, up to four recent exchanges from the same library and requested search results or file contents go to OpenAI. Switch **Entire library** to **Current note** before sending to restrict reads to that note and omit prior chat. Switching libraries or disabling AI stops a pending question. **Sign out** disconnects all libraries. Chat history stays in local settings.
 
-Each library has one chat. Closing it keeps the conversation. Choose **Clear chat** (the trash icon beside the close button) and confirm to delete that library’s local history and stop any pending reply. Unsent text and other libraries’ chats stay intact. The next question starts without prior chat context.
+Each library has one chat. Closing it keeps the conversation. New and saved answers display Markdown headings, lists, tables, quotes, code and web links. Questions and MCP result previews stay in plain text. Choose **Clear chat** (the trash icon beside the close button) and confirm to delete that library’s local history and stop any pending reply. Unsent text and other libraries’ chats stay intact. The next question starts without prior chat context.
 
 ### MCP servers
 
