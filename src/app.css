@@ -236,7 +236,7 @@ footer .ask {
   margin: 0;
 }
 .prose {
-  margin-top: 0.7em;
+  margin-top: 20px;
 }
 .cm-editor {
   font: inherit;
@@ -303,10 +303,17 @@ footer .ask {
 .rendered pre {
   padding: 12px;
 }
-.rendered li:has(input) {
+.rendered ul {
+  list-style-type: '—\2002';
+  padding-inline-start: 1.75em;
+}
+.rendered li > ul {
+  margin-block: 0.15em;
+}
+.rendered li:has(> input, > p > input) {
   list-style: none;
 }
-.rendered li:has(:checked) {
+.rendered li:has(> :checked, > p > :checked) {
   text-decoration: line-through;
 }
 .rendered .link {

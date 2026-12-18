@@ -13,6 +13,8 @@ Notolith is a desktop Markdown editor for local folders, built with Tauri.
 
 Click a horizontal rule in a note or the space just above or below it to edit its Markdown source, such as `---`.
 
+The preview uses em dashes for unordered lists at every level. Numbered lists and task checkboxes keep their own markers. Editing a list reveals the original Markdown.
+
 Drag across a property value to select it for copying. A click edits a plain value or opens a link. You can also select version numbers in **Settings → General**. Interface labels and navigation controls stay unselected.
 
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.

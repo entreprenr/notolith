@@ -272,6 +272,7 @@ test('note titles and text stay compact in tall and wide windows in both themes'
     await page.keyboard.press('Escape')
     await page.setViewportSize({ width: 1280, height: 1440 })
     await expect(page.locator('article')).toHaveCount(1)
+    await expect(page.locator('.reading > .prose')).toHaveCSS('margin-top', '20px')
     const size = await paragraph.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
     expect(size).toBeGreaterThanOrEqual(14)
     expect(size).toBeLessThan(15)
@@ -283,8 +284,8 @@ test('note titles and text stay compact in tall and wide windows in both themes'
       await expect(page.locator('.noteTitle')).toHaveCSS('font-size', '28px')
       const divider = page.locator('.reading > h1')
       await expect(divider).toHaveCSS('border-bottom-width', '1px')
-      await expect(divider).toHaveCSS('padding-bottom', '14px')
-      await expect(divider).toHaveCSS('margin-bottom', '14px')
+      await expect(divider).toHaveCSS('padding-bottom', '20px')
+      await expect(divider).toHaveCSS('margin-bottom', '20px')
       await expect(page.locator('.reading')).toHaveCSS(
         'padding-top',
         theme === 'Modern' ? '28px' : '16px',
@@ -827,6 +828,7 @@ test('pin, clip and remove history independently', async ({ page }) => {
   await page.getByRole('menuitem', { name: /Clip to the side/ }).click()
   await page.locator('#next').click()
   await expect(page.locator('.clipText h1')).toHaveText('A')
+  await expect(page.locator('.clipText > h1')).toHaveCSS('margin-bottom', '20px')
   await page.locator('[data-section="recent"]').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Clear recent notes/ }).click()
   await expect
@@ -983,6 +985,20 @@ async function replaceNoteBody(page: Page, lines: string[]) {
   await page.keyboard.press('Tab')
   await expect(page.locator('.cm-content')).not.toBeFocused()
 }
+
+test('unordered lists use em dashes at every level and preserve task and number markers', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['- Parent', '  - Child', '  - [x] Done', '', '1. First'])
+  const parent = page.locator('.rendered > ul > li')
+  const children = parent.locator('ul > li')
+  await expect(parent).toHaveCSS('list-style-type', /—/)
+  await expect(parent).toHaveCSS('text-decoration-line', 'none')
+  await expect(children.first()).toHaveCSS('list-style-type', /—/)
+  await expect(children.last()).toHaveCSS('list-style-type', 'none')
+  await expect(children.last().getByRole('checkbox')).toBeChecked()
+  await expect(page.locator('.rendered ol > li')).toHaveCSS('list-style-type', 'decimal')
+})
 
 test('arrows reach all source lines and keep the entire list editable', async ({ page }) => {
   const list = ['- first', '  - nested', '- [ ] last']

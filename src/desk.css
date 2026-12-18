@@ -4200,9 +4200,10 @@ footer:has(#ai[hidden]) #position {
 .reading h1 {
   padding-right: clamp(22px, 3vw, 44px);
 }
-article:has(+ .details) .reading > h1 {
-  padding-bottom: 14px;
-  margin-bottom: 14px;
+article:has(+ .details) .reading > h1,
+.sideSheet .paper.clipText > h1 {
+  padding-bottom: 20px;
+  margin-bottom: 20px;
   border-bottom: 1px solid var(--rule, var(--line, #e1dfd3));
 }
 .prose :is(h2, h3, h4, h5, h6):focus {
@@ -4500,10 +4501,6 @@ article:only-child .sideSheet {
 html .sideSheet .paper.clipText {
   padding: 8px var(--sheet-edge) var(--sheet-edge);
   -webkit-touch-callout: default;
-}
-.clipText > h1 {
-  padding: 0 0 0.48em;
-  border-bottom: 1px solid var(--rule, var(--line, #e1dfd3));
 }
 .clipText input {
   opacity: 1;
