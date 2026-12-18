@@ -1,11 +1,14 @@
 import { invoke } from '@tauri-apps/api/core'
 import { defaults, type Preferences } from './model'
 
+export const pageZoom = { minimum: 60, maximum: 200, step: 10, initial: 100 }
+
 export type General = {
   language: string
   automatic: boolean
   bindings: Record<string, string>
   provider: string
+  zoom: number
 }
 export type Latest = { version: string; time: number; tag: string }
 export type Drafts = Record<string, { base: string; text: string }>
@@ -19,7 +22,13 @@ type Settings = {
 
 function defaultSettings(): Settings {
   return {
-    general: { language: 'system', automatic: true, bindings: {}, provider: 'Codex' },
+    general: {
+      language: 'system',
+      automatic: true,
+      bindings: {},
+      provider: 'Codex',
+      zoom: pageZoom.initial,
+    },
     lastLibrary: '',
     preferences: {},
     codex: false,
@@ -41,13 +50,16 @@ function validateSettings(value: Settings) {
   if (!isRecord(value) || !isRecord(value.general) || !isRecord(value.preferences))
     throw Error('Invalid settings.json')
   value.general = { ...defaultSettings().general, ...value.general }
-  const { language, automatic, bindings, provider } = value.general
+  const { language, automatic, bindings, provider, zoom } = value.general
   if (
     typeof language !== 'string' ||
     typeof automatic !== 'boolean' ||
     !isRecord(bindings) ||
     Object.values(bindings).some((binding) => typeof binding !== 'string') ||
     typeof provider !== 'string' ||
+    !Number.isInteger(zoom) ||
+    zoom < pageZoom.minimum ||
+    zoom > pageZoom.maximum ||
     typeof value.lastLibrary !== 'string' ||
     typeof value.codex !== 'boolean'
   )

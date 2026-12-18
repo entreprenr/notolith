@@ -174,6 +174,7 @@ export const german: Record<string, string> = {
   'Replace with': 'Ersetzen durch',
   Reset: 'Zurücksetzen',
   'Reset all': 'Alle zurücksetzen',
+  'Reset zoom': 'Zoom zurücksetzen',
   Resolve: 'Konflikt lösen',
   'Restore window': 'Fenster wiederherstellen',
   Retry: 'Erneut versuchen',

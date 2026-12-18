@@ -172,6 +172,42 @@ footer {
 footer .ask {
   margin-left: auto;
 }
+.deskStatus,
+.pageZoom {
+  display: flex;
+  align-items: center;
+}
+.deskStatus {
+  gap: 12px;
+}
+.pageZoom button {
+  justify-content: center;
+  min-width: 32px;
+  min-height: 34px;
+  padding: 0 5px;
+  font-variant-numeric: tabular-nums;
+}
+.pageZoom output {
+  min-width: 4ch;
+  text-align: center;
+}
+.pageZoom svg {
+  width: 14px;
+  height: 14px;
+}
+@media (any-pointer: coarse) {
+  .pageZoom button {
+    min-width: 42px;
+    min-height: 42px;
+  }
+}
+@media (max-width: 460px) {
+  #position {
+    position: static;
+    transform: none;
+    margin-inline: auto;
+  }
+}
 .value {
   font: inherit;
   display: block;

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { JsonFile } from './settingsStorage'
+import { JsonFile, loadSettings, settings } from './settingsStorage'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
@@ -10,6 +10,14 @@ beforeEach(() => {
 })
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('rejects invalid zoom levels without overwriting the settings file', async () => {
+  const value = structuredClone(settings.value)
+  value.general.zoom = 0
+  vi.mocked(invoke).mockResolvedValueOnce({ value, revision: '1' })
+  await expect(loadSettings()).rejects.toThrow('Invalid settings.json')
+  expect(invoke).toHaveBeenCalledTimes(1)
+})
 
 it('serializes rapid changes and drains the last write before closing', async () => {
   const file = new JsonFile('settings', { language: 'en' })

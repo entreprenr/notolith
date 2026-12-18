@@ -411,7 +411,8 @@ export function Sheet({ note }: { note?: Note }) {
   )
 }
 export function Book() {
-  const { wide, active, root, prefs, section, paused, clip } = useDesk()
+  const { wide, active, root, prefs, section, paused, clip, general } = useDesk()
+  const pageStyle = { zoom: general.zoom / 100 }
   const note = current()
   const paper = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number; time: number } | null>(null)
@@ -421,7 +422,7 @@ export function Book() {
   if (!note)
     return (
       <section>
-        <article className="empty">
+        <article className="empty" style={pageStyle}>
           <div>
             <BookOpen size={42} />
             <h1>
@@ -485,6 +486,7 @@ export function Book() {
     <section>
       <article
         key={active}
+        style={pageStyle}
         data-path={active}
         className={!wide && clip === 'chat' ? 'covered' : ''}
         onTouchStart={(event) => {
@@ -512,7 +514,7 @@ export function Book() {
         {!wide && clip === 'chat' && <Sheet />}
       </article>
       {wide && (
-        <article className={'details ' + (clip ? 'covered' : '')} data-path={active}>
+        <article className={'details ' + (clip ? 'covered' : '')} data-path={active} style={pageStyle}>
           <div key={active} className="paper" inert={!!clip}>
             <div className="detailGroup">
               <div className="detailLabel">{t('Tags')}</div>

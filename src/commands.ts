@@ -6,6 +6,7 @@ import {
   current,
   dialog,
   edit,
+  general,
   keepVisible,
   mac,
   mark,
@@ -26,12 +27,16 @@ import {
   type Dialog,
 } from './store'
 import { clean, join, key, metadata, name, parent, validPath, webAddress } from './model'
+import { pageZoom } from './settingsStorage'
 
 export const commands: Record<string, [string, string]> = {
   sidebar: ['Toggle sidebar', 'Ctrl+\\'],
   search: ['Search', 'Ctrl+F'],
   replace: ['Replace', mac ? 'Ctrl+Alt+F' : 'Ctrl+H'],
   fullscreen: ['Toggle fullscreen', 'F11'],
+  zoomIn: ['Zoom in', 'Ctrl++'],
+  zoomOut: ['Zoom out', 'Ctrl+-'],
+  resetZoom: ['Reset zoom', 'Ctrl+0'],
   settings: ['Settings', 'Ctrl+,'],
   theme: ['Toggle light and dark mode', 'Alt+Shift+L'],
   chat: ['Ask your library', 'Ctrl+K'],
@@ -145,6 +150,15 @@ export function run(id: string, options: Partial<Dialog> = {}) {
     return
   }
   if (id === 'sidebar') return toggleSidebar()
+  if (id === 'zoomIn' || id === 'zoomOut' || id === 'resetZoom') {
+    if (files) return
+    const { zoom } = state().general
+    const step = id === 'zoomIn' ? pageZoom.step : -pageZoom.step
+    const next = id === 'resetZoom' ? pageZoom.initial : zoom + step
+    const level = Math.max(pageZoom.minimum, Math.min(pageZoom.maximum, next))
+    if (level !== zoom) general({ zoom: level })
+    return
+  }
   if (id === 'fullscreen') return fullscreen()
   if (id === 'settings' || id === 'help') return dialog(id)
   if (id === 'theme') return preference({ mode: prefs.mode === 'dark' ? 'light' : 'dark' })
@@ -234,6 +248,10 @@ export function emptyFolder(directory: string) {
   return info && !(info.notes + info.others + info.folders)
 }
 export function chord(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    if (event.key === '+' || event.key === '=') return 'Ctrl++'
+    if (event.key === '-' || event.key === '0') return 'Ctrl+' + event.key
+  }
   const special: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' }
   const letter = event.code.startsWith('Key') && event.altKey ? event.code.slice(3) : event.key
   const key = special[letter] ?? (letter.length === 1 ? letter.toUpperCase() : letter)

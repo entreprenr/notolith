@@ -2,7 +2,17 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { ChevronLeft, ChevronRight, Copy, Minimize, Minus, Sparkles, Square, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Minimize,
+  Minus,
+  Plus,
+  Sparkles,
+  Square,
+  X,
+} from 'lucide-react'
 import { Book } from './Book'
 import { Sidebar } from './Sidebar'
 import { Attachments } from './Attachments'
@@ -11,6 +21,7 @@ import { context, eligible, fullscreen, hint, label, run, shortcuts } from './co
 import { lang, listing, mac, native, patch, startup, state, t, useDesk } from './store'
 import { scheduleUpdates, UpdatePrompt } from './Updates'
 import { startAssistant } from './assistant'
+import { pageZoom } from './settingsStorage'
 import './desk.css'
 import './app.css'
 
@@ -98,6 +109,27 @@ function ToolHint() {
     </div>
   ) : null
 }
+function ZoomControls() {
+  const zoom = useDesk((desk) => desk.general.zoom)
+  return (
+    <div className="pageZoom" onMouseDown={(event) => event.preventDefault()}>
+      <button {...hint('zoomOut')} disabled={zoom <= pageZoom.minimum} onClick={() => run('zoomOut')}>
+        <Minus />
+      </button>
+      <button
+        {...hint('resetZoom')}
+        aria-label={label('resetZoom') + ', ' + zoom + '%'}
+        onClick={() => run('resetZoom')}
+      >
+        <output>{zoom}%</output>
+      </button>
+      <button {...hint('zoomIn')} disabled={zoom >= pageZoom.maximum} onClick={() => run('zoomIn')}>
+        <Plus />
+      </button>
+    </div>
+  )
+}
+
 function App() {
   const { section, active, files, root, full, prefs, notice, recovery, version, ready } = useDesk()
   const list = listing(),
@@ -148,9 +180,12 @@ function App() {
         )}
         <WindowButtons />
         <footer>
-          <span className="note" id="deskCaption">
-            Notolith {version}
-          </span>
+          <div className="deskStatus">
+            <span className="note" id="deskCaption">
+              Notolith {version}
+            </span>
+            {!files && <ZoomControls />}
+          </div>
           <span id="position" aria-live="polite">
             {!files && active && index + 1 + ' ' + t('of') + ' ' + list.length}
           </span>

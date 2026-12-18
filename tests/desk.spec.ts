@@ -136,6 +136,86 @@ test('note titles and text stay compact in tall and wide windows in both themes'
   }
 })
 
+test('zoom scales both pages without resizing the desk or changing the note', async ({ page }) => {
+  const level = page.getByRole('button', { name: /Reset zoom/ })
+  await expect(level).toHaveText('100%')
+  const measure = () =>
+    page.evaluate(() => {
+      const height = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect().height
+      return {
+        title: height('.noteTitle'),
+        body: height('.rendered p'),
+        details: height('.details .detailLabel'),
+        sidebar: height('#settings'),
+        footer: height('footer'),
+        book: height('main > section'),
+      }
+    })
+  const initial = await measure()
+  await page.keyboard.press('Control+Shift+Equal')
+  await expect(level).toHaveText('110%')
+  const larger = await measure()
+  expect(larger.title).toBeGreaterThan(initial.title)
+  expect(larger.body).toBeGreaterThan(initial.body)
+  expect(larger.details).toBeGreaterThan(initial.details)
+  expect(larger.sidebar).toBe(initial.sidebar)
+  expect(larger.footer).toBe(initial.footer)
+  expect(larger.book).toBe(initial.book)
+  await page.getByRole('button', { name: 'Zoom out' }).click()
+  await expect(level).toHaveText('100%')
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(level).toHaveText('110%')
+  await level.click()
+  expect(await measure()).toEqual(initial)
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('Control+-')
+  await expect(level).toHaveText('90%')
+  await page.keyboard.press('Control+0')
+  await expect(level).toHaveText('100%')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await expect(page.locator('.cm-line').first()).toHaveText('## Decisions')
+})
+
+test('zoom is bounded, shared across libraries and restored on restart', async ({ page }) => {
+  const level = page.locator('.pageZoom output')
+  for (let index = 0; index < 11; index++) await page.keyboard.press('Control+NumpadAdd')
+  await expect(level).toHaveText('200%')
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeDisabled()
+  await page.keyboard.press('Control+0')
+  for (let index = 0; index < 5; index++) await page.keyboard.press('Control+-')
+  await expect(level).toHaveText('60%')
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+  await page.keyboard.press('Control+0')
+  await page.keyboard.press('Control+Equal')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  await expect(level).toHaveText('110%')
+  await page.reload()
+  await expect(level).toHaveText('110%')
+  await page.setViewportSize({ width: 360, height: 740 })
+  await expect(page.locator('article')).toHaveCount(1)
+  await expect(level).toBeVisible()
+  await page.keyboard.press('Control+0')
+  await expect(level).toHaveText('100%')
+})
+
+test.describe('touch zoom', () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
+  test('the footer buttons zoom and reset a single page', async ({ page }) => {
+    const reset = page.getByRole('button', { name: /Reset zoom/ })
+    await page.getByRole('button', { name: 'Zoom in' }).tap()
+    await expect(reset).toHaveText('110%')
+    await reset.tap()
+    await expect(reset).toHaveText('100%')
+    await page.getByRole('button', { name: 'Zoom out' }).tap()
+    await expect(reset).toHaveText('90%')
+    const controls = await page.locator('.pageZoom').boundingBox()
+    const position = await page.locator('#position').boundingBox()
+    expect(controls!.x + controls!.width).toBeLessThanOrEqual(position!.x)
+  })
+})
+
 test('landscape, portrait, page turns, earmarks and library isolation', async ({ page }) => {
   await expect(page.locator('article')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/desk.png' })
@@ -514,6 +594,7 @@ test('loads JSON settings and restores pending edits when switching libraries', 
   await expect(page.locator('.noteTitle')).toHaveText('Private')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'medieval')
   await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  await expect(page.getByRole('button', { name: /Zoom zurücksetzen/ })).toHaveText('100%')
   await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
   await expect
