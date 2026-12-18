@@ -15,7 +15,7 @@ Click a horizontal rule in a note or the space just above or below it to edit it
 
 The preview uses em dashes for unordered lists at every level. Numbered lists and task checkboxes keep their own markers. Editing a list reveals the original Markdown.
 
-In landscape, each table of contents entry uses the same typeface, size, weight and style as its heading in the note, from H2 through H6.
+Modern uses the sidebar’s system font for paragraphs, lists and H3 through H6. Titles, H1 and H2 keep their serif typeface. In landscape, each table of contents entry matches the typeface, size, weight, style and color of its heading in the note.
 
 Drag across a property value to select it for copying. A click edits a plain value or opens a link. You can also select version numbers in **Settings → General**. Interface labels and navigation controls stay unselected.
 

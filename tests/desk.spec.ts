@@ -263,12 +263,14 @@ test('the library selector shows focus on its outer border only', async ({ page 
   }
 })
 
-async function selectTheme(page: Page, theme: string) {
+async function selectTheme(page: Page, theme: string, mode = 'Light') {
   await pressShortcut(page, 'settings')
   await page.getByRole('tab', { name: 'Themes' }).click()
   await page.getByRole('radio', { name: theme }).check()
+  await page.getByRole('radio', { name: mode }).check()
   await page.keyboard.press('Escape')
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase())
+  await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase())
 }
 
 test('note titles and text stay compact in tall and wide windows in both themes', async ({ page }) => {
@@ -1035,7 +1037,30 @@ test('arrows reach all source lines and keep the entire list editable', async ({
   await expect(page.locator('.rendered h2')).toHaveText('Heading')
 })
 
-test('table of contents fonts match note headings even when the note skips levels', async ({ page }) => {
+test('Modern note text and lower headings share the sidebar font', async ({ page }) => {
+  await replaceNoteBody(page, ['## Section', '### Topic', '##### Detail', 'Text', '', '- Item'])
+  const sidebarFont = await page
+    .locator('nav [data-section="all"]')
+    .evaluate((element) => getComputedStyle(element).fontFamily)
+  for (const selector of ['p', 'li', 'h3', 'h5'])
+    await expect(page.locator('.rendered ' + selector)).toHaveCSS('font-family', sidebarFont)
+  await expect(page.locator('.rendered h3')).toHaveCSS('font-weight', '700')
+  await expect(page.locator('.rendered h5')).toHaveCSS('font-style', 'italic')
+  await expect(page.locator('.noteTitle')).toHaveCSS('font-family', /Georgia/)
+  await expect(page.locator('.rendered h2')).toHaveCSS('font-family', /Georgia/)
+  await page.locator('.rendered p').click()
+  await expect(page.locator('.cm-line').filter({ hasText: 'Text' })).toHaveCSS(
+    'font-family',
+    sidebarFont,
+  )
+  await page.keyboard.press('Tab')
+  await selectTheme(page, 'Medieval')
+  await expect(page.locator('.rendered p')).toHaveCSS('font-family', /Lora/)
+})
+
+test('table of contents fonts and colors match headings even when the note skips levels', async ({
+  page,
+}) => {
   const levels = [4, 2, 3, 5, 6]
   await replaceNoteBody(
     page,
@@ -1046,20 +1071,23 @@ test('table of contents fonts match note headings even when the note skips level
   const fonts = (locator: Locator) =>
     locator.evaluateAll((elements) =>
       elements.map((element) => {
-        const { fontFamily, fontSize, fontWeight, fontStyle } = getComputedStyle(element)
-        return { fontFamily, fontSize, fontWeight, fontStyle }
+        const { fontFamily, fontSize, fontWeight, fontStyle, color } = getComputedStyle(element)
+        return { fontFamily, fontSize, fontWeight, fontStyle, color }
       }),
     )
   await expect(entries).toHaveText(levels.map((level) => 'Level ' + level))
   for (const theme of ['Modern', 'Medieval']) {
-    await selectTheme(page, theme)
-    for (const [width, height] of [
-      [1280, 800],
-      [1720, 960],
-      [1440, 480],
-    ]) {
-      await page.setViewportSize({ width, height })
-      expect(await fonts(entries), theme + ' at ' + width).toEqual(await fonts(headings))
+    for (const mode of ['Light', 'Dark']) {
+      await selectTheme(page, theme, mode)
+      await page.mouse.move(0, 0)
+      for (const [width, height] of [
+        [1280, 800],
+        [1720, 960],
+        [1440, 480],
+      ]) {
+        await page.setViewportSize({ width, height })
+        expect(await fonts(entries), theme + ' ' + mode + ' at ' + width).toEqual(await fonts(headings))
+      }
     }
   }
 })

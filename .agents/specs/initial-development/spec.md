@@ -282,7 +282,7 @@ In landscape, choose **Clip to the side** (**An die Seite heften**) on a note pa
 
 Build a nested list from the current body’s H2 through H6 headings in document order. Use the rendered heading text. Omit the filename, H1, front matter, blank headings and examples inside code blocks. Nest each entry under the closest preceding heading with a smaller level number. For example, an H4 after an H2 belongs directly to that H2 if there is no intervening H3. Keep entries without a parent at the top level. Show **No headings yet** when empty.
 
-Keep every level visible. Give repeated headings separate targets by document position. Clicking, tapping or pressing Enter or Space on an entry scrolls the left page to that occurrence and moves focus to the heading without starting an edit. Leave the right page in place. Rebuild the list after edits, Replace, an external reload or a note change. Never write a generated outline or anchors to the file.
+Keep every level visible. Match each entry’s typeface, size, weight, style and colour to its heading level in the note. Preserve hover and keyboard focus cues. Give repeated headings separate targets by document position. Clicking, tapping or pressing Enter or Space on an entry scrolls the left page to that occurrence and moves focus to the heading without starting an edit. Leave the right page in place. Rebuild the list after edits, Replace, an external reload or a note change. Never write a generated outline or anchors to the file.
 
 #### Backlinks
 
@@ -475,8 +475,10 @@ In the app, every new library starts with **Modern · Light**. The user can give
 
 | Theme | Light | Dark |
 | --- | --- | --- |
-| **Modern** | Preserve the original mockup’s warm white paper, fine centre fold, quiet sage controls and serif reading text. | Use graphite paper, soft ivory lettering, a shaded fold and muted green accents. |
+| **Modern** | Preserve the original mockup’s warm white paper, fine centre fold and quiet sage controls. | Use graphite paper, soft ivory lettering, a shaded fold and muted green accents. |
 | **Medieval** | A realistic open leather binding with brass corners, worn stacked leaves, yellowed parchment, brown ink and deep red cloth ribbons. | Keep the leather, brass, worn edges and stitching visible. Shade the leaves deep umber and use warm pale lettering with amber and copper accents. |
+
+In Modern, use the sidebar’s system font for body text, lists and H3 through H6. Preserve heading weights and italics. Keep the serif typeface for titles, H1 and H2.
 
 Use Cormorant Garamond Bold for Medieval titles and Lora for the body and quotations. Bundle both typefaces with the theme so the book remains readable offline. Keep texture subtle behind text and concentrate wear at the edges. Keep the binding and page numbers still as the text scrolls. Use one uninterrupted leaf for a single page and for the attachment table. Show the centre seam only between the two pages of a spread.
 
