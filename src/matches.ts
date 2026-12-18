@@ -1,3 +1,4 @@
+import { withBody } from './noteText'
 export type Match = {
   index: number
   value: string
@@ -50,5 +51,5 @@ export function replace(row: Row, replacement: string, regex: boolean) {
         return result
       })
       .join('') + row.body.slice(cursor)
-  return { path: row.path, before: row.before, after: row.prefix + after }
+  return { path: row.path, before: row.before, after: withBody(row.prefix, after) }
 }

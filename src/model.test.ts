@@ -1,3 +1,4 @@
+import { withBody } from './noteText'
 import { describe, it, expect } from 'vitest'
 import {
   branches,
@@ -99,6 +100,7 @@ describe('discovery and metadata', () => {
     const text =
       '\uFEFF---\r\n# retain me\r\ntags: [Test, TeamWork]\r\nList: [true, 3]\r\n---\r\n# Heading\r\n\tExample\r\n'
     const changed = metadata(text, 'Author', '2026-12-01')
+    expect(changed).toContain('---\r\n\r\n# Heading')
     expect(changed).toContain('# retain me\r\n')
     expect(changed).toContain('Author: "2026-12-01"')
     expect(parseNote('Team Work/A.md', changed).manual).toEqual(['Test', 'TeamWork'])
@@ -106,9 +108,35 @@ describe('discovery and metadata', () => {
     expect(changed).toContain('List: [ true, 3 ]')
     expect(changed.startsWith('\uFEFF---\r\n')).toBe(true)
   })
+  it.each(['\n', '\r\n'])(
+    'hides one separator and preserves the rest of the body with %j',
+    (newline) => {
+      const header = ['---', 'Author: Maya', '...', ''].join(newline)
+      for (const separator of ['', newline, '  ' + newline, newline + newline]) {
+        const text = header + separator + 'First line'
+        const note = parseNote('A.md', text)
+        expect(note.prefix + note.body).toBe(text)
+        expect(note.body).toBe((separator === newline + newline ? newline : '') + 'First line')
+        const saved = metadata(text, 'Author', 'Lee')
+        expect(saved).toBe(['---', 'Author: "Lee"', '---', '', note.body].join(newline))
+        expect(metadata(saved, 'Author', 'Lee')).toBe(saved)
+        expect(metadata(saved, 'Author', null)).toBe(note.body)
+      }
+    },
+  )
+  it('keeps leading blank lines typed into legacy notes and separates an empty header from new text', () => {
+    const header = '---\nAuthor: Maya\n---'
+    for (const ending of ['', '\n', '\n\n']) {
+      for (const body of ['First', '\nFirst', '\n\nFirst']) {
+        expect(parseNote('A.md', withBody(header + ending, body)).body).toBe(body)
+      }
+    }
+    expect(metadata('', 'tags', ['New'])).toMatch(/---\n\n$/)
+    expect(metadata(metadata('\nFirst', 'Author', 'Lee'), 'Author', null)).toBe('\nFirst')
+  })
   it('adds and removes the final field without serializing the folder', () => {
     const changed = metadata('Discuss the launch.', 'Author', 'true')
-    expect(changed).toBe('---\nAuthor: "true"\n---\nDiscuss the launch.')
+    expect(changed).toBe('---\nAuthor: "true"\n---\n\nDiscuss the launch.')
     expect(metadata(changed, 'Author', null)).toBe('Discuss the launch.')
     expect(() => metadata('---\ntags: [bad\n---\ntext', 'Source', 'a')).toThrow()
   })

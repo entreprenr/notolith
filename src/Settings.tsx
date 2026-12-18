@@ -93,16 +93,22 @@ function Themes({ root }: { root: string }) {
     </div>
   )
 }
-function PropertyList({ root, properties }: { root: string; properties: string[] }) {
+function OrderedFields<Item extends string | { name: string; url: string }>({
+  items,
+  onChange,
+}: {
+  items: Item[]
+  onChange: (items: Item[]) => void
+}) {
   const [dragged, setDragged] = useState<number | null>(null)
   const [target, setTarget] = useState<number | null>(null)
 
   function move(from: number, to: number) {
     if (from === to) return
-    const reordered = [...properties]
+    const reordered = [...items]
     reordered.splice(from, 1)
-    reordered.splice(to, 0, properties[from])
-    preference({ properties: reordered }, root)
+    reordered.splice(to, 0, items[from])
+    onChange(reordered)
   }
 
   function dropPosition(index: number) {
@@ -115,61 +121,67 @@ function PropertyList({ root, properties }: { root: string; properties: string[]
     setTarget(null)
   }
 
-  return properties.map((field, index) => (
-    <div
-      key={field}
-      className="prefRow propertySetting"
-      role="group"
-      aria-label={field}
-      data-drop={dropPosition(index)}
-      onDragOver={(event) => {
-        if (dragged === null) return
-        event.preventDefault()
-        event.dataTransfer.dropEffect = 'move'
-        setTarget(index)
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node)) setTarget(null)
-      }}
-      onDrop={(event) => {
-        if (dragged === null) return
-        event.preventDefault()
-        move(dragged, index)
-        endDrag()
-      }}
-    >
-      <span
-        className="propertyHandle"
-        title={t('Drag to reorder')}
-        draggable
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = 'move'
-          event.dataTransfer.setData('application/x-notolith-property', field)
-          setDragged(index)
+  return items.map((item, index) => {
+    const name = typeof item === 'string' ? item : item.name
+    return (
+      <div
+        key={typeof item === 'string' ? item : index}
+        className="prefRow orderedSetting"
+        role="group"
+        aria-label={name}
+        data-drop={dropPosition(index)}
+        onDragOver={(event) => {
+          if (dragged === null) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+          setTarget(index)
         }}
-        onDragEnd={endDrag}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) setTarget(null)
+        }}
+        onDrop={(event) => {
+          if (dragged === null) return
+          event.preventDefault()
+          move(dragged, index)
+          endDrag()
+        }}
       >
-        <GripVertical />
-      </span>
-      <b className="detail">{field}</b>
-      <button title={t('Move up')} disabled={index === 0} onClick={() => move(index, index - 1)}>
-        <ArrowUp />
-      </button>
-      <button
-        title={t('Move down')}
-        disabled={index === properties.length - 1}
-        onClick={() => move(index, index + 1)}
-      >
-        <ArrowDown />
-      </button>
-      <button
-        className="remove"
-        onClick={() => preference({ properties: properties.filter((name) => name !== field) }, root)}
-      >
-        {t('Remove')}
-      </button>
-    </div>
-  ))
+        <span
+          className="orderHandle"
+          title={t('Drag to reorder')}
+          draggable
+          onDragStart={(event) => {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('application/x-notolith-setting', name)
+            setDragged(index)
+          }}
+          onDragEnd={endDrag}
+        >
+          <GripVertical />
+        </span>
+        <div className="detail">
+          <b>{name}</b>
+          {typeof item !== 'string' && <div className="copyable">{item.url}</div>}
+        </div>
+        <button title={t('Move up')} disabled={index === 0} onClick={() => move(index, index - 1)}>
+          <ArrowUp />
+        </button>
+        <button
+          title={t('Move down')}
+          disabled={index === items.length - 1}
+          onClick={() => move(index, index + 1)}
+        >
+          <ArrowDown />
+        </button>
+        <button
+          className="remove"
+          onClick={() => onChange(items.filter((_, position) => position !== index))}
+        >
+          {t('Remove')}
+        </button>
+      </div>
+    )
+  })
 }
 
 function Fields({ root, links }: { root: string; links: boolean }) {
@@ -204,22 +216,12 @@ function Fields({ root, links }: { root: string; links: boolean }) {
   return (
     <>
       {links ? (
-        prefs.links.map((item, index) => (
-          <div key={index} className="prefRow">
-            <div className="detail">
-              <b>{item.name}</b>
-              <div className="copyable">{item.url}</div>
-            </div>
-            <button
-              className="remove"
-              onClick={() => preference({ links: prefs.links.filter((_, i) => index !== i) }, root)}
-            >
-              {t('Remove')}
-            </button>
-          </div>
-        ))
+        <OrderedFields items={prefs.links} onChange={(links) => preference({ links }, root)} />
       ) : (
-        <PropertyList root={root} properties={prefs.properties} />
+        <OrderedFields
+          items={prefs.properties}
+          onChange={(properties) => preference({ properties }, root)}
+        />
       )}
       <form className="prefForm" onSubmit={submit}>
         <label>

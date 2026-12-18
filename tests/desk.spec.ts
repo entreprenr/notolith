@@ -983,6 +983,66 @@ test('pin, clip and remove history independently', async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('Z')
   await expect(page.locator('[data-section="recent"]')).toContainText('0')
 })
+test('link buttons and drag handles reorder sidebar destinations and persist across reloads', async ({
+  page,
+}) => {
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Links' }).click()
+  for (const name of ['Docs', 'News', 'Forum']) {
+    await page.getByLabel('Name', { exact: true }).fill(name)
+    await page.getByLabel('URL', { exact: true }).fill('https://example.org/' + name)
+    await page.getByRole('button', { name: 'Add link' }).click()
+  }
+  const rows = page.locator('.orderedSetting b')
+  const docs = page.getByRole('group', { name: 'Docs' })
+  const news = page.getByRole('group', { name: 'News' })
+  const forum = page.getByRole('group', { name: 'Forum' })
+  await docs.getByTitle('Move down').click()
+  await expect(rows).toHaveText(['News', 'Docs', 'Forum'])
+  await forum.getByTitle('Move up').click()
+  await expect(rows).toHaveText(['News', 'Forum', 'Docs'])
+  await news.getByTitle('Drag to reorder').dragTo(docs)
+  await expect(rows).toHaveText(['Forum', 'Docs', 'News'])
+  await page.keyboard.press('Escape')
+  const sidebar = page.locator('nav .sidebarLink')
+  await expect(sidebar).toHaveText(['Forum', 'Docs', 'News'])
+  await sidebar.first().click()
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('openedUrl')))
+    .toBe('https://example.org/Forum')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(sessionStorage.getItem('settings')!).value.preferences['/Notes'].links[0]?.name,
+      ),
+    )
+    .toBe('Forum')
+  await page.reload()
+  await expect(sidebar).toHaveText(['Forum', 'Docs', 'News'])
+})
+
+test('saving metadata adds a hidden separator before the first editable line', async ({ page }) => {
+  async function checkFirstLine() {
+    await page.locator('.rendered h2').click()
+    await page.keyboard.press('ControlOrMeta+Home')
+    await expect(page.locator('.cm-line').first()).toHaveText('## Decisions')
+    await page.keyboard.press('Tab')
+  }
+  await checkFirstLine()
+  await page.locator('.fields .value').first().click()
+  await page.getByLabel('Author').fill('Lee')
+  await page.keyboard.press('Tab')
+  const markdown = () => page.evaluate(() => (window as any).libraries['/Notes']['A.md'])
+  await expect.poll(markdown).toContain('---\n\n## Decisions')
+  await checkFirstLine()
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('New ')
+  await page.keyboard.press('Tab')
+  await expect.poll(markdown).toContain('---\n\nNew ## Decisions')
+})
+
 test('properties follow library order while editing, after moves and on restart', async ({ page }) => {
   await page.locator('nav [data-path="Z.md"]').click()
   const fields = page.locator('.fields dt').filter({ hasText: /^(Author|Source)$/ })
@@ -1005,7 +1065,7 @@ test('properties follow library order while editing, after moves and on restart'
     await page.getByRole('tab', { name: 'Properties' }).click()
   }
   await openProperties()
-  const rows = page.locator('.propertySetting b')
+  const rows = page.locator('.orderedSetting b')
   const author = page.getByRole('group', { name: 'Author' })
   const source = page.getByRole('group', { name: 'Source' })
   await expect(author.getByTitle('Move up')).toBeDisabled()

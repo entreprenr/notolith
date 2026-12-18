@@ -1,3 +1,4 @@
+import { withBody } from './noteText'
 import { useLayoutEffect, useRef } from 'react'
 import {
   BlockType,
@@ -319,7 +320,10 @@ export function Editor({ note }: { note: Note }) {
           if (!update.docChanged || receiving) return
           const latest = current(note.path)
           if (latest)
-            edit(note.path, latest.prefix + update.state.doc.toString().replaceAll('\n', latest.newline))
+            edit(
+              note.path,
+              withBody(latest.prefix, update.state.doc.toString().replaceAll('\n', latest.newline)),
+            )
         }),
       ],
     })

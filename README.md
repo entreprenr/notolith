@@ -19,7 +19,9 @@ The preview uses em dashes for unordered lists at every level. Numbered lists an
 
 Modern uses the sidebar’s system font for paragraphs, lists and H3 through H6. Titles, H1 and H2 keep their serif typeface. In landscape, each table of contents entry matches the typeface, size, weight, style and color of its heading in the note.
 
-In **Settings → Properties**, drag the handle on the left or use the up and down buttons on the right to set the order for the selected library. Notes and PDF exports show configured properties in that order, followed by any unlisted properties in their original order. Reordering leaves the Markdown front matter unchanged.
+In **Settings → Links** and **Settings → Properties**, drag the handle on the left or use the up and down buttons on the right to set the order for the selected library. Links appear in that order in the sidebar. Notes and PDF exports show configured properties in that order, followed by any unlisted properties in their original order. Reordering leaves the Markdown front matter unchanged.
+
+When Notolith saves front matter, it writes a blank line between the closing delimiter and the note text. The editor hides this separator and keeps any additional blank lines editable. Older notes without a separator still start with the first line of text.
 
 Drag across a property value to select it for copying. A click edits a plain value or opens a link. You can also select version numbers in **Settings → General**. Interface labels and navigation controls stay unselected.
 

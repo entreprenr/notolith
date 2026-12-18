@@ -1,4 +1,5 @@
 import { isMap, isScalar, isSeq, parseDocument, Scalar } from 'yaml'
+import { splitNoteText } from './noteText'
 
 export type Info = { created: number | null; modified: number | null; size: number }
 export type Inventory = { notes: number; folders: number; others: number; revision: string }
@@ -93,18 +94,14 @@ export function distinct(values: string[]) {
   })
 }
 export function front(text: string) {
-  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : ''
-  const raw = text.slice(bom.length)
-  const match = /^---[ \t]*\r?\n([\s\S]*?)^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(raw)
-  const header = match?.index === 0 ? match[0] : ''
-  const newline = text.includes('\r\n') ? '\r\n' : '\n'
-  const document = parseDocument(header ? match![1] : '', { schema: 'core', prettyErrors: false })
+  const { bom, raw, header, newline, yaml, body } = splitNoteText(text)
+  const document = parseDocument(yaml, { schema: 'core', prettyErrors: false })
   const invalid = !!(
     document.errors.length ||
     (document.contents && !isMap(document.contents)) ||
     (!header && /^---[ \t]*\r?\n/.test(raw))
   )
-  return { bom, newline, document, invalid, header, body: raw.slice(header.length) }
+  return { bom, newline, document, invalid, header, body }
 }
 export function metadata(text: string, field: string, value: string | string[] | null) {
   const { document, bom, newline, invalid, body } = front(text)
@@ -138,7 +135,7 @@ export function metadata(text: string, field: string, value: string | string[] |
   )
     return bom + body
   const content = document.toString({ lineWidth: 0 }).replace(/\n/g, newline)
-  return bom + '---' + newline + content + '---' + newline + body
+  return bom + '---' + newline + content + '---' + newline + newline + body
 }
 export function parseNote(path: string, text: string) {
   const { document, body, invalid, bom, header, newline } = front(text)

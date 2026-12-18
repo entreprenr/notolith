@@ -169,26 +169,26 @@ select.dropdownList {
   flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
-#prefContent .propertySetting {
+#prefContent .orderedSetting {
   gap: 4px;
   padding-block: 10px;
 }
-.propertySetting .detail {
+.orderedSetting .detail {
   flex-basis: 5em;
 }
-.propertyHandle {
+.orderHandle {
   display: inline-flex;
   padding: 6px;
   cursor: grab;
   color: var(--secondary, #56655a);
 }
-.propertyHandle:active {
+.orderHandle:active {
   cursor: grabbing;
 }
-.propertySetting[data-drop='before'] {
+.orderedSetting[data-drop='before'] {
   box-shadow: inset 0 2px var(--accent, #4c6857);
 }
-.propertySetting[data-drop='after'] {
+.orderedSetting[data-drop='after'] {
   box-shadow: inset 0 -2px var(--accent, #4c6857);
 }
 .prefRow p {
