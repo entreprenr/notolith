@@ -88,7 +88,11 @@ Test two users on disposable synced folders first. Check conflict copies, permis
 
 ## Direct distribution
 
-The [desktop workflow](.github/workflows/desktop.yml) runs on manual dispatch or a push of a `v*` tag. Branch pushes and pull requests skip these checks. To test Linux, Windows and macOS manually, select **Actions → Desktop → Run workflow** on a branch. After verification, a matching `vX.Y.Z` tag builds a **draft** GitHub release with [tauri-action](https://github.com/tauri-apps/tauri-action). Use a protected `release` environment.
+The [desktop workflow](.github/workflows/desktop.yml) verifies Linux, Windows and macOS on pull requests, pushes to `main` or `master`, and pushes of `v*` tags. To run the checks manually, select **Actions → Desktop → Run workflow** and choose a branch.
+
+This repository uses Git’s **SHA-256 object format**. Both the `verify` and `draft` jobs require `actions/checkout@v7` so runners detect SHA-256 and initialize Git correctly before fetching the 64-character commit ID.
+
+After verification, a matching `vX.Y.Z` tag builds a **draft** GitHub release with [tauri-action](https://github.com/tauri-apps/tauri-action). Use a protected `release` environment.
 
 - Configure `TAURI_UPDATER_PUBLIC_KEY` as a variable and `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as secrets. Only release builds inject the public key and enable updater artifacts. Keep the private key outside the repository.
 - Windows signing uses `WINDOWS_PFX` (base64) and `WINDOWS_PFX_PASSWORD`. Apple signing and notarisation use `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`.
