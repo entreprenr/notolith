@@ -611,6 +611,22 @@ function Action({ item }: { item: Dialog }) {
     </form>
   )
 }
+function anchorSearch(dialog: HTMLDialogElement) {
+  const results = dialog.querySelector<HTMLElement>('#results')!
+  function position() {
+    dialog.style.top = ''
+    dialog.style.bottom = ''
+    results.style.height = getComputedStyle(results).maxHeight
+    const top = dialog.getBoundingClientRect().top
+    results.style.height = ''
+    dialog.style.top = top + 'px'
+    dialog.style.bottom = 'auto'
+  }
+  position()
+  window.addEventListener('resize', position)
+  return () => window.removeEventListener('resize', position)
+}
+
 function Modal({ item }: { item: Dialog }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { kind } = item
@@ -624,9 +640,13 @@ function Modal({ item }: { item: Dialog }) {
   useLayoutEffect(() => {
     const element = ref.current!
     element.showModal()
+    const stopPositioning = kind === 'search' ? anchorSearch(element) : undefined
     element.querySelector<HTMLElement>('[data-initial]')?.focus()
     if (menu) element.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
-    return () => element.close()
+    return () => {
+      stopPositioning?.()
+      element.close()
+    }
   }, [])
   return (
     <dialog

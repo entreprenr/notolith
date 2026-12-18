@@ -171,7 +171,42 @@ export function parseNote(path: string, text: string) {
 }
 export type Note = ReturnType<typeof parseNote>
 
-export function rankSearchResults(matches: Note[], query: string, indexedPaths: string[]) {
+function matchesBranch(note: Note, query: string) {
+  if (!query || query === '/') return false
+  function matches(path: string) {
+    const normalized = key(path)
+    if (query.endsWith('/')) return ('/' + normalized + '/').includes('/' + query)
+    return normalized.includes(query)
+  }
+  return matches(parent(note.path)) || note.tags.some(matches)
+}
+
+export function searchNotes(
+  notes: Note[],
+  query: string,
+  indexedPaths: string[],
+  mode: 'everything' | 'filenames' | 'contents' = 'everything',
+) {
+  const needle = query.toLowerCase()
+  const branchQuery = mode === 'everything' ? key(query) : ''
+  const branchMatches: Note[] = []
+  const directMatches: Note[] = []
+  for (const note of notes) {
+    const inBranch = matchesBranch(note, branchQuery)
+    const content = inBranch ? note.body : note.text
+    if (inBranch && branchQuery.endsWith('/')) branchMatches.push(note)
+    else if (
+      (mode !== 'contents' && name(note.path).toLowerCase().includes(needle)) ||
+      (mode !== 'filenames' && content.toLowerCase().includes(needle))
+    )
+      directMatches.push(note)
+    else if (inBranch) branchMatches.push(note)
+  }
+  const ranked = rankSearchResults(directMatches, mode === 'contents' ? '' : query, indexedPaths)
+  return branchQuery.endsWith('/') ? [...branchMatches, ...ranked] : [...ranked, ...branchMatches]
+}
+
+function rankSearchResults(matches: Note[], query: string, indexedPaths: string[]) {
   const needle = query.toLowerCase()
   const indexed = new Set(indexedPaths)
   const exactTitleMatches: Note[] = []

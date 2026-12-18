@@ -5,7 +5,7 @@ import {
   key,
   metadata,
   parseNote,
-  rankSearchResults,
+  searchNotes,
   recent,
   validPath,
   webAddress,
@@ -14,6 +14,35 @@ import { anchorRange, headings, links, references, resolve, rewrite, shortest } 
 import { scan, replace } from './matches'
 
 describe('discovery and metadata', () => {
+  it('puts folder and tag matches after titles and content, even for indexed YAML tags', () => {
+    const folder = parseNote('Collections/Books/A.md', 'Reading')
+    const tagged = parseNote('B.md', '---\ntags: [Collections, Collections/Art]\n---\nMuseums')
+    const content = parseNote('C.md', 'Browse collections')
+    const title = parseNote('Collections/Collections.md', 'All collections')
+    const notes = [folder, tagged, content, title]
+    for (const query of ['Collect', 'collections']) {
+      expect(searchNotes(notes, query, [tagged.path])).toEqual([title, content, folder, tagged])
+    }
+    expect(searchNotes(notes, 'Collect', [], 'filenames')).toEqual([title])
+    expect(searchNotes(notes, 'Collect', [], 'contents')).toEqual([tagged, content, title])
+  })
+  it('prioritizes a slash-terminated branch, including its descendants and direct notes', () => {
+    const reference = parseNote('A.md', 'See Collections/Books')
+    const direct = parseNote('Collections/B.md', '')
+    const nested = parseNote('My Library/Collections/Books/C.md', '')
+    const tagged = parseNote('D.md', '---\ntags: [Work/Collections/Art]\n---\n')
+    const other = parseNote('OtherCollections/E.md', '')
+    const notes = [reference, direct, nested, tagged, other]
+    expect(searchNotes(notes, 'Collections/', [reference.path])).toEqual([
+      direct,
+      nested,
+      tagged,
+      reference,
+    ])
+    expect(searchNotes(notes, 'my library/collections/', [])).toEqual([nested])
+    expect(searchNotes(notes, '#MyLibrary/Collections/', [])).toEqual([nested])
+    expect(searchNotes(notes, '#work/collections/', [])).toEqual([tagged])
+  })
   it('ranks exact titles, title prefixes, other title matches and content in that order', () => {
     const agenda = parseNote('Agenda.md', 'Review the plan')
     const businessPlan = parseNote('Business Plan.md', 'Our plan')
@@ -21,14 +50,14 @@ describe('discovery and metadata', () => {
     const planning = parseNote('Work/Planning.md', 'Schedule')
     const matches = [agenda, businessPlan, planning, plan]
     const indexed = [agenda.path, businessPlan.path]
-    expect(rankSearchResults(matches, 'plan', indexed)).toEqual([plan, planning, businessPlan, agenda])
+    expect(searchNotes(matches, 'plan', indexed)).toEqual([plan, planning, businessPlan, agenda])
   })
   it('keeps title matches ahead of content matches when the search index responds', () => {
     const recipe = parseNote('Recipes/Roasted potatoes.md', 'Ingredients')
     const menu = parseNote('Menu.md', 'Serve roasted potatoes')
     const matches = [menu, recipe]
-    expect(rankSearchResults(matches, 'roasted', [])).toEqual([recipe, menu])
-    expect(rankSearchResults(matches, 'roasted', [menu.path])).toEqual([recipe, menu])
+    expect(searchNotes(matches, 'roasted', [])).toEqual([recipe, menu])
+    expect(searchNotes(matches, 'roasted', [menu.path])).toEqual([recipe, menu])
   })
   it('derives a full path without changing folder spelling', () => {
     expect(folderTag('Product   Design/Q2 reviews/client')).toBe('ProductDesign/Q2Reviews/client')

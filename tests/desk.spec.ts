@@ -183,6 +183,77 @@ test('Enter opens only the selected search result after Settings and repeated se
   await expect(page.locator('.noteTitle')).toHaveText('A')
 })
 
+test('search grows downward from the centered full list position', async ({ page }) => {
+  await page.evaluate(() => {
+    const notes = (window as any).libraries['/Notes']
+    for (let index = 0; index < 40; index++) notes['Recipe ' + index + '.md'] = 'Ingredients'
+  })
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.setViewportSize({ width: 1440, height: 1040 })
+  await pressShortcut(page, 'search')
+  const search = page.getByRole('searchbox')
+  const dialog = page.getByRole('dialog')
+  const bounds = () =>
+    dialog.evaluate((element) => {
+      const { top, bottom } = element.getBoundingClientRect()
+      const input = element.querySelector('input')!.getBoundingClientRect()
+      const results = element.querySelector('#results')!.getBoundingClientRect()
+      const padding = parseFloat(getComputedStyle(element).paddingBottom)
+      const gap = bottom - results.bottom - padding
+      return { top, bottom, fieldTop: input.top, resultsTop: results.top, gap }
+    })
+
+  const initial = await bounds()
+  expect(Math.abs(initial.gap)).toBeLessThan(1)
+  expect(Math.abs(initial.top + initial.bottom - 1040)).toBeLessThan(1)
+  await search.fill('Agenda')
+  const single = await bounds()
+  expect(single.top).toBe(initial.top)
+  expect(single.bottom).toBeLessThan(initial.bottom)
+  expect(Math.abs(single.gap)).toBeLessThan(1)
+
+  for (const height of [480, 360]) {
+    await page.setViewportSize({ width: 860, height })
+    await search.fill('')
+    await expect
+      .poll(async () => {
+        const { top, bottom } = await bounds()
+        return Math.abs(top + bottom - height)
+      })
+      .toBeLessThan(1)
+    const full = await bounds()
+    for (const query of ['Agenda', 'no matches here']) {
+      await search.fill(query)
+      const reduced = await bounds()
+      expect(reduced.top).toBe(full.top)
+      expect(reduced.fieldTop).toBe(full.fieldTop)
+      expect(reduced.resultsTop).toBe(full.resultsTop)
+      expect(reduced.bottom).toBeLessThan(full.bottom)
+    }
+    await search.fill('')
+    expect(await bounds()).toEqual(full)
+  }
+})
+
+test('search opens notes by folder path, folder tag or manual tag', async ({ page }) => {
+  await pressShortcut(page, 'search')
+  const search = page.getByRole('searchbox')
+  const results = page.locator('#results button')
+  for (const query of ['Team W', 'Team Work/', 'TeamWork/']) {
+    await search.fill(query)
+    await expect(results).toHaveText([/^Team Work\/Plan/])
+  }
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+  await pressShortcut(page, 'search')
+  await search.fill('Strategy/')
+  await results.click()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
 test('search lists attachment filenames after notes and opens the selected file', async ({ page }) => {
   await pressShortcut(page, 'search')
   const search = page.getByRole('searchbox')

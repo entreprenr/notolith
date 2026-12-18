@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { batch, dismiss, native, openNote, t, useDesk } from './store'
-import { name, rankSearchResults } from './model'
+import { name, searchNotes } from './model'
 import { openFile } from './markdown'
 import { binding, chord, label } from './commands'
 import { Heading } from './Dialogs'
 import { expansion, replace, type Row } from './matches'
 
 type SearchResult = { path: string; text?: string }
+const searchModes = ['everything', 'filenames', 'contents'] as const
 
 function snippet(text: string, needle: string) {
   const start = Math.max(0, text.toLowerCase().indexOf(needle) - 40)
@@ -36,14 +37,9 @@ export function Search() {
     }
   }, [query, root, notes])
   const needle = query.toLowerCase()
-  const matches = notes.filter(
-    (note) =>
-      (mode !== 2 && name(note.path).toLowerCase().includes(needle)) ||
-      (mode !== 1 && note.text.toLowerCase().includes(needle)),
-  )
-  const noteResults = rankSearchResults(matches, mode === 2 ? '' : query, hits)
+  const noteResults = searchNotes(notes, query, hits, searchModes[mode])
   const attachmentResults =
-    mode === 2
+    searchModes[mode] === 'contents'
       ? []
       : Object.keys(snapshot.attachments)
           .filter((path) => name(path).toLowerCase().includes(needle))
@@ -76,8 +72,10 @@ export function Search() {
           if (results[index]) choose(results[index])
           return
         }
-        const position = [0, 1, 2].find((index) => binding('mode' + index) === chord(event.nativeEvent))
-        if (position !== undefined) {
+        const position = searchModes.findIndex(
+          (_, index) => binding('mode' + index) === chord(event.nativeEvent),
+        )
+        if (position !== -1) {
           event.preventDefault()
           return changeMode(position)
         }
@@ -107,7 +105,7 @@ export function Search() {
         }}
       />
       <div id="modes">
-        {[0, 1, 2].map((option) => (
+        {searchModes.map((_, option) => (
           <button
             key={option}
             className={mode === option ? 'on' : ''}
