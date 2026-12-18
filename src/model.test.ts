@@ -1,9 +1,35 @@
 import { describe, it, expect } from 'vitest'
-import { branches, folderTag, key, metadata, parseNote, recent, validPath, webAddress } from './model'
+import {
+  branches,
+  folderTag,
+  key,
+  metadata,
+  parseNote,
+  rankSearchResults,
+  recent,
+  validPath,
+  webAddress,
+} from './model'
 import { anchorRange, headings, links, references, resolve, rewrite, shortest } from './links'
 import { scan, replace } from './matches'
 
 describe('discovery and metadata', () => {
+  it('ranks exact titles, title prefixes, other title matches and content in that order', () => {
+    const agenda = parseNote('Agenda.md', 'Review the plan')
+    const businessPlan = parseNote('Business Plan.md', 'Our plan')
+    const plan = parseNote('Work/Plan.md', 'Next steps')
+    const planning = parseNote('Work/Planning.md', 'Schedule')
+    const matches = [agenda, businessPlan, planning, plan]
+    const indexed = [agenda.path, businessPlan.path]
+    expect(rankSearchResults(matches, 'plan', indexed)).toEqual([plan, planning, businessPlan, agenda])
+  })
+  it('keeps title matches ahead of content matches when the search index responds', () => {
+    const recipe = parseNote('Recipes/Roasted potatoes.md', 'Ingredients')
+    const menu = parseNote('Menu.md', 'Serve roasted potatoes')
+    const matches = [menu, recipe]
+    expect(rankSearchResults(matches, 'roasted', [])).toEqual([recipe, menu])
+    expect(rankSearchResults(matches, 'roasted', [menu.path])).toEqual([recipe, menu])
+  })
   it('derives a full path without changing folder spelling', () => {
     expect(folderTag('Product   Design/Q2 reviews/client')).toBe('ProductDesign/Q2Reviews/client')
     expect(key('#Café')).toBe(key('cafe\u0301'))

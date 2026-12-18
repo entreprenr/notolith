@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { batch, dismiss, native, openNote, t, useDesk } from './store'
-import { name } from './model'
+import { name, rankSearchResults } from './model'
 import { binding, chord, label } from './commands'
 import { Heading } from './Dialogs'
 import { expansion, replace, type Row } from './matches'
@@ -28,13 +28,12 @@ export function Search() {
     }
   }, [query, root, notes])
   const needle = query.toLowerCase()
-  const results = notes
-    .filter(
-      (note) =>
-        (mode !== 2 && name(note.path).toLowerCase().includes(needle)) ||
-        (mode !== 1 && note.text.toLowerCase().includes(needle)),
-    )
-    .sort((a, b) => Number(hits.includes(b.path)) - Number(hits.includes(a.path)))
+  const matches = notes.filter(
+    (note) =>
+      (mode !== 2 && name(note.path).toLowerCase().includes(needle)) ||
+      (mode !== 1 && note.text.toLowerCase().includes(needle)),
+  )
+  const results = rankSearchResults(matches, mode === 2 ? '' : query, hits)
   const index = Math.max(
     0,
     results.findIndex((note) => note.path === selectedPath),

@@ -170,6 +170,31 @@ export function parseNote(path: string, text: string) {
   }
 }
 export type Note = ReturnType<typeof parseNote>
+
+export function rankSearchResults(matches: Note[], query: string, indexedPaths: string[]) {
+  const needle = query.toLowerCase()
+  const indexed = new Set(indexedPaths)
+  const exactTitleMatches: Note[] = []
+  const titlePrefixMatches: Note[] = []
+  const partialTitleMatches: Note[] = []
+  const indexedMatches: Note[] = []
+  const remaining: Note[] = []
+  for (const note of matches) {
+    const noteTitle = needle ? title(note.path).toLowerCase() : undefined
+    if (noteTitle === needle) exactTitleMatches.push(note)
+    else if (noteTitle?.startsWith(needle)) titlePrefixMatches.push(note)
+    else if (noteTitle?.includes(needle)) partialTitleMatches.push(note)
+    else if (indexed.has(note.path)) indexedMatches.push(note)
+    else remaining.push(note)
+  }
+  return [
+    ...exactTitleMatches,
+    ...titlePrefixMatches,
+    ...partialTitleMatches,
+    ...indexedMatches,
+    ...remaining,
+  ]
+}
 export function branches(notes: Note[], directories: string[]) {
   const result = new Map<string, { tag: string; folders: string[]; notes: string[] }>()
   function register(tag: string, path?: string) {
