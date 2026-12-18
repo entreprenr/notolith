@@ -56,6 +56,10 @@ export const german: Record<string, string> = {
   'Add Frankfurter': 'Frankfurter hinzufügen',
   'Asking Codex…': 'Codex wird gefragt…',
   Connected: 'Verbunden',
+  calls: 'Aufrufe',
+  failed: 'fehlgeschlagen',
+  'Codex handles sign-in for Notolith. The authorization page may show Codex as the app name.':
+    'Codex übernimmt die Anmeldung für Notolith. Auf der Autorisierungsseite kann Codex als App-Name erscheinen.',
   Failed: 'Fehlgeschlagen',
   'MCP server unavailable': 'MCP-Server nicht erreichbar',
   'No tools marked read-only': 'Keine Werkzeuge als schreibgeschützt gekennzeichnet',

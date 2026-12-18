@@ -92,11 +92,10 @@ function validateSettings(value: Settings) {
         !isRecord(server) ||
         typeof server.name !== 'string' ||
         typeof server.url !== 'string' ||
-        typeof server.enabled !== 'boolean' ||
-        (server.tools !== undefined &&
-          (!Array.isArray(server.tools) || server.tools.some((tool) => typeof tool !== 'string')))
+        typeof server.enabled !== 'boolean'
       )
         throw Error('Invalid preference: servers')
+      if ('tools' in server) delete server.tools
     }
     value.preferences[root] = merged
   }

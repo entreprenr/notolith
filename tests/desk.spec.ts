@@ -156,7 +156,7 @@ test.beforeEach(async ({ page }) => {
             if (!root || root !== permitted || parameters.servers.length !== 1)
               throw Error('Invalid scope')
             if (parameters.servers[0].url === 'stdio:empty') throw 'No tools marked read-only'
-            return ['convert', 'get_rates']
+            return null
           }
           if (action === 'ask') {
             const servers: string[] = parameters.servers.map((server: { url: string }) => server.url)
@@ -1992,7 +1992,8 @@ test('MCP tools run automatically, keep receipts and respect the selected librar
   await openServerSettings(page)
   await page.getByRole('button', { name: 'Add Frankfurter' }).click()
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
-  await expect(page.getByText('Connected · convert, get_rates')).toBeVisible()
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible()
+  await expect(page.locator('#preferences')).not.toContainText('get_rates')
   await page.keyboard.press('Escape')
   const ask = page.getByRole('button', { name: 'Ask your library' })
   await ask.click()
@@ -2015,15 +2016,31 @@ test('MCP tools run automatically, keep receipts and respect the selected librar
   }
   await send()
   await expect(page.locator('.mcpReceipt')).toHaveCount(1)
+  await expect(page.locator('.mcpReceipt summary')).toContainText('Frankfurter · convert')
+  await page.evaluate(() => {
+    const calls = JSON.parse(sessionStorage.getItem('mcpResults')!)
+    calls.push({ ...calls[0], tool: 'get_rates', success: false, preview: 'Unavailable' })
+    sessionStorage.setItem('mcpResults', JSON.stringify(calls))
+  })
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await send()
   await expect(page.locator('.mcpReceipt')).toHaveCount(2)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.reply').last()).toContainText('A.md')
   const receipt = page.locator('.mcpReceipt').last()
-  await expect(receipt).toContainText('MCP · Frankfurter · convert · Succeeded')
-  await receipt.locator('summary').click()
-  await expect(receipt.locator('pre')).toHaveText('94 CHF')
+  const summary = receipt.locator(':scope > summary')
+  await expect(summary).toHaveText('MCP · 2 calls · 1 failed · Frankfurter')
+  await expect(receipt.locator('summary:visible')).toHaveCount(1)
+  await summary.click()
+  const calls = receipt.locator('details summary')
+  await expect(calls).toHaveText([
+    'Frankfurter · convert · Succeeded',
+    'Frankfurter · get_rates · Failed',
+  ])
+  await calls.first().click()
+  await expect(receipt.locator('pre:visible')).toHaveText('94 CHF')
+  await summary.click()
+  await expect(calls.first()).toBeHidden()
   const frankfurter = page.getByRole('checkbox', { name: 'Frankfurter' })
   await frankfurter.uncheck()
   await send()

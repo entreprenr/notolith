@@ -4554,6 +4554,14 @@ html[data-mode='dark'] .reply .rendered {
 .mcpReceipt summary {
   cursor: pointer;
 }
+.mcpReceipt:not([open]) > summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mcpReceipt details {
+  margin: 5px 0 0 14px;
+}
 .mcpReceipt pre {
   white-space: pre-wrap;
   max-height: 34vh;

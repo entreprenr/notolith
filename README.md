@@ -111,9 +111,9 @@ Each library has one chat. Closing it keeps the conversation. New and saved answ
 ### MCP servers
 
 1. With the library open and AI enabled, go to **Settings → MCP servers**. Choose **Add Frankfurter** to try [public exchange rates](https://frankfurter.dev/mcp/) without an API key, or enter a name and an HTTPS MCP endpoint.
-2. Select **Connect**. Complete browser sign-in if prompted. Notolith lists the tools the server marks [read-only](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations). It excludes writable and unmarked tools and checks the list again for each question. Before each call, Notolith verifies that the tool is still marked read-only.
+2. Select **Connect**. Complete browser sign-in if prompted. Codex handles OAuth for Notolith, so the consent screen may name Codex. Notolith checks which tools the server marks [read-only](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations). It excludes writable and unmarked tools and checks the list again for each question. Before each call, Notolith verifies that the tool is still marked read-only.
 3. Open **Ask your library**. Leave Frankfurter checked and ask “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” Codex can call the selected servers automatically while answering.
-4. Expand **MCP · Frankfurter · convert · Succeeded** under the answer to inspect the result. This entry comes from Codex’s tool completion event. An answer alone does not confirm a lookup.
+4. Expand the **MCP** line under the answer to inspect the result. For multiple calls, the summary shows a count and any failures. Expand it to see the individual calls, then expand a call to inspect its result. These entries come from Codex’s tool completion events. An answer alone does not confirm a lookup.
 
 Connect only servers you trust. The server supplies the read-only label. Codex sends tool arguments automatically, which may share details from your question or library with that server. Tool results go to OpenAI. Notolith saves server URLs in settings and keeps result previews in local chat history. Keep secrets out of URLs. Codex uses the OS credential store for OAuth.
 

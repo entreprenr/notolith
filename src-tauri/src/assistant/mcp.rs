@@ -89,7 +89,8 @@ pub fn connect(session: &mut Session, app: &AppHandle, name: &str) -> Result<Val
         session.login(app, Some(name))?;
         status = inventory(session, name, None)?;
     }
-    Ok(json!(read_only_tools(&status)?))
+    read_only_tools(&status)?;
+    Ok(Value::Null)
 }
 
 fn read_only(annotations: &Value) -> bool {

@@ -265,11 +265,11 @@ export function Servers({ root }: { root: string }) {
     setConnecting(server.url)
     setError('')
     try {
-      const tools = await request<string[]>('connect', [server])
+      await request<void>('connect', [server])
       if (token === generation && root === state().root)
         update(
           preferences(root).servers.map((item) =>
-            item.url === server.url ? { ...item, enabled: true, tools } : item,
+            item.url === server.url ? { ...item, enabled: true } : item,
           ),
         )
     } catch (error) {
@@ -285,18 +285,16 @@ export function Servers({ root }: { root: string }) {
           'Codex can automatically call tools that connected servers mark as read-only. Servers receive the tool arguments. Results go to OpenAI. Connect only servers you trust.',
         )}
       </p>
+      <p className="subtext">
+        {t('Codex handles sign-in for Notolith. The authorization page may show Codex as the app name.')}
+      </p>
       {!available && <p>{t('Open this library, enable AI and sign in to ChatGPT to connect.')}</p>}
       {servers.map((server) => (
         <div key={server.url} className="prefRow">
           <div className="detail">
             <strong>{server.name}</strong>
             <p className="copyable">{server.url}</p>
-            {server.enabled && (
-              <p>
-                {t('Connected')}
-                {server.tools?.length ? ' · ' + server.tools.join(', ') : ''}
-              </p>
-            )}
+            {server.enabled && <p className="badge">{t('Connected')}</p>}
             {connecting === server.url && (
               <p role="status">{t('Checking tools… Complete sign-in in your browser if prompted.')}</p>
             )}
@@ -380,6 +378,35 @@ export async function clearChat() {
   }
 }
 
+function McpReceipt({ calls }: { calls: McpCall[] }) {
+  const first = calls[0]
+  const failures = calls.filter((call) => !call.success).length
+  const servers = [...new Set(calls.map((call) => call.server))].join(', ')
+  const summary =
+    calls.length === 1
+      ? [first.server, first.tool, t(first.success ? 'Succeeded' : 'Failed')]
+      : [
+          calls.length + ' ' + t('calls'),
+          failures ? failures + ' ' + t('failed') : t('Succeeded'),
+          servers,
+        ]
+  return (
+    <details className="mcpReceipt">
+      <summary>MCP · {summary.join(' · ')}</summary>
+      {calls.length === 1
+        ? first.preview && <pre>{first.preview}</pre>
+        : calls.map((call, index) => (
+            <details key={index}>
+              <summary>
+                {call.server} · {call.tool} · {t(call.success ? 'Succeeded' : 'Failed')}
+              </summary>
+              {call.preview && <pre>{call.preview}</pre>}
+            </details>
+          ))}
+    </details>
+  )
+}
+
 function Answer({ markdown }: { markdown: string }) {
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -442,14 +469,7 @@ export function Chat() {
                   </button>
                 ))}
               </p>
-              {message.calls?.map((call, index) => (
-                <details className="mcpReceipt" key={index}>
-                  <summary>
-                    MCP · {call.server} · {call.tool} · {t(call.success ? 'Succeeded' : 'Failed')}
-                  </summary>
-                  {call.preview && <pre>{call.preview}</pre>}
-                </details>
-              ))}
+              {message.calls && message.calls.length > 0 && <McpReceipt calls={message.calls} />}
             </div>
           </div>
         ))}
