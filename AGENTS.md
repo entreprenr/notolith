@@ -1,5 +1,9 @@
 # Project instructions
 
+## README
+
+Please always keep the README.md up-to-date.
+
 ## Code Style
 
 1. Always write human-readable and easy to understand code.
@@ -10,6 +14,7 @@
 ## Skills
 
 Skills are located in `.agents/skills/`.
+Always update them if they become outdated.
 
 ## Feature development
 

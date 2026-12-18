@@ -1,9 +1,15 @@
 ---
 name: notolith-release
-description: Build and verify Notolith desktop releases, troubleshoot Linux AppImage launchers and GNOME icons, and check updater artifacts and upgrades.
+description: Maintain the Notolith GitHub Actions workflow, build and verify desktop releases, troubleshoot Linux AppImage launchers and GNOME icons, and check updater artifacts and upgrades.
 ---
 
 Check the release tag against the package version in `src-tauri/Cargo.toml` and verify that `src-tauri/Cargo.lock` is current. Keep Tauri and package.json free of duplicate version fields. Use `scripts/appimage.sh name` to check the Linux artifact name. Match the GitHub repository used by the updater endpoint, version links and release workflow.
+
+## GitHub Actions
+
+- Keep `.github/workflows/desktop.yml` limited to manual runs (`workflow_dispatch`) and pushes of `v*` tags. Leave automatic checks on branch pushes and pull requests disabled unless explicitly requested.
+- For verification alone, select **Actions → Desktop → Run workflow** and choose a branch. This runs `verify` on Ubuntu, Windows and macOS and skips `draft`.
+- A `v*` tag triggers verification. The `draft` job requires successful verification and a tag matching the Cargo version exactly, such as `v0.1.0` for `0.1.0`. A manual run targeting a version tag can also start the release job.
 
 ## Linux AppImage and GNOME
 
