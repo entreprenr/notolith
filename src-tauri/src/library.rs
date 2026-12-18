@@ -92,8 +92,10 @@ pub fn resolve(root: &Path, relative: &str, attachment: bool) -> io::Result<Path
         return Err(invalid("Invalid library path"));
     }
     let mut path = root.to_owned();
-    for part in relative.split('/') {
-        if part.trim().is_empty()
+    let mut parts = relative.split('/').peekable();
+    while let Some(part) = parts.next() {
+        if (part.starts_with('.') && parts.peek().is_some())
+            || part.trim().is_empty()
             || part.ends_with(['.', ' '])
             || part.contains(['\\', ':', '\0', '*', '?', '"', '<', '>', '|'])
         {
@@ -124,10 +126,24 @@ fn read_stable(path: &Path, before: &fs::Metadata) -> io::Result<String> {
     Ok(text)
 }
 
+fn resolve_folder(root: &Path, relative: &str) -> io::Result<PathBuf> {
+    if relative.rsplit('/').next().unwrap().starts_with('.') {
+        return Err(invalid("Invalid folder name"));
+    }
+    resolve(root, relative, false)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Visit {
+    Notes,
+    Attachments,
+    Deletion,
+}
+
 fn visit(
     directory: &Path,
     prefix: &str,
-    attachments: bool,
+    mode: Visit,
     snapshot: &mut Snapshot,
 ) -> io::Result<Inventory> {
     let mut inventory = Inventory::default();
@@ -145,24 +161,31 @@ fn visit(
         digest.update(name.as_bytes());
         digest.update(format!("{:?} {:?}", metadata.len(), metadata.modified()).as_bytes());
         if metadata.is_dir() && !metadata.is_symlink() {
-            let reserved = prefix.is_empty() && name.eq_ignore_ascii_case("Attachments");
-            let nested = visit(
-                &path,
-                &format!("{relative}/"),
-                attachments || reserved,
-                snapshot,
-            )?;
+            if mode != Visit::Deletion && name.starts_with('.') {
+                inventory.folders += 1;
+                continue;
+            }
+            let nested_mode = if prefix.is_empty() && name.eq_ignore_ascii_case("Attachments") {
+                Visit::Attachments
+            } else {
+                mode
+            };
+            let nested = visit(&path, &format!("{relative}/"), nested_mode, snapshot)?;
             inventory.folders += 1 + nested.folders;
             inventory.notes += nested.notes;
             inventory.others += nested.others;
             digest.update(nested.revision.as_bytes());
-            if !attachments && !reserved {
+            if nested_mode == Visit::Notes {
                 snapshot.folders.insert(relative, nested);
             }
-        } else if metadata.is_file() && attachments {
+        } else if metadata.is_file() && mode == Visit::Attachments {
             snapshot.attachments.insert(relative, info(&metadata));
         } else if metadata.is_file() && is_note(&path) {
             inventory.notes += 1;
+            if mode == Visit::Deletion {
+                digest.update_reader(fs::File::open(&path)?)?;
+                continue;
+            }
             match read_stable(&path, &metadata) {
                 Ok(text) => {
                     digest.update(text.as_bytes());
@@ -189,7 +212,7 @@ pub fn scan(root: &Path) -> io::Result<Snapshot> {
         return Err(invalid("Library moved"));
     }
     let mut snapshot = Snapshot::default();
-    visit(root, "", false, &mut snapshot)?;
+    visit(root, "", Visit::Notes, &mut snapshot)?;
     Ok(snapshot)
 }
 
@@ -199,9 +222,14 @@ fn verify(path: &Path, before: &str) -> io::Result<()> {
     }
     Ok(())
 }
-fn verify_directory(path: &Path, revision: &str) -> io::Result<()> {
+pub fn deletion_inventory(root: &Path, relative: &str) -> io::Result<Inventory> {
+    let path = resolve_folder(root, relative)?;
+    visit(&path, "./", Visit::Deletion, &mut Snapshot::default())
+}
+
+fn verify_directory(path: &Path, revision: &str, mode: Visit) -> io::Result<()> {
     let mut snapshot = Snapshot::default();
-    let actual = visit(path, "./", false, &mut snapshot)?;
+    let actual = visit(path, "./", mode, &mut snapshot)?;
     if actual.revision != revision || !snapshot.errors.is_empty() {
         return Err(invalid("Directory changed on disk"));
     }
@@ -276,7 +304,13 @@ fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
 }
 
 pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<Info>> {
-    let path = resolve(root, relative, false)?;
+    let path = match change {
+        Change::Directory
+        | Change::RemoveEmpty
+        | Change::DeleteDirectory { .. }
+        | Change::MoveDirectory { .. } => resolve_folder(root, relative)?,
+        _ => resolve(root, relative, false)?,
+    };
     match change {
         Change::Directory => {
             if path.try_exists()? {
@@ -286,18 +320,18 @@ pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<
         }
         Change::RemoveEmpty => fs::remove_dir(path)?,
         Change::DeleteDirectory { revision } => {
-            verify_directory(&path, &revision)?;
+            verify_directory(&path, &revision, Visit::Deletion)?;
             fs::remove_dir_all(path)?;
         }
         Change::MoveDirectory {
             revision,
             destination,
         } => {
-            let target = resolve(root, &destination, false)?;
+            let target = resolve_folder(root, &destination)?;
             if target.starts_with(&path) || target.try_exists()? {
                 return Err(invalid("Invalid destination"));
             }
-            verify_directory(&path, &revision)?;
+            verify_directory(&path, &revision, Visit::Notes)?;
             fs::create_dir_all(target.parent().unwrap())?;
             move_path(&path, &target)?;
         }
@@ -370,6 +404,59 @@ mod tests {
         assert_eq!(fs::read_to_string(note).unwrap(), "Discuss plans");
     }
     #[test]
+    fn discovery_skips_dot_folders_and_removes_old_search_results() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let index = tempdir().unwrap();
+        let database = index.path().join("search.db");
+        fs::create_dir_all(root.join("Config/Plugins")).unwrap();
+        fs::write(root.join("Config/Plugins/Plan.md"), "secret").unwrap();
+        crate::index::refresh(&database, &scan(&root).unwrap()).unwrap();
+        fs::rename(root.join("Config"), root.join(".obsidian")).unwrap();
+        fs::create_dir_all(root.join("Work.v2/.cache/Sub")).unwrap();
+        fs::write(root.join("Work.v2/.cache/Sub/Invalid.md"), [0xff]).unwrap();
+        fs::write(root.join("Work.v2/.draft.md"), "visible").unwrap();
+        fs::create_dir_all(root.join("Attachments/.trash")).unwrap();
+        fs::write(root.join("Attachments/.trash/File.pdf"), "secret").unwrap();
+
+        let snapshot = scan(&root).unwrap();
+        assert!(snapshot.errors.is_empty());
+        assert!(snapshot.attachments.is_empty());
+        assert_eq!(snapshot.folders.len(), 1);
+        assert_eq!(snapshot.folders["Work.v2"].notes, 1);
+        assert_eq!(snapshot.notes.len(), 1);
+        assert_eq!(snapshot.notes["Work.v2/.draft.md"].text, "visible");
+        crate::index::refresh(&database, &snapshot).unwrap();
+        assert!(crate::index::search(&database, "secret".into())
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn deletion_checks_contents_skipped_by_discovery() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        fs::create_dir_all(root.join("Work/.cache/Sub")).unwrap();
+        let hidden = root.join("Work/.cache/Sub/Plan.md");
+        fs::write(&hidden, "before").unwrap();
+        let snapshot = scan(&root).unwrap();
+        let folder = &snapshot.folders["Work"];
+        assert_eq!((folder.notes, folder.folders), (0, 1));
+        let inventory = deletion_inventory(&root, "Work").unwrap();
+        assert_eq!((inventory.notes, inventory.folders), (1, 2));
+        fs::write(&hidden, "edited").unwrap();
+        assert!(change(
+            &root,
+            "Work",
+            Change::DeleteDirectory {
+                revision: inventory.revision
+            }
+        )
+        .is_err());
+        assert!(hidden.exists());
+    }
+
+    #[test]
     fn changes_cannot_clobber_or_escape() {
         let folder = tempdir().unwrap();
         let root = folder.path().canonicalize().unwrap();
@@ -377,7 +464,15 @@ mod tests {
             text: "one".into(),
             parents: true,
         };
-        for name in ["../x.md", "/x.md", "Attachments/x.md", "x.txt", "a\\b.md"] {
+        assert!(change(&root, "A/.hidden", Change::Directory).is_err());
+        for name in [
+            "A/.hidden/x.md",
+            "../x.md",
+            "/x.md",
+            "Attachments/x.md",
+            "x.txt",
+            "a\\b.md",
+        ] {
             assert!(change(&root, name, create()).is_err());
         }
         change(&root, "x.md", create()).unwrap();

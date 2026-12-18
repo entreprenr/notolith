@@ -7,6 +7,7 @@ import {
   branches,
   childBranches,
   defaults,
+  inDotFolder,
   key,
   parseNote,
   recent,
@@ -187,10 +188,17 @@ export function mark(path: string, pin = false) {
 export function keepVisible() {
   if (!listing().includes(state().active) && current()) patch({ section: 'all' })
 }
+function storedDrafts(root: string, hidden: boolean): Drafts {
+  return Object.fromEntries(
+    Object.entries(draftsFile.value[root] ?? {}).filter(([path]) => inDotFolder(path) === hidden),
+  )
+}
 function persistDrafts(drafts: State['drafts']) {
   patch({ drafts })
-  if (Object.keys(drafts).length) draftsFile.value[state().root] = drafts
-  else delete draftsFile.value[state().root]
+  const { root } = state()
+  const saved = { ...storedDrafts(root, true), ...drafts }
+  if (Object.keys(saved).length) draftsFile.value[root] = saved
+  else delete draftsFile.value[root]
   draftsFile.changed(notice)
 }
 function dropDraft(path: string) {
@@ -358,7 +366,7 @@ export async function switchLibrary(root: string) {
       root,
       clip: '',
       property: '',
-      drafts: draftsFile.value[root] ?? {},
+      drafts: storedDrafts(root, false),
       paused: {},
       prefs: preferences(root),
       active: '',

@@ -115,6 +115,38 @@ async fn configure(app: AppHandle, remove: Option<String>) -> Result<Vec<String>
     }
     Ok(paths)
 }
+fn needs_rescan(root: &Path, event: &notify::Event) -> bool {
+    if event.need_rescan() {
+        return true;
+    }
+    if matches!(event.kind, notify::EventKind::Access(_)) {
+        return false;
+    }
+    event.paths.is_empty()
+        || event.paths.iter().any(|path| {
+            let Ok(relative) = path.strip_prefix(root) else {
+                return true;
+            };
+            !relative.parent().is_some_and(|parent| {
+                parent
+                    .iter()
+                    .any(|name| name.as_encoded_bytes().starts_with(b"."))
+            })
+        })
+}
+
+#[test]
+fn watcher_ignores_dot_folder_contents_but_detects_moves_across_the_boundary() {
+    let root = Path::new(".library");
+    let event = notify::Event::default().add_path(root.join("Notes/.cache/Folder/A.md"));
+    assert!(!needs_rescan(root, &event));
+    assert!(needs_rescan(
+        root,
+        &event.add_path(root.join("Notes/.draft.md"))
+    ));
+    assert!(needs_rescan(root, &notify::Event::default()));
+}
+
 #[tauri::command]
 async fn scan(
     app: AppHandle,
@@ -127,15 +159,13 @@ async fn scan(
             return Err("Unknown library".into());
         }
         let handle = app.clone();
+        let watched_root = PathBuf::from(&root);
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                if !matches!(
-                    event,
-                    Ok(notify::Event {
-                        kind: notify::EventKind::Access(_),
-                        ..
-                    })
-                ) {
+                if event
+                    .as_ref()
+                    .map_or(true, |event| needs_rescan(&watched_root, event))
+                {
                     let _ = handle.emit("library-change", ());
                 }
             })
@@ -164,6 +194,17 @@ async fn search(
         index::search(&database(&app, &root)?, query).map_err(message)
     })
 }
+#[tauri::command]
+async fn deletion_inventory(
+    desk: State<'_, Desk>,
+    root: String,
+    path: String,
+) -> Result<library::Inventory> {
+    desk.with_library(&root, |folder| {
+        library::deletion_inventory(folder, &path).map_err(message)
+    })
+}
+
 #[tauri::command]
 async fn change(
     desk: State<'_, Desk>,
@@ -297,6 +338,7 @@ fn main() {
             libraries,
             configure,
             scan,
+            deletion_inventory,
             search,
             change,
             attachment,

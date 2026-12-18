@@ -56,7 +56,12 @@ export const clean = (tag: string) =>
 export const key = (tag: string) => clean(tag).normalize().toLowerCase()
 export const under = (tag: string, base: string) =>
   key(tag) === key(base) || key(tag).startsWith(key(base) + '/')
+export const inDotFolder = (path: string) =>
+  parent(path)
+    .split('/')
+    .some((part) => part.startsWith('.'))
 export const validPath = (path: string) =>
+  !inDotFolder(path) &&
   path
     .split('/')
     .every(
@@ -64,7 +69,8 @@ export const validPath = (path: string) =>
         !!part.trim() &&
         !/[\\:*?"<>|\x00-\x1F]|[. ]$/.test(part) &&
         !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part),
-    ) && !/^attachments(\/|$)/i.test(path)
+    ) &&
+  !/^attachments(\/|$)/i.test(path)
 export const validTag = (tag: string) =>
   !!tag && tag.split('/').every(Boolean) && !/[#,\[\]\n]/.test(tag)
 export function folderTag(path: string) {

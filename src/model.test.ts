@@ -118,6 +118,11 @@ describe('discovery and metadata', () => {
       '9',
     ])
   })
+  it('rejects notes inside dot folders and allows dot-prefixed filenames', () => {
+    expect(validPath('.obsidian/A.md')).toBe(false)
+    expect(validPath('Work/.cache/Sub/A.md')).toBe(false)
+    expect(validPath('Work.v2/.draft.md')).toBe(true)
+  })
   it('rejects unsafe paths and credentials', () => {
     for (const path of ['..', '/Test', 'Attachments/x.md', 'C:\\data', 'a/./b', '../bad', 'a//b'])
       expect(validPath(path)).toBe(false)

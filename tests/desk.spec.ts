@@ -70,6 +70,8 @@ test.beforeEach(async ({ page }) => {
         }
         case 'libraries':
           return Object.keys(libraries)
+        case 'deletion_inventory':
+          return { notes: 2, folders: 1, others: 3, revision: 'full' }
         case 'scan':
           return {
             notes: Object.fromEntries(
@@ -115,6 +117,14 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+test('folder deletion previews hidden contents without listing them in All notes', async ({ page }) => {
+  await page.locator('nav [data-tag="TeamWork"]').click({ button: 'right' })
+  await page.locator('[data-action="deleteFolder"]').click()
+  await expect(page.locator('#noteForm')).toContainText('2 notes · 1 folders · 3 other files')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('[data-section="all"] .count')).toHaveText('3')
 })
 
 test('sidebar lists direct notes and counts descendants for folders and virtual tags', async ({
@@ -936,7 +946,12 @@ test('loads JSON settings and restores pending edits when switching libraries', 
     settings.value.lastLibrary = '/Other'
     sessionStorage.setItem('settings', JSON.stringify(settings))
     const drafts = JSON.parse(sessionStorage.getItem('drafts')!)
-    drafts.value = { '/Notes': { 'Z.md': { base: 'Last page.', text: 'Restored' } } }
+    drafts.value = {
+      '/Notes': {
+        'Z.md': { base: 'Last page.', text: 'Restored' },
+        'Team Work/.cache/Draft.md': { base: 'Original', text: 'Private' },
+      },
+    }
     sessionStorage.setItem('drafts', JSON.stringify(drafts))
     localStorage.setItem('last', '/Notes')
   })
@@ -952,7 +967,8 @@ test('loads JSON settings and restores pending edits when switching libraries', 
     .toBe('Restored')
   await expect
     .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('drafts')!).value))
-    .toEqual({})
+    .toEqual({ '/Notes': { 'Team Work/.cache/Draft.md': { base: 'Original', text: 'Private' } } })
+  await expect(page.locator('[data-section="all"] .count')).toHaveText('3')
   expect(await page.evaluate(() => localStorage.getItem('last'))).toBe('/Notes')
 })
 

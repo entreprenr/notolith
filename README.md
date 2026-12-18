@@ -72,6 +72,8 @@ Set `CHROME_PATH` to an existing Chrome executable to use that instead of downlo
 
 Libraries contain UTF-8 Markdown files with optional YAML front matter and a top-level `Attachments` folder.
 
+Notolith skips folders whose names start with a dot, such as `.obsidian` or `Projects/.cache`, at any depth. Their contents stay out of **All notes**, search and Attachments. A file like `.draft.md` in a visible folder still counts as a note. Deleting a parent folder also deletes its hidden contents, which are included in the confirmation counts.
+
 In the sidebar, **All notes** lists only notes in the library root. Each folder or tag lists notes directly in that folder or explicitly tagged with its full path. For example, a note tagged only `Projects/Alpha` appears under **Alpha** and contributes to the counts for **Alpha**, **Projects** and **All notes**. Each count includes a note only once.
 
 Page through the entire library in **All notes**. In a folder or tag, page turns stay within its direct matches. If there are none, Notolith opens the first child in sidebar order and repeats until it finds direct notes or reaches an empty leaf.

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { ChevronRight, X } from 'lucide-react'
 import { arrow } from './Sidebar'
@@ -18,6 +18,7 @@ import {
   under,
   validPath,
   validTag,
+  type Inventory,
   type Snapshot,
 } from './model'
 import {
@@ -321,7 +322,23 @@ function Action({ item }: { item: Dialog }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [move, setMove] = useState(false)
-  const [inventory, setInventory] = useState(snapshot.folders[directory])
+  const [inventory, setInventory] = useState<Inventory | undefined>(
+    kind === 'deleteFolder' ? undefined : snapshot.folders[directory],
+  )
+  useEffect(() => {
+    if (kind !== 'deleteFolder' || inventory) return
+    let cancelled = false
+    invoke<Inventory>('deletion_inventory', { root, path: directory })
+      .then((result) => {
+        if (!cancelled) setInventory(result)
+      })
+      .catch((error) => {
+        if (!cancelled) setError(String(error))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [kind, inventory, root, directory])
   const [eligible] = useState(() => eligibleRoots(tag).map((note) => note.path))
   const [initial] = useState(current(path)?.text)
   const [revision, setRevision] = useState(snapshot.notes[path]?.text)
@@ -383,7 +400,7 @@ function Action({ item }: { item: Dialog }) {
         ensureSaved(path)
         await change(path, { kind: 'delete', before: initial })
       })
-    if (kind === 'deleteFolder' || (kind === 'convert' && directory))
+    if (inventory && (kind === 'deleteFolder' || (kind === 'convert' && directory)))
       await perform(async () => {
         for (const path of Object.keys(state().drafts))
           if (path.startsWith(directory + '/')) ensureSaved(path)
@@ -408,6 +425,7 @@ function Action({ item }: { item: Dialog }) {
       )
         throw Error(t('Invalid path'))
       if (directory) {
+        if (!inventory) throw Error(t('Invalid path'))
         const mapping = new Map(
           paths()
             .filter((path) => path.startsWith(directory + '/'))
@@ -431,7 +449,7 @@ function Action({ item }: { item: Dialog }) {
     }
   }
   async function submit(operation: () => Promise<void>) {
-    if (busy) return
+    if (busy || (kind === 'deleteFolder' && !inventory)) return
     setBusy(true)
     try {
       await operation()
@@ -439,7 +457,7 @@ function Action({ item }: { item: Dialog }) {
     } catch (error) {
       setError(String(error))
       setRevision(state().snapshot.notes[path]?.text)
-      setInventory(state().snapshot.folders[directory])
+      setInventory(kind === 'deleteFolder' ? undefined : state().snapshot.folders[directory])
       setBusy(false)
     }
   }
@@ -603,7 +621,7 @@ function Action({ item }: { item: Dialog }) {
           {t('Cancel')}
         </button>
         {kind !== 'conflict' && (
-          <button className="ask" disabled={busy}>
+          <button className="ask" disabled={busy || (kind === 'deleteFolder' && !inventory)}>
             {t(submitText[kind])}
           </button>
         )}

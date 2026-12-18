@@ -89,7 +89,7 @@ On first open, scan the library recursively in place. Apply the same rules when 
 | `Attachments/Example.md` | Attachment only. Never add front matter to it. |
 | `Client Work/Plan.txt` | Ignore the file. |
 
-**File discovery.** Treat the library’s top-level `Attachments/` directory and everything below it as attachments before testing the extension. Elsewhere, recognise only files with the `.md` extension, case-insensitively, as notes. Exclude other files from notes, attachments, search, tag counts, AI context and automatic edits.
+**File discovery.** Skip directories whose names start with a dot at every depth below the library root, including under `Attachments/`. Exclude the entire subtree from discovery. Keep dot-prefixed filenames in visible directories eligible. Treat the library’s top-level `Attachments/` directory and its visible contents as attachments before testing the extension. Elsewhere, recognise only files with the `.md` extension, case-insensitively, as notes. Exclude other files from notes, attachments, search, tag counts, AI context and automatic edits.
 
 **Folder tag.** Use the complete directory path relative to the library, omitting the library name and filename. Join segments with `/` to form one nested tag. Within each multiword segment, trim and split on whitespace, capitalise the first letter of each word and join the words without spaces. Keep the remaining letters, Unicode characters and single-word names intact. For example, `Product   Design/Q2 reviews/` gives `ProductDesign/Q2Reviews`. Never rename the actual folders. Use paths for file identity even if two paths produce the same tag.
 
