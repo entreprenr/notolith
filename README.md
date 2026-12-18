@@ -4,7 +4,7 @@ Notolith is a Tauri desktop Markdown editor for local folders. Open a folder fro
 
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.
 
-[Specification](.agents/specs/initial-development/spec.md) · [Design study](.agents/specs/initial-development/mockup.html) · [Issues](https://github.com/entreprenr/notolith/issues) · [Releases](https://github.com/entreprenr/notolith/releases)
+[Issues](https://github.com/entreprenr/notolith/issues) · [Releases](https://github.com/entreprenr/notolith/releases)
 
 ## Build and run
 
@@ -25,12 +25,9 @@ Use `pnpm tauri build --debug --no-bundle` for a local executable in `src-tauri/
 
 ## Linux AppImage
 
-The project includes two shared IntelliJ IDEA run configurations in `.run/`. They use the Shell Script plugin. Their terminal equivalents work from the project root.
+Run **Install AppImage** in IntelliJ IDEA with the Shell Script plugin, or run `./scripts/appimage.sh install` from the project root. It builds a release AppImage and copies it to `~/Applications/Notolith/`. A failed build leaves the installed version untouched. Other versions stay in place.
 
-| Run configuration | Command | Result |
-| --- | --- | --- |
-| Build Notolith AppImage | `./scripts/appimage.sh build` | Builds a release executable and packages it in `src-tauri/target/release/bundle/appimage/`. |
-| Copy Notolith AppImage | `./scripts/appimage.sh copy` | Copies the current build to `~/Applications/Notolith/`. Replaces only the matching version and leaves other versions in place. |
+To run the steps separately, use `./scripts/appimage.sh build` to create the image in `src-tauri/target/release/bundle/appimage/` and `./scripts/appimage.sh copy` to install an existing build.
 
 Launch the installed file once, for example `~/Applications/Notolith/Notolith-0.1.AppImage`. Notolith registers a launcher at `~/.local/share/applications/com.entreprenr.notolith.desktop` and an icon under `~/.local/share/icons/hicolor/`. A custom `XDG_DATA_HOME` takes precedence. Launching a newer version refreshes the entry. Launching the same version from a new location updates its path. Running an older version leaves the newer launcher intact. The GTK application ID matches the launcher filename so GNOME can group windows and display the icon. GTK registers that ID on the session bus, which can limit the app to one running instance per session.
 

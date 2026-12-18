@@ -47,8 +47,12 @@ copy_appimage() {
 }
 
 case "${1:-}" in
+    install)
+        build_appimage
+        copy_appimage
+        ;;
     build) build_appimage ;;
     copy) copy_appimage ;;
     name) echo "$filename" ;;
-    *) echo "Usage: $0 {build|copy|name}" >&2; exit 2 ;;
+    *) echo "Usage: $0 {install|build|copy|name}" >&2; exit 2 ;;
 esac
