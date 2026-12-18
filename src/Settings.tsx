@@ -227,7 +227,7 @@ function Keys({ help = false }: { help?: boolean }) {
                 ) : (
                   <>
                     <button className="binding" onClick={() => record(id)}>
-                      {recording === id ? '…' : shortcut(id)}
+                      {recording === id ? '…' : shortcut(id, false)}
                     </button>
                     <button onClick={() => assign(id, commands[id][1])}>{t('Reset')}</button>
                   </>

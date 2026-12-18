@@ -71,8 +71,16 @@ export const commands: Record<string, [string, string]> = {
   mode2: ['Contents', 'Alt+3'],
 }
 export const binding = (id: string) => state().general.bindings[id] ?? commands[id]?.[1] ?? ''
-export const shortcut = (id: string) =>
-  mac ? binding(id).replace('Ctrl', 'Cmd').replace('Alt', 'Option') : binding(id)
+const readingArrows: Record<string, string> = { previous: '←', next: '→' }
+function boundCommand(key: string) {
+  return Object.keys(commands).find((id) => !id.startsWith('mode') && binding(id) === key)
+}
+export function shortcut(id: string, includeAlternates = true) {
+  const primary = mac ? binding(id).replace('Ctrl', 'Cmd').replace('Alt', 'Option') : binding(id)
+  const arrow = readingArrows[id]
+  if (!includeAlternates || !arrow || boundCommand(arrow)) return primary
+  return primary + ' / ' + arrow
+}
 export const label = (id: string) => t(commands[id]?.[0] ?? id)
 export const hint = (id: string, text = label(id)) => ({
   title: text + ' (' + shortcut(id) + ')',
@@ -278,10 +286,16 @@ export function shortcuts(event: KeyboardEvent) {
     } else if (state().full) void fullscreen()
     return
   }
-  const id =
-    event.key === 'ContextMenu'
-      ? 'menu'
-      : Object.keys(commands).find((id) => !id.startsWith('mode') && binding(id) === chord(event))
+  const key = chord(event)
+  let id = event.key === 'ContextMenu' ? 'menu' : boundCommand(key)
+  if (
+    !id &&
+    !state().files &&
+    !element.isContentEditable &&
+    !element.closest('input, textarea, select')
+  ) {
+    id = Object.keys(readingArrows).find((command) => readingArrows[command] === key)
+  }
   if (!id) return
   event.preventDefault()
   if (event.repeat) return
