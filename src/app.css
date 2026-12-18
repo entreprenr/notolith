@@ -278,6 +278,16 @@ footer .ask {
 .rendered :is(p, ul, ol, pre) {
   margin: 0.4em 0;
 }
+.rendered hr {
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+}
+.rendered hr::before {
+  content: '';
+  display: block;
+  border-top: 1px solid var(--rule, var(--line, #e1dfd3));
+}
 .rendered pre,
 .preview pre {
   white-space: pre-wrap;

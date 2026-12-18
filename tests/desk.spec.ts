@@ -1031,6 +1031,40 @@ test('heading sizes match the preview while editing in both themes', async ({ pa
   }
 })
 
+test('Markdown rules match the title separator and open for editing above and below the line', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['Before', '', '---', '', 'After'])
+  const rule = page.locator('.cm-content hr')
+  for (const theme of ['modern', 'medieval']) {
+    for (const mode of ['light', 'dark']) {
+      await page.evaluate(
+        ({ theme, mode }) => Object.assign(document.documentElement.dataset, { theme, mode }),
+        { theme, mode },
+      )
+      const separator = await page
+        .locator('.reading > h1')
+        .evaluate((title) => getComputedStyle(title).borderBottom)
+      expect(await rule.evaluate((element) => getComputedStyle(element, '::before').borderTop)).toBe(
+        separator,
+      )
+    }
+  }
+  for (const offset of [-12, 12]) {
+    const { width, height } = (await rule.boundingBox())!
+    await rule.click({ position: { x: width / 2, y: height / 2 + offset } })
+    await expect(page.locator('.cm-content')).toBeFocused()
+    const source = page.locator('.cm-line').filter({ hasText: '---' })
+    await expect(source).toHaveText('---')
+    await page.keyboard.press('End')
+    await page.keyboard.type('-')
+    await expect(source).toHaveText('----')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Tab')
+    await expect(rule).toBeVisible()
+  }
+})
+
 test('wrapped source lines keep the caret column across a short rule', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 800 })
   const paragraph = 'Repeated words for a wrapped paragraph. '.repeat(6).trim()
