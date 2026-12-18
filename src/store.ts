@@ -59,6 +59,7 @@ type State = {
   recovery: string
   version: string
   ready: boolean
+  assistantAction: string
   connected: string
 }
 export const useDesk = create<State>(() => ({
@@ -82,6 +83,7 @@ export const useDesk = create<State>(() => ({
   recovery: '',
   version: '',
   ready: false,
+  assistantAction: '',
   connected: '',
   general: settings.value.general,
 }))

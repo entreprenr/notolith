@@ -50,6 +50,8 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
+The locked `@openai/codex` package supplies the native runtime at build time. Keep optional dependencies enabled. Cargo stages the target executable. Tauri bundles it with the [Codex license and notice](src-tauri/licenses/codex). Unbundled development builds expect the executable beside Notolith. The Linux AppImage keeps it in `usr/share/notolith` so that linuxdeploy preserves the original binary. The macOS release runners install both Apple Silicon and Intel runtimes to support both build targets.
+
 Only `esbuild` needs to run an install script. The project skips the `core-js` funding message. If pnpm still warns about `core-js` after an update, move `node_modules` aside and rerun `pnpm install --frozen-lockfile` to clear the cached warning.
 
 On Linux, select **Run Notolith** in IntelliJ IDEA with the Shell Script plugin to run these commands. Leave it running while you edit. Vite updates the frontend as you save, and Tauri rebuilds and restarts the app after Rust changes. This skips AppImage packaging and leaves the installed version alone.
@@ -103,6 +105,7 @@ On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA
 | `~/.config/notolith/settings.json` | General settings, shortcuts, last library, update information and per-library preferences including reading positions, earmarks and assistant history |
 | `~/.config/notolith/libraries.json` | Ordered list of library folders |
 | `~/.local/share/notolith/drafts.json` | Pending Markdown edits and their original text, grouped by library and file |
+| `~/.local/share/notolith/codex/` | Private Codex profile, separate from any existing CLI installation |
 | `~/.cache/notolith/*.sqlite` | Rebuildable SQLite full-text search indexes, one per library |
 | `~/.cache/notolith/WebKitCache/` and `~/.cache/notolith/CacheStorage/` | WebKit caches |
 
@@ -110,9 +113,15 @@ Close Notolith before clearing the cache or editing JSON files. Search indexes c
 
 ## Optional assistant setup
 
-The assistant requires a compatible `codex` executable on the app’s PATH, Codex App Server and a working OS keyring. Connect an individual subscription in **Settings → AI integration** and enable access only for approved libraries. Questions can send note text, file paths, chat history and tool results to Codex.
+Desktop builds include Codex. No separate client, server, API key or Node.js installation is needed to use it. You need internet access, a ChatGPT account with Codex access, a browser and an unlocked OS credential store.
 
-Use trusted MCP servers with appropriate permissions. For local stdio services, install a launcher in the app data directory at `servers/<id>` (with `.exe` on Windows) and register `stdio:<id>`. Launchers run with your OS permissions. Revoke remote grants at the service when offboarding.
+1. Open **Settings → AI integration** and select **Sign in to ChatGPT**. Finish signing in with your browser and return to Notolith.
+2. Check **Enable AI** for each library you want to share. Libraries start with AI disabled.
+3. Open a library and choose **Ask your library** or press **Ctrl+K** (**Cmd+K** on macOS). Press **Enter** to send or **Shift+Enter** for a new line. Select a source below an answer to open it.
+
+**Entire library** lets Codex list folders, search note text and paths, and read files on demand. This includes nested Markdown notes with front matter and current edits, plus files under the root `Attachments` folder. Codex can read UTF-8 text, common images and PDF pages. Other binary formats are listed by path. The usual library exclusions for dot folders and symlinks apply. Access is read-only. Chat does not use MCP servers.
+
+Questions, the active note path, up to four recent exchanges from the same library and requested search results or file contents go to OpenAI. Switch **Entire library** to **Current note** before sending to restrict reads to that note and omit prior chat. Switching libraries or disabling AI stops a pending question. **Sign out** disconnects all libraries. Chat history stays in local settings.
 
 ## Direct distribution
 

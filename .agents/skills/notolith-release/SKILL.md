@@ -12,6 +12,11 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 - For verification alone, select **Actions → Desktop → Run workflow** and choose a branch. This runs `verify` on Ubuntu, Windows and macOS and skips `draft`.
 - A `v*` tag triggers verification. The `draft` job requires successful verification and a tag matching the Cargo version exactly, such as `v0.1.0` for `0.1.0`. A manual run targeting a version tag can also start the release job.
 
+## Bundled Codex
+
+- Install the locked pnpm dependencies including optional platform packages before Cargo tests. Keep Intel macOS support on Apple Silicon build hosts. When upgrading Codex, verify the bundled notices and test the App Server login and dynamic tool protocol.
+- Verify sign-in on a machine without Codex on PATH. On Linux, keep the static Codex binary under `usr/share/notolith` using `tauri.linux.conf.json`. linuxdeploy rewrites ELF files under `usr/bin` and `usr/lib` and can break this binary. Compare the AppDir copy against `src-tauri/target/sidecars/codex` and check executable permissions.
+
 ## Linux AppImage and GNOME
 
 - Use **Run Notolith** for live development and **Install AppImage** to test the local release build. The latter runs `scripts/appimage.sh install`. It enables incremental Rust compilation and checks frontend and AppImage fingerprints under `src-tauri/target/appimage-cache/`. Include new build inputs in those checks. GitHub release builds use the normal Tauri workflow.

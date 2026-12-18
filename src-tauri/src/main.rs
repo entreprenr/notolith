@@ -333,6 +333,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             assistant::permission,
             assistant::provider,
+            assistant::tool_result,
             settings::load_document,
             settings::save_document,
             libraries,

@@ -34,6 +34,7 @@ test.beforeEach(async ({ page }) => {
       libraries['/Other']['A.md'] = 'Another A.'
       libraries['/Other']['Z.md'] = 'Another Z.'
     }
+    if (sessionStorage.getItem('attachmentsOnly')) libraries['/Notes'] = {}
     if (sessionStorage.getItem('thirdLibrary')) libraries['/Archive'] = { 'Archived.md': 'Old notes.' }
     const libraryOrder = () =>
       JSON.parse(sessionStorage.getItem('libraryOrder') ?? 'null') ?? Object.keys(libraries)
@@ -63,6 +64,8 @@ test.beforeEach(async ({ page }) => {
       folders.Empty = { notes: 0, others: 0, folders: 1, revision: 'g' }
       folders['Empty/Leaf'] = { notes: 0, others: 0, folders: 0, revision: 'h' }
     }
+    let permitted = ''
+    let cancel: (() => void) | undefined
     const invoke = async (command: string, parameters: any = {}) => {
       const { root, path, change, text, action, prompt, document, value, expected } = parameters
       const notes = libraries[root]
@@ -118,10 +121,24 @@ test.beforeEach(async ({ page }) => {
             notes[path] = change.after ?? change.text
           if (change.kind === 'delete') delete notes[path]
           return info
+        case 'permission':
+          permitted = root
+          cancel?.()
+          return
+        case 'tool_result':
+          sessionStorage.setItem(parameters.callId, JSON.stringify(parameters.result))
+          return
         case 'provider':
-          if (action === 'login') return 'test@example.org'
+          if (sessionStorage.getItem('pause') === action)
+            return new Promise((_, reject) => {
+              cancel = () => reject(Error('Codex stopped'))
+            })
+          if (action === 'login' || action === 'account') return 'test@example.org'
           if (action === 'ask') {
+            if (!root || root !== permitted || parameters.servers.length) throw Error('Invalid scope')
             sessionStorage.setItem('prompt', prompt)
+            const calls = JSON.parse(sessionStorage.getItem('toolCalls') ?? '[]')
+            for (const call of calls) await parameters.tools.onmessage(call)
             return 'A test response'
           }
           return ''
@@ -138,7 +155,7 @@ test.beforeEach(async ({ page }) => {
           throw Error(command)
       }
     }
-    Object.assign(window, { __TAURI_INTERNALS__: { invoke }, libraries })
+    Object.assign(window, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 1 }, libraries })
   })
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
@@ -1590,7 +1607,7 @@ test('assistant requires both a connection and per-library permission', async ({
   await expect(ask).toHaveCount(0)
   await page.locator('#settings').click()
   await page.getByRole('tab', { name: 'AI integration' }).click()
-  await page.getByRole('button', { name: 'Connect' }).click()
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
   await page.getByRole('group', { name: 'Other' }).getByRole('checkbox').check()
   await page.keyboard.press('Escape')
   await expect(ask).toHaveCount(0)
@@ -1604,6 +1621,110 @@ test('assistant requires both a connection and per-library permission', async ({
   expect(prompt).not.toContain('A.md')
   await pressShortcut(page, 'nextLibrary')
   await expect(ask).toHaveCount(0)
+  await expect(page.locator('.reply')).toHaveCount(0)
+})
+
+test('Codex reads nested notes and PDF pages on demand and respects current-note scope', async ({
+  page,
+}) => {
+  const pdf = new jsPDF()
+  pdf.addPage()
+  pdf.text('Cedar report', 20, 20)
+  await page.evaluate((data) => {
+    sessionStorage.setItem('testFile', 'Attachments/Sub/Cedar.pdf')
+    sessionStorage.setItem('testData', data)
+    sessionStorage.setItem(
+      'toolCalls',
+      JSON.stringify([
+        { tool: 'library_search', callId: 'search', arguments: {} },
+        { tool: 'library_read', callId: 'note', arguments: { path: 'Team Work/Plan.md' } },
+        {
+          tool: 'library_read',
+          callId: 'pdf',
+          arguments: { path: 'Attachments/Sub/Cedar.pdf', page: 2 },
+        },
+      ]),
+    )
+  }, pdf.output())
+  await page.reload()
+  await page.locator('#settings').click()
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  const ask = page.getByRole('button', { name: 'Ask your library' })
+  await ask.click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('What is planned?')
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toContainText('Team Work/Plan.md')
+  await expect(page.locator('.reply')).toContainText('Attachments/Sub/Cedar.pdf')
+  const saved = (key: string) => page.evaluate((key) => sessionStorage.getItem(key), key)
+  expect(await saved('prompt')).not.toContain('Meeting')
+  expect(await saved('search')).not.toContain('Private.md')
+  expect(await saved('note')).toContain('Meeting')
+  expect(await saved('pdf')).toContain('Cedar report')
+  await page.getByRole('button', { name: 'Entire library' }).click()
+  await message.fill('Summarize this')
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toHaveCount(2)
+  expect(await saved('prompt')).not.toContain('What is planned?')
+  expect(await saved('search')).not.toContain('Plan.md')
+  for (const key of ['note', 'pdf']) expect(JSON.parse((await saved(key))!).success).toBe(false)
+  await page.reload()
+  await expect(ask).toBeVisible()
+  await page.locator('#settings').click()
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(ask).toHaveCount(0)
+})
+
+test('Codex can read an image in a library without Markdown files', async ({ page }) => {
+  await page.evaluate(() => {
+    const path = 'Attachments/Sketch.png'
+    const canvas = document.createElement('canvas')
+    sessionStorage.setItem('attachmentsOnly', 'true')
+    sessionStorage.setItem('testFile', path)
+    sessionStorage.setItem('testData', atob(canvas.toDataURL().split(',')[1]))
+    sessionStorage.setItem(
+      'toolCalls',
+      JSON.stringify([{ tool: 'library_read', callId: 'image', arguments: { path } }]),
+    )
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.codex = true
+    settings.value.preferences['/Notes'] = { ai: true }
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Describe the sketch')
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toContainText('Attachments/Sketch.png')
+  expect(await page.evaluate(() => sessionStorage.getItem('image'))).toContain('data:image/png;base64,')
+})
+
+test('cancels browser sign-in and a pending question without losing the draft', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('pause', 'login'))
+  await page.locator('#settings').click()
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  const login = page.getByRole('button', { name: 'Sign in to ChatGPT' })
+  await login.click()
+  await expect(page.getByText('Complete sign-in in your browser.')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(login).toBeEnabled()
+  await page.evaluate(() => sessionStorage.setItem('pause', 'ask'))
+  await login.click()
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Still here')
+  await message.press('Enter')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(message).toBeEnabled()
+  await expect(message).toHaveValue('Still here')
   await expect(page.locator('.reply')).toHaveCount(0)
 })
 

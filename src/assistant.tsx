@@ -1,7 +1,7 @@
 import { settings as savedSettings } from './settingsStorage'
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
-import { Send } from 'lucide-react'
+import { Send, Square } from 'lucide-react'
 import { Dropdown } from './Dropdown'
 import { eligible, external } from './commands'
 import {
@@ -16,52 +16,73 @@ import {
   t,
   useDesk,
 } from './store'
-import { name, webAddress, type Note, type Server } from './model'
+import { name, webAddress, type Server } from './model'
+import { libraryTools, type ToolCall } from './libraryTools'
+import { openFile } from './markdown'
 
 let generation = 0
 function permission() {
   generation++
-  if (native) void invoke('permission', { root: state().prefs.ai ? state().root : '' })
+  void invoke('permission', { root: state().connected && state().prefs.ai ? state().root : '' }).catch(
+    notice,
+  )
 }
-function request(action: string, servers: string[] = [], prompt = '') {
+async function request(
+  action: string,
+  servers: string[] = [],
+  prompt = '',
+  library?: ReturnType<typeof libraryTools>,
+) {
   const scoped = ['connect', 'ask'].includes(action)
   if (scoped && !state().prefs.ai) throw Error('AI disabled')
-  return invoke<string>('provider', { action, servers, prompt, root: scoped ? state().root : '' })
+  if (state().assistantAction) throw Error('Request already in progress')
+  const token = generation
+  const root = scoped ? state().root : ''
+  const tools = new Channel<ToolCall>(async (call) => {
+    if (!library || token !== generation || !eligible() || root !== state().root) return
+    const result = await library.execute(call)
+    if (token === generation && eligible() && root === state().root)
+      await invoke('tool_result', { callId: call.callId, result }).catch(notice)
+  })
+  patch({ assistantAction: action })
+  try {
+    return await invoke<string>('provider', { action, servers, prompt, root, tools })
+  } finally {
+    patch({ assistantAction: '' })
+  }
 }
 export function startAssistant() {
-  permission()
   useDesk.subscribe((next, previous) => {
     if (
-      next.root !== previous.root ||
-      next.prefs.ai !== previous.prefs.ai ||
-      next.prefs.servers !== previous.prefs.servers ||
+      (next.connected &&
+        (next.root !== previous.root ||
+          next.prefs.ai !== previous.prefs.ai ||
+          next.prefs.servers !== previous.prefs.servers)) ||
       next.connected !== previous.connected
     ) {
       permission()
     }
     if (!eligible() && next.clip === 'chat') patch({ clip: '' })
   })
-  if (native && savedSettings.value.codex)
+  if ((native || import.meta.env.MODE === 'testdesk') && savedSettings.value.codex)
     void request('account')
       .then((connected) => patch({ connected }))
-      .catch(() => patch({ connected: '' }))
+      .catch(notice)
 }
 export function Integration() {
-  const { roots, root, connected, general: settings } = useDesk()
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('')
+  const { roots, root, connected, assistantAction, general: settings } = useDesk()
+  const [error, setError] = useState('')
+  const signingIn = assistantAction === 'login'
   async function connect() {
-    setBusy(true)
+    const token = generation
+    setError('')
     try {
       const account = await request(connected ? 'logout' : 'login')
       savedSettings.value.codex = Boolean(account)
       savedSettings.changed(notice)
       patch({ connected: account })
-      setError('')
     } catch (error) {
-      setError(String(error))
-    } finally {
-      setBusy(false)
+      if (token === generation) setError(t(String(error)))
     }
   }
   return (
@@ -104,11 +125,17 @@ export function Integration() {
         </Dropdown>
       </label>
       <p>
-        {t('Questions and matching passages go to Codex. Disconnecting affects every enabled library.')}
+        {t(
+          'Codex can search and read notes and attachments in enabled libraries. Questions, recent chat and requested content go to OpenAI. Signing out affects all libraries.',
+        )}
       </p>
-      {connected}{' '}
-      <button className="primary" onClick={() => (busy ? permission() : void connect())}>
-        {t(busy ? 'Cancel' : connected ? 'Sign out' : 'Connect')}
+      {connected} {signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>}
+      <button
+        className="primary"
+        disabled={!!assistantAction && !signingIn}
+        onClick={() => (signingIn ? permission() : void connect())}
+      >
+        {t(signingIn ? 'Cancel' : connected ? 'Sign out' : 'Sign in to ChatGPT')}
       </button>
       <div role="alert">{error}</div>
     </>
@@ -184,53 +211,39 @@ export function Servers({ root }: { root: string }) {
     </>
   )
 }
-function passages(notes: Note[], question: string) {
-  const words = question
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
-  return notes
-    .map((note) => {
-      const content = (note.path + '\n' + note.body).toLowerCase()
-      const positions = words.map((word) => content.indexOf(word)).filter((index) => index >= 0)
-      const start = Math.max(0, Math.min(...positions, content.length) - 400)
-      return { path: note.path, text: note.body.slice(start, start + 3200), score: positions.length }
-    })
-    .filter((item) => item.score || notes.length === 1)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6)
+function openSource(path: string) {
+  if (Object.hasOwn(state().snapshot.attachments, path)) openFile(path)
+  else openNote(path)
 }
+
 export function Chat() {
-  const { prefs, root } = useDesk()
-  const [busy, setBusy] = useState(false),
-    [all, setAll] = useState(true),
-    [excluded, setExcluded] = useState<string[]>([])
+  const { prefs, root, active, assistantAction } = useDesk()
+  const busy = assistantAction === 'ask'
+  const [all, setAll] = useState(true)
   const thread = useRef<HTMLDivElement>(null)
   useEffect(() => {
     thread.current?.scrollTo(0, thread.current.scrollHeight)
   }, [prefs.history])
   async function send() {
     const question = prefs.question.trim()
-    if (!eligible() || busy || !question) return
+    if (!eligible() || busy || !question || (!all && !active)) return
     const token = generation
-    const context = passages(
-      state().notes.filter((note) => all || note.path === state().active),
-      question,
-    )
-    const sources = context.map((item) => item.path)
-    const servers = prefs.servers
-      .filter((item) => item.enabled && !excluded.includes(item.url))
-      .map((item) => item.url)
-    setBusy(true)
+    const { notes, snapshot } = state()
+    const library = libraryTools(root, notes, snapshot, all ? undefined : active)
     try {
       const history = all ? prefs.history.slice(-4) : []
-      const answer = await request('ask', servers, JSON.stringify({ question, context, history }))
+      const prompt = JSON.stringify({
+        question,
+        currentNote: active,
+        scope: all ? 'library' : 'current note',
+        history,
+      })
+      const answer = await request('ask', [], prompt, library)
+      const sources = [...library.sources]
       if (token === generation && root === state().root && eligible())
         preference({ history: [...prefs.history, { question, answer, sources }], question: '' })
     } catch (error) {
       if (token === generation) notice(error)
-    } finally {
-      setBusy(false)
     }
   }
   return (
@@ -251,7 +264,7 @@ export function Chat() {
               )}
               <p>
                 {message.sources.map((path) => (
-                  <button className="link" key={path} onClick={() => openNote(path)}>
+                  <button className="link" key={path} onClick={() => openSource(path)}>
                     {path}
                   </button>
                 ))}
@@ -261,25 +274,10 @@ export function Chat() {
         ))}
       </div>
       <div className="sourceOptions">
-        <button onClick={() => setAll(!all)}>{t(all ? 'All notes' : 'Current note')}</button>
-        {prefs.servers
-          .filter((server) => server.enabled)
-          .map((server) => (
-            <label key={server.url}>
-              <input
-                type="checkbox"
-                checked={!excluded.includes(server.url)}
-                onChange={(event) =>
-                  setExcluded(
-                    event.target.checked
-                      ? excluded.filter((item) => item !== server.url)
-                      : [...excluded, server.url],
-                  )
-                }
-              />
-              {server.name}
-            </label>
-          ))}
+        <button disabled={busy || !active} onClick={() => setAll(!all)}>
+          {t(all ? 'Entire library' : 'Current note')}
+        </button>
+        {busy && <span role="status"> {t('Searching your library…')}</span>}
       </div>
       <div className="composer">
         <textarea
@@ -297,11 +295,11 @@ export function Chat() {
           }}
         />
         <button
-          disabled={!prefs.question.trim() || busy}
-          aria-label={t('Send message')}
-          onClick={() => void send()}
+          disabled={!busy && !prefs.question.trim()}
+          aria-label={t(busy ? 'Cancel' : 'Send message')}
+          onClick={() => (busy ? permission() : void send())}
         >
-          <Send />
+          {busy ? <Square /> : <Send />}
         </button>
       </div>
     </>

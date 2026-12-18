@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "externalBin": [],
+    "linux": {
+      "appimage": {
+        "files": {
+          "usr/share/notolith/codex": "target/sidecars/codex"
+        }
+      }
+    }
+  }
+}

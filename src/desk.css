@@ -4480,6 +4480,8 @@ html .sideSheet .paper.clipText {
   white-space: pre-wrap;
 }
 .reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 0 0 24px;
 }
 .reply p {

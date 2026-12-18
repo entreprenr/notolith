@@ -1,3 +1,50 @@
+use std::{env, fs, path::Path};
+
+fn stage_codex() {
+    let target = env::var("TARGET").unwrap();
+    let architecture = match env::var("CARGO_CFG_TARGET_ARCH").unwrap().as_str() {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => panic!("Unsupported Codex architecture: {other}"),
+    };
+    let (platform, extension) = match env::var("CARGO_CFG_TARGET_OS").unwrap().as_str() {
+        "macos" => ("darwin", ""),
+        "windows" => ("win32", ".exe"),
+        "linux" => ("linux", ""),
+        other => panic!("Unsupported Codex platform: {other}"),
+    };
+    let package = Path::new("../node_modules/@openai/codex")
+        .canonicalize()
+        .expect("Run pnpm install before building Notolith");
+    let vendor_target = target.replace("linux-gnu", "linux-musl");
+    let binary = package
+        .with_file_name(format!("codex-{platform}-{architecture}"))
+        .join("vendor")
+        .join(vendor_target)
+        .join("bin")
+        .join(format!("codex{extension}"));
+    println!("cargo:rerun-if-changed=../pnpm-lock.yaml");
+    println!("cargo:rerun-if-changed={}", binary.display());
+    fs::create_dir_all("target/sidecars").unwrap();
+    // linuxdeploy patches ELF files in usr/bin and usr/lib, breaking static musl Codex.
+    // The AppImage uses usr/share. Copy the unbundled runtime beside the Cargo executable.
+    let destination = if platform == "linux" {
+        let output = env::var_os("OUT_DIR").unwrap();
+        let directory = Path::new(&output)
+            .ancestors()
+            .find(|path| path.ends_with("build"))
+            .and_then(Path::parent)
+            .expect("Missing Cargo build directory");
+        fs::copy(&binary, directory.join("codex")).unwrap();
+        "target/sidecars/codex".to_owned()
+    } else {
+        format!("target/sidecars/codex-{target}{extension}")
+    };
+    fs::copy(&binary, destination)
+        .unwrap_or_else(|error| panic!("Cannot bundle {}: {error}", binary.display()));
+}
+
 fn main() {
+    stage_codex();
     tauri_build::build()
 }

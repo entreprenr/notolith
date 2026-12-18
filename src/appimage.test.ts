@@ -27,7 +27,15 @@ function appImageProject() {
 }
 
 function mockBuild(project: string) {
-  for (const directory of ['src', 'tests', 'public', 'src-tauri/icons', '.build-tools/bin']) {
+  for (const directory of [
+    'src',
+    'tests',
+    'public',
+    'src-tauri/icons',
+    'src-tauri/licenses',
+    'src-tauri/target/sidecars',
+    '.build-tools/bin',
+  ]) {
     mkdirSync(join(project, directory), { recursive: true })
   }
   for (const file of ['index.html', 'package.json', 'pnpm-lock.yaml', 'src-tauri/tauri.conf.json']) {
@@ -35,6 +43,7 @@ function mockBuild(project: string) {
   }
   writeFileSync(join(project, 'src-tauri/Cargo.toml'), '[package]\nversion = "0.1.0"\n')
   writeFileSync(join(project, 'src/page.ts'), 'fresh')
+  writeFileSync(join(project, 'src-tauri/target/sidecars/codex'), 'Codex', { mode: 0o755 })
   writeFileSync(join(project, 'src-tauri/backend.rs'), '')
   const pnpm = join(project, '.build-tools/bin/pnpm')
   writeFileSync(
@@ -54,6 +63,8 @@ case "$1" in
       cat dist/index.html src-tauri/backend.rs > src-tauri/target/release/notolith
     elif [[ "$2" == bundle ]]; then
       cp src-tauri/target/release/notolith src-tauri/target/release/bundle/appimage/Notolith_0.1.0_amd64.AppImage
+      mkdir -p src-tauri/target/release/bundle/appimage/Notolith.AppDir/usr/share/notolith
+      cp src-tauri/target/sidecars/codex src-tauri/target/release/bundle/appimage/Notolith.AppDir/usr/share/notolith/
       echo "AppImage packaged"
     fi ;;
 esac
@@ -119,6 +130,8 @@ linuxTest('only repeats the affected build steps and repairs damaged outputs', (
   expect(run('install')).toContain('Frontend built')
   expect(installed()).toBe('updated backend')
 
+  writeFileSync(join(project, 'src-tauri/target/sidecars/codex'), 'updated Codex')
+  expect(run('build')).toContain('AppImage packaged')
   writeFileSync(join(project, 'src-tauri/icons/icon.png'), 'new icon')
   expect(run('build')).toContain('AppImage packaged')
   writeFileSync(join(project, 'dist/index.html'), 'damaged')

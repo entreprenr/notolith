@@ -480,7 +480,8 @@ export function Book() {
   if (!note)
     return (
       <section>
-        <article className="empty" style={pageStyle}>
+        <article className={clip === 'chat' ? 'empty covered' : 'empty'} style={pageStyle}>
+          {clip === 'chat' && <Sheet />}
           <div>
             <BookOpen size={42} />
             <h1>
