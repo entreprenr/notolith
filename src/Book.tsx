@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, Fragment, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { memo, useEffect, useLayoutEffect, useRef, useState, Fragment, useMemo } from 'react'
 import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, X } from 'lucide-react'
 import { Editor } from './Editor'
 import { headings, label, references } from './links'
@@ -161,11 +162,49 @@ function Tags({ note }: { note: Note }) {
   )
 }
 function Outline({ note }: { note: Note }) {
-  const items = useMemo(() => headings(note.body).filter((item) => item.level > 1), [note.body])
+  const [outline, setOutline] = useState(() => ({ body: note.body, items: headings(note.body) }))
+  const worker = useRef<Worker | null>(null)
+  const revision = useRef(0)
+  useEffect(() => () => worker.current?.terminate(), [])
+  useEffect(() => {
+    const version = ++revision.current
+    if (note.body === outline.body) return
+    const timer = window.setTimeout(() => {
+      const parser = (worker.current ??= new Worker(new URL('./outline.worker.ts', import.meta.url), {
+        type: 'module',
+      }))
+      parser.onmessage = ({ data }) => {
+        if (data.revision === revision.current) setOutline({ body: note.body, items: data.items })
+      }
+      parser.postMessage({ body: note.body, revision: version })
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [note.body, outline.body])
+  return <OutlineItems outline={outline} title={t('Table of contents')} />
+}
+const OutlineItems = memo(function OutlineItems({
+  outline,
+  title,
+}: {
+  outline: { body: string; items: ReturnType<typeof headings> }
+  title: string
+}) {
+  const { items, body } = outline
   type Entry = (typeof items)[number] & { children: Entry[] }
+  function follow(entry: Entry) {
+    const latest = current()?.body
+    if (latest === undefined) return
+    if (latest === body) return jump(entry.start)
+    const sameHeading = (item: (typeof items)[number]) =>
+      item.level === entry.level && item.text === entry.text
+    const occurrence = items.filter((item) => item.start < entry.start && sameHeading(item)).length
+    const target = headings(latest).filter(sameHeading)[occurrence]
+    if (target) jump(target.start)
+  }
   const roots: Entry[] = [],
     stack: Entry[] = []
   for (const item of items) {
+    if (item.level < 2) continue
     while (stack.length && stack.at(-1)!.level >= item.level) stack.pop()
     const entry = { ...item, children: [] }
     const siblings = stack.at(-1)?.children ?? roots
@@ -177,7 +216,7 @@ function Outline({ note }: { note: Note }) {
       <ol>
         {entries.map((item) => (
           <li key={item.start}>
-            <button onClick={() => jump(item.start)}>{item.text}</button>
+            <button onClick={() => follow(item)}>{item.text}</button>
             {item.children.length > 0 && list(item.children)}
           </li>
         ))}
@@ -186,11 +225,11 @@ function Outline({ note }: { note: Note }) {
   }
   return (
     <div className="detailGroup outline">
-      <div className="detailLabel">{t('Table of contents')}</div>
+      <div className="detailLabel">{title}</div>
       {roots.length ? list(roots) : <p>{t('No headings yet')}</p>}
     </div>
   )
-}
+})
 export function date(value?: number | null) {
   return value == null
     ? t('Unavailable')
@@ -289,33 +328,37 @@ function Properties({ note }: { note: Note }) {
   )
 }
 function Details({ note }: { note: Note }) {
-  const { notes, snapshot } = useDesk()
-  const incoming = useMemo(() => references(note.path, notes, files()), [notes, snapshot, note.path])
   return (
     <>
-      {!!incoming.length && (
-        <div className="detailGroup backlinks">
-          <div className="detailLabel">{t('Backlinks')}</div>
-          {incoming.map((item) => (
-            <button
-              key={item.path}
-              onClick={() => {
-                openNote(item.path)
-                requestAnimationFrame(() =>
-                  document.querySelector<HTMLButtonElement>('.noteTitle')?.focus(),
-                )
-              }}
-            >
-              <Link />
-              {label(item.path, paths())}
-            </button>
-          ))}
-        </div>
-      )}
+      <Backlinks path={note.path} title={t('Backlinks')} />
       <Properties note={note} />
     </>
   )
 }
+const Backlinks = memo(function Backlinks({ path, title }: { path: string; title: string }) {
+  const sources = useDesk(useShallow((store) => store.notes.filter((source) => source.path !== path)))
+  const attachments = useDesk(useShallow((store) => Object.keys(store.snapshot.attachments)))
+  const incoming = useMemo(() => references(path, sources, files()), [sources, attachments, path])
+  if (!incoming.length) return null
+  const libraryPaths = paths()
+  return (
+    <div className="detailGroup backlinks">
+      <div className="detailLabel">{title}</div>
+      {incoming.map((item) => (
+        <button
+          key={item.path}
+          onClick={() => {
+            openNote(item.path)
+            requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.noteTitle')?.focus())
+          }}
+        >
+          <Link />
+          {label(item.path, libraryPaths)}
+        </button>
+      ))}
+    </div>
+  )
+})
 function Title({ path }: { path: string }) {
   const [editing, setEditing] = useState(false),
     [error, setError] = useState('')

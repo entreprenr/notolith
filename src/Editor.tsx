@@ -7,7 +7,14 @@ import {
   keymap,
   type DecorationSet,
 } from '@codemirror/view'
-import { EditorSelection, EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
+import {
+  EditorSelection,
+  EditorState,
+  StateEffect,
+  StateField,
+  type Range,
+  type Transaction,
+} from '@codemirror/state'
 import { markdown } from '@codemirror/lang-markdown'
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
 import {
@@ -156,26 +163,22 @@ function moveSourceLine(direction: -1 | 1, extend = false) {
 class Preview extends WidgetType {
   constructor(
     readonly source: string,
-    readonly offset: number,
     readonly path: string,
     readonly revision: number,
   ) {
     super()
   }
   eq(other: Preview) {
-    return (
-      this.source === other.source && this.offset === other.offset && this.revision === other.revision
-    )
+    return this.source === other.source && this.revision === other.revision
   }
   toDOM(view: EditorView) {
     const block = renderMarkdown(this.source, this.path, [this.path], (index) => {
       const task = [...this.source.matchAll(/^\s*[-*+] \[([ xX])\]/gm)][index]
       if (!task) return
-      const from = this.offset + task.index! + task[0].length - 2
+      const from = view.posAtDOM(block) + task.index! + task[0].length - 2
       view.dispatch({ changes: { from, to: from + 1, insert: task[1] === ' ' ? 'x' : ' ' } })
     })
     block.tabIndex = -1
-    block.dataset.offset = String(this.offset)
     block.onmousedown = (event) => {
       if ((event.target as Element).closest('button,a,input') || event.button !== 0) return
       event.preventDefault()
@@ -191,7 +194,10 @@ class Preview extends WidgetType {
       }
       view.dispatch({
         selection: {
-          anchor: Math.min(view.state.doc.length, this.offset + Math.min(offset, this.source.length)),
+          anchor: Math.min(
+            view.state.doc.length,
+            view.posAtDOM(block) + Math.min(offset, this.source.length),
+          ),
         },
       })
       view.focus()
@@ -201,6 +207,19 @@ class Preview extends WidgetType {
 }
 const focusChange = StateEffect.define<boolean>(),
   refresh = StateEffect.define<null>()
+function editsActiveLine(transaction: Transaction) {
+  const { doc, selection } = transaction.startState
+  const before = doc.lineAt(selection.main.head)
+  const after = transaction.newDoc.lineAt(transaction.newSelection.main.head)
+  if (before.number !== after.number || doc.lines !== transaction.newDoc.lines) return false
+  let inside = true
+  transaction.changes.iterChangedRanges((from, to) => {
+    if (from < before.from || to > before.to) inside = false
+  })
+  const marker = /^\s*(?:#{1,6}(?=\s|$)|[-+*>]|\d+[.)]|`+|~+|=+)/
+  return inside && before.text.match(marker)?.[0] === after.text.match(marker)?.[0]
+}
+
 function previews(path: string) {
   let focused = false,
     revision = 0
@@ -214,10 +233,7 @@ function previews(path: string) {
       const body = source.slice(from, to)
       if (!body.trim()) return
       decorations.push(
-        Decoration.replace({ widget: new Preview(body, from, path, revision), block: true }).range(
-          from,
-          to,
-        ),
+        Decoration.replace({ widget: new Preview(body, path, revision), block: true }).range(from, to),
       )
     }
     for (const token of marked.lexer(source)) {
@@ -254,6 +270,13 @@ function previews(path: string) {
           changed = true
         }
       }
+      if (
+        focused &&
+        transaction.docChanged &&
+        !transaction.effects.length &&
+        editsActiveLine(transaction)
+      )
+        return value.map(transaction.changes)
       return changed ? build(transaction.state) : value
     },
     provide: (field) => EditorView.decorations.from(field),
@@ -308,7 +331,9 @@ export function Editor({ note }: { note: Note }) {
         effects: EditorView.scrollIntoView(Math.min(offset, view.state.doc.length), { y: 'start' }),
       })
       requestAnimationFrame(() => {
-        const target = view.dom.querySelector<HTMLElement>('[data-offset="' + offset + '"]')
+        const target = [...view.contentDOM.querySelectorAll<HTMLElement>(':scope > .rendered')].find(
+          (block) => view.posAtDOM(block) === offset,
+        )
         target?.focus({ preventScroll: true })
         target?.scrollIntoView({ block: 'start' })
       })

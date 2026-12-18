@@ -102,6 +102,7 @@ export class JsonFile<T> {
   private pending?: Promise<void>
   private dirty = false
   private timer?: number
+  private deadline?: number
 
   constructor(
     readonly document: 'settings' | 'drafts',
@@ -122,11 +123,12 @@ export class JsonFile<T> {
 
   changed(report: (error: unknown) => void) {
     this.dirty = true
-    if (this.timer !== undefined) return
-    this.timer = window.setTimeout(
-      () => void this.flush().catch(report),
-      this.document === 'drafts' ? 0 : 100,
-    )
+    const write = () => void this.flush().catch(report)
+    if (this.document === 'drafts') {
+      this.deadline ??= window.setTimeout(write, 500)
+      clearTimeout(this.timer)
+      this.timer = window.setTimeout(write, 120)
+    } else this.timer ??= window.setTimeout(write, 100)
   }
 
   private async save() {
@@ -148,7 +150,8 @@ export class JsonFile<T> {
   async flush() {
     while (this.pending || this.dirty) {
       clearTimeout(this.timer)
-      this.timer = undefined
+      clearTimeout(this.deadline)
+      this.timer = this.deadline = undefined
       this.pending ??= this.save()
       await this.pending
     }

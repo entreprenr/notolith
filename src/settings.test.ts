@@ -9,7 +9,10 @@ beforeEach(() => {
   vi.mocked(invoke).mockReset()
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 it('rejects invalid zoom levels without overwriting the settings file', async () => {
   const value = structuredClone(settings.value)
@@ -54,5 +57,45 @@ it('retains unsaved drafts after a write failure for the next flush', async () =
     document: 'drafts',
     value: file.value,
     expected: null,
+  })
+})
+
+it('debounces recovery writes and saves the latest text during continuous typing', async () => {
+  vi.useFakeTimers()
+  vi.mocked(invoke).mockResolvedValue('saved')
+  const file = new JsonFile('drafts', { text: '' })
+  const type = (text: string) => {
+    file.value = { text }
+    file.changed(vi.fn())
+  }
+  type('first')
+  await vi.advanceTimersByTimeAsync(80)
+  type('second')
+  await vi.advanceTimersByTimeAsync(119)
+  expect(invoke).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(invoke).toHaveBeenCalledExactlyOnceWith('save_document', {
+    document: 'drafts',
+    value: { text: 'second' },
+    expected: null,
+  })
+  for (let index = 0; index < 5; index++) {
+    type(String(index))
+    await vi.advanceTimersByTimeAsync(100)
+  }
+  expect(invoke).toHaveBeenCalledTimes(2)
+  expect(invoke).toHaveBeenLastCalledWith('save_document', {
+    document: 'drafts',
+    value: { text: '4' },
+    expected: 'saved',
+  })
+  type('closing')
+  await file.flush()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(invoke).toHaveBeenCalledTimes(3)
+  expect(invoke).toHaveBeenLastCalledWith('save_document', {
+    document: 'drafts',
+    value: { text: 'closing' },
+    expected: 'saved',
   })
 })

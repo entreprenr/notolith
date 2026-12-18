@@ -25,6 +25,11 @@ test.beforeEach(async ({ page }) => {
       },
       '/Other': { 'Private.md': 'Personal library.' },
     }
+    if (sessionStorage.getItem('largeLibrary')) {
+      for (let index = 0; index < 250; index++)
+        libraries['/Notes']['Folder/Item' + index + '.md'] = 'Notes for [[Z]] and [[Plan]]'
+      libraries['/Notes']['A.md'] += '\n\n' + 'Here is **more** text.\n\n'.repeat(120)
+    }
     const folders: Record<string, unknown> = {
       'Team Work': { notes: 1, others: 0, folders: 0, revision: 'a' },
       Empty: { notes: 0, others: 0, folders: 0, revision: 'b' },
@@ -768,4 +773,46 @@ test('wrapped source lines keep the caret column across a short rule', async ({ 
   for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowDown')
   expect((await caret()).offset).toBe(start.offset)
   expect((await caret()).left).toBeCloseTo(start.left, 0)
+})
+
+test('rapid typing keeps previews mounted and updates the outline and saved note', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('largeLibrary', 'yes'))
+  await page.reload()
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('End')
+  const task = await page.locator('.rendered input[type=checkbox]').elementHandle()
+  const suffix = ' for the next meeting'
+  await page.keyboard.type(suffix)
+  await expect(page.locator('.cm-line').first()).toHaveText('## Decisions' + suffix)
+  expect(await task!.evaluate((element) => element.isConnected)).toBe(true)
+  await expect(page.locator('.outline button')).toHaveText('Decisions' + suffix)
+  await page.locator('.rendered input[type=checkbox]').check()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain('## Decisions' + suffix + '\n\nA short paragraph about the library.\n\n- [x] Review')
+  await page.locator('.rendered .link').click()
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+})
+
+test('switching libraries immediately after typing flushes pending edits', async ({ page }) => {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' final')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['A.md'])).toContain(
+    '## Decisions final',
+  )
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.rendered h2')).toHaveText('Decisions final')
+})
+
+test('outline jumps follow moved preview blocks after an edit', async ({ page }) => {
+  await replaceNoteBody(page, ['## First', '', 'Text', '', '## Second'])
+  await expect(page.locator('.outline button').last()).toHaveText('Second')
+  await page.locator('.rendered h2').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' extended')
+  await page.locator('.outline button').last().click()
+  await expect(page.locator('.rendered').filter({ hasText: 'Second' })).toBeFocused()
 })

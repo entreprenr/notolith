@@ -75,6 +75,8 @@ Missing configuration files start with defaults. Notolith reads settings and dra
 
 Removing a library leaves its folder intact. Private local data can remain after removal. A relocated library root is treated as a new location.
 
+Edits are available in memory immediately. Notolith batches recovery drafts after 120 ms of inactivity or every 500 ms during continuous typing. It autosaves the Markdown file after a 450 ms pause. Closing the app or switching libraries flushes pending changes.
+
 Notolith checks the last loaded content before saving. If the disk and draft diverge, cancel to pause autosave or choose the version to keep. A recovery copy is retained before either version is discarded. Multi-file changes can partially succeed. Review reported paths before retrying. The app does not provide distributed locks or merge concurrent offline edits.
 
 ## Optional assistant and team setup

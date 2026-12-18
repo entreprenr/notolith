@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -135,6 +136,9 @@ export function tree() {
   }
   return previousTree.branches
 }
+export function useDeskLayout() {
+  return useDesk(useShallow(({ notes, drafts, ...layout }) => ({ ...layout, branches: tree() })))
+}
 export function listing(section = state().section) {
   if (section === 'marks' || section === 'recent') return state().prefs[section]
   if (section === 'all') return paths()
@@ -211,7 +215,10 @@ export function edit(path: string, text: string, autosave = true) {
   if (!note || note.text === text) return
   const base = drafts[path]?.base ?? snapshot.notes[path]?.text
   if (base === undefined) throw Error('Missing file')
-  patch({ notes: notes.map((item) => (item === note ? parseNote(path, text) : item)) })
+  const updated = parseNote(path, text)
+  const next = notes.map((item) => (item === note ? updated : item))
+  if (previousTree?.notes === notes && updated.prefix === note.prefix) previousTree.notes = next
+  patch({ notes: next })
   persistDrafts({ ...drafts, [path]: { base, text } })
   clearTimeout(timeouts.get(path))
   if (autosave && !state().paused[path])

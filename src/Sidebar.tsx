@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import { drag, drop, external, hint, label, run } from './commands'
-import { listing, openNote, patch, select, t, tree, useDesk, switchLibrary } from './store'
+import { listing, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
 import { key, name, parent, title, under } from './model'
 
 export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabled)') {
@@ -33,8 +33,7 @@ export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabl
   ]?.focus()
 }
 export function Sidebar() {
-  const { closed, root, roots, active, section, prefs, files } = useDesk()
-  const branches = tree()
+  const { closed, root, roots, active, section, prefs, files, branches } = useDeskLayout()
   const [hover, setHover] = useState('')
   const timeout = useRef(0)
   const selected = files ? '' : section
