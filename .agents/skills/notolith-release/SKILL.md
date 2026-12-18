@@ -8,6 +8,7 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 ## GitHub Actions
 
 - Keep `.github/workflows/desktop.yml` limited to manual runs (`workflow_dispatch`) and pushes of `v*` tags. Leave automatic checks on branch pushes and pull requests disabled unless explicitly requested.
+- Notolith uses Git’s SHA-256 object format. Use `actions/checkout@v7` in both `verify` and `draft` so runners detect the format and initialize Git correctly. With v4, fetching a 64-character commit ID failed with `couldn’t find remote ref`.
 - For verification alone, select **Actions → Desktop → Run workflow** and choose a branch. This runs `verify` on Ubuntu, Windows and macOS and skips `draft`.
 - A `v*` tag triggers verification. The `draft` job requires successful verification and a tag matching the Cargo version exactly, such as `v0.1.0` for `0.1.0`. A manual run targeting a version tag can also start the release job.
 
