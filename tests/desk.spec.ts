@@ -139,6 +139,19 @@ test.beforeEach(async ({ page }) => {
               }
             })
           if (action === 'login' || action === 'account') return 'test@example.org'
+          if (action === 'models') {
+            if (sessionStorage.getItem('modelsFail')) throw Error('Unavailable')
+            return [
+              { id: 'main', name: 'Main', default: true, efforts: ['low', 'high'], fallback: 'low' },
+              {
+                id: 'other',
+                name: 'Alternative',
+                default: false,
+                efforts: ['medium', 'high'],
+                fallback: 'medium',
+              },
+            ]
+          }
           if (action === 'connect') {
             if (!root || root !== permitted || parameters.servers.length !== 1)
               throw Error('Invalid scope')
@@ -149,6 +162,7 @@ test.beforeEach(async ({ page }) => {
             const servers: string[] = parameters.servers.map((server: { url: string }) => server.url)
             if (!root || root !== permitted || servers.some((url) => !permittedServers.includes(url)))
               throw Error('Invalid scope')
+            sessionStorage.setItem('selection', JSON.stringify(parameters.selection))
             sessionStorage.setItem('prompt', JSON.stringify(prompt))
             sessionStorage.setItem('selectedServers', JSON.stringify(servers))
             const calls = JSON.parse(sessionStorage.getItem('toolCalls') ?? '[]')
@@ -1530,20 +1544,112 @@ test('Settings dropdowns preview, cancel and confirm choices with keyboard and m
   await expect(options).toHaveCount(0)
 })
 
-test('provider dropdowns support type-ahead, Tab and outside clicks', async ({ page }) => {
+test('AI settings offer account models, filter effort and persist choices across restarts', async ({
+  page,
+}) => {
+  await pressShortcut(page, 'settings')
+  const tab = page.getByRole('tab', { name: 'AI integration' })
+  await tab.click()
+  const model = page.getByRole('combobox', { name: 'Model', exact: true })
+  const effort = page.getByRole('combobox', { name: 'Reasoning effort' })
+  await expect(model).toHaveCount(0)
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  await expect(model.locator('option')).toHaveText(['Default · Main', 'Main', 'Alternative'])
+  await expect(effort.locator('option')).toHaveText(['Default · Low', 'Low', 'High'])
+  const edges = await page
+    .locator('.aiChoice select')
+    .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right))
+  expect(edges).toHaveLength(2)
+  expect(edges[0]).toBeCloseTo(edges[1])
+  await expect(page.locator('.aiSettings select')).toHaveCount(2)
+  const toggles = await page
+    .locator('.aiLibrary .aiToggle')
+    .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right))
+  expect(toggles[0]).toBeCloseTo(edges[0])
+  expect(toggles[1]).toBeCloseTo(edges[0])
+  await effort.selectOption('low')
+  await model.click()
+  await page.getByRole('listbox').getByRole('option', { name: 'Alternative' }).click()
+  await expect(effort).toHaveValue('')
+  await expect(effort.locator('option')).toHaveText(['Default · Medium', 'Medium', 'High'])
+  await effort.selectOption('high')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Hello')
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('selection')!))).toEqual({
+    model: 'other',
+    effort: 'high',
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.general.effort),
+    )
+    .toBe('high')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Ask your library' })).toBeVisible()
+  await pressShortcut(page, 'settings')
+  await tab.click()
+  await expect(model).toHaveValue('other')
+  await expect(effort).toHaveValue('high')
+  await model.selectOption('')
+  await effort.selectOption('')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(model).toHaveCount(0)
+})
+
+test('AI settings retry model discovery and fit narrow windows', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('modelsFail', 'yes'))
   await pressShortcut(page, 'settings')
   await page.getByRole('tab', { name: 'AI integration' }).click()
-  const provider = page.getByRole('group', { name: 'Notes' }).getByRole('combobox')
-  await provider.click()
-  await page.keyboard.press('c')
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  await expect(page.getByRole('alert')).toContainText('Could not load models')
+  await page.evaluate(() => sessionStorage.removeItem('modelsFail'))
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('combobox', { name: 'Reasoning effort' })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 760 })
+  await expect
+    .poll(() =>
+      page.locator('#prefContent').evaluate((element) => element.scrollWidth <= element.clientWidth),
+    )
+    .toBe(true)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem('settings')!)
+    saved.value.general.language = 'de'
+    saved.value.general.model = 'removed'
+    saved.value.general.effort = 'removed'
+    saved.value.preferences['/Notes'].theme = 'medieval'
+    saved.value.preferences['/Notes'].mode = 'dark'
+    sessionStorage.setItem('settings', JSON.stringify(saved))
+  })
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'KI-Integration' }).click()
+  await expect(page.getByRole('combobox', { name: 'Modell' })).toHaveValue('')
+  await expect(page.getByRole('combobox', { name: 'Denkaufwand' })).toHaveValue('')
+})
+
+test('model dropdowns support type-ahead, Tab and outside clicks', async ({ page }) => {
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await expect(page.locator('.aiSettings select')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  const model = page.getByRole('combobox', { name: 'Model', exact: true })
+  await model.click()
+  await page.keyboard.press('a')
   await page.keyboard.press('Enter')
-  await expect(provider).toHaveValue('Codex')
-  await provider.press('Space')
+  await expect(model).toHaveValue('other')
+  await model.press('Space')
   await expect(page.getByRole('listbox')).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('listbox')).toHaveCount(0)
-  await expect(provider).not.toBeFocused()
-  await provider.click()
+  await expect(model).not.toBeFocused()
+  await model.click()
   await page.locator('#prefBar h2').click()
   await expect(page.getByRole('listbox')).toHaveCount(0)
 })

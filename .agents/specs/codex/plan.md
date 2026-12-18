@@ -13,3 +13,11 @@ Linux verification passed with the packaged AppImage up to the OpenAI browser ha
 - [x] Reproduce the missing Code Mode host warning with the bundled runtime.
 - [x] Ship the helper alongside Codex on all platforms and surface startup failures.
 - [x] Verify search and read through Code Mode in the extracted AppImage with a local model fixture, then compare the installed image with the tested build. Live account retest pending.
+
+## Model selection
+
+- [x] Inspect the bundled app-server model catalog, default model and reasoning effort options.
+- [x] Offer signed-in users the visible Codex models and supported efforts across all libraries. Keep automatic model selection and low effort as defaults.
+- [x] Recheck saved choices against the catalog before chat. Keep model settings separate from the prompt.
+- [x] Align library controls and hide both provider selectors while Codex is the only provider.
+- [x] Verify keyboard and mouse selection, restart, unavailable options, narrow layouts and the packaged outgoing request.

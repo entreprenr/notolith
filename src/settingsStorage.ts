@@ -7,6 +7,8 @@ export type General = {
   language: string
   automatic: boolean
   bindings: Record<string, string>
+  model: string
+  effort: string
   provider: string
   zoom: number
 }
@@ -26,6 +28,8 @@ function defaultSettings(): Settings {
       language: 'system',
       automatic: true,
       bindings: {},
+      model: '',
+      effort: '',
       provider: 'Codex',
       zoom: pageZoom.initial,
     },
@@ -56,6 +60,8 @@ function validateSettings(value: Settings) {
     typeof automatic !== 'boolean' ||
     !isRecord(bindings) ||
     Object.values(bindings).some((binding) => typeof binding !== 'string') ||
+    typeof value.general.model !== 'string' ||
+    typeof value.general.effort !== 'string' ||
     typeof provider !== 'string' ||
     !Number.isInteger(zoom) ||
     zoom < pageZoom.minimum ||

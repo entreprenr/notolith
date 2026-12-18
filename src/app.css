@@ -532,3 +532,63 @@ footer .ask {
     gap: 0;
   }
 }
+
+.aiSettings {
+  container-type: inline-size;
+}
+#preferences .aiSettings > small {
+  display: block;
+  margin: 18px 0 8px;
+}
+#preferences .aiSettings > small:first-child {
+  margin-top: 0;
+}
+.aiSettings .aiLibrary,
+.aiSettings .aiChoice {
+  gap: 16px;
+  align-items: center;
+  padding-block: 11px;
+  margin: 0;
+}
+.aiSettings .aiChoice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(145px, 46%);
+  border-top: 1px solid var(--line, #e0e3d9);
+  font-weight: 550;
+}
+.aiSettings .aiName,
+.aiSettings .aiToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.aiSettings .aiName {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+#prefContent .aiLibrary .dropdown {
+  max-width: 145px;
+}
+#prefContent .aiSettings .dropdown,
+#prefContent .aiSettings select {
+  margin: 0;
+  width: 100%;
+  font-weight: 400;
+}
+.aiSettings .aiAccount {
+  margin-top: 10px;
+  padding-block: 14px 4px;
+}
+.aiSettings .aiAccount .badge {
+  display: flex;
+  margin-top: 4px;
+}
+@container (max-width: 420px) {
+  .aiSettings .aiChoice {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}

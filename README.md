@@ -96,6 +96,8 @@ Close Notolith before clearing the cache or editing JSON files. Search indexes c
 
 Desktop builds include Codex. No separate client, server, API key or Node.js installation is needed to use it. You need internet access, a ChatGPT account with Codex access, a browser and an unlocked OS credential store.
 
+By default, Notolith uses the model Codex recommends for your account and requests low reasoning effort. After signing in, choose **Model** and **Reasoning effort** under **Settings → AI integration**. These settings apply to all libraries, including chats with MCP servers. Codex supplies the available models and effort levels. If a choice becomes unavailable, Notolith falls back to the account’s recommended model or a supported effort. Choose **Default** to follow future changes.
+
 1. Open **Settings → AI integration** and select **Sign in to ChatGPT**. Finish signing in with your browser and return to Notolith.
 2. Check **Enable AI** for each library you want to share. Libraries start with AI disabled.
 3. Open a library and choose **Ask your library** or press **Ctrl+K** (**Cmd+K** on macOS). Press **Enter** to send or **Shift+Enter** for a new line. Select a source below an answer to open it.

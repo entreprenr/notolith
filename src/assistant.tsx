@@ -56,7 +56,9 @@ async function request<T = string>(
   })
   patch({ assistantAction: action })
   try {
-    return await invoke<T>('provider', { action, servers, prompt, root, tools })
+    const { model, effort } = state().general
+    const selection = action === 'ask' ? { model, effort } : undefined
+    return await invoke<T>('provider', { action, servers, prompt, root, tools, selection })
   } finally {
     patch({ assistantAction: '' })
   }
@@ -79,6 +81,83 @@ export function startAssistant() {
       .then((connected) => patch({ connected }))
       .catch(notice)
 }
+type CodexModel = { id: string; name: string; default: boolean; efforts: string[]; fallback: string }
+
+function effortLabel(level: string) {
+  if (level === 'xhigh') return t('Extra high')
+  return t(level.charAt(0).toUpperCase() + level.slice(1))
+}
+
+function ModelSettings() {
+  const { general: settings, assistantAction } = useDesk()
+  const [models, setModels] = useState<CodexModel[]>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (assistantAction || models || failed) return
+    void request<CodexModel[]>('models')
+      .then(setModels)
+      .catch(() => setFailed(true))
+  }, [assistantAction, models, failed])
+
+  if (failed)
+    return (
+      <div role="alert">
+        {t('Could not load models')} <button onClick={() => setFailed(false)}>{t('Retry')}</button>
+      </div>
+    )
+  if (!models) return <p role="status">{t('Loading models…')}</p>
+  const recommended = models.find((model) => model.default)
+  const chosen = models.find((model) => model.id === settings.model)
+  const active = chosen ?? recommended
+  const effort =
+    (!settings.model || chosen) && active?.efforts.includes(settings.effort) ? settings.effort : ''
+  return (
+    <>
+      <label className="aiChoice">
+        {t('Model')}
+        <Dropdown
+          value={chosen?.id ?? ''}
+          onChange={(event) => {
+            const model = event.target.value
+            const next = models.find((item) => item.id === model) ?? recommended
+            general({ model, effort: next?.efforts.includes(effort) ? effort : '' })
+          }}
+        >
+          <option value="">
+            {t('Default')}
+            {recommended && ' · ' + recommended.name}
+          </option>
+          {models.map((model) => (
+            <option key={model.id} value={model.id}>
+              {model.name}
+            </option>
+          ))}
+        </Dropdown>
+      </label>
+      <label className="aiChoice">
+        {t('Reasoning effort')}
+        <Dropdown
+          disabled={!active?.efforts.length}
+          value={effort}
+          onChange={(event) => general({ effort: event.target.value })}
+        >
+          <option value="">
+            {t('Default')}
+            {active?.fallback && ' · ' + effortLabel(active.fallback)}
+          </option>
+          {active?.efforts.map((level) => (
+            <option key={level} value={level}>
+              {effortLabel(level)}
+            </option>
+          ))}
+        </Dropdown>
+      </label>
+    </>
+  )
+}
+
+const providers = ['Codex']
+
 export function Integration() {
   const { roots, root, connected, assistantAction, general: settings } = useDesk()
   const [error, setError] = useState('')
@@ -96,15 +175,17 @@ export function Integration() {
     }
   }
   return (
-    <>
+    <div className="aiSettings">
+      {roots.length > 0 && <small>{t('Libraries')}</small>}
       {roots.map((path) => {
         const prefs = preferences(path)
         return (
-          <div role="group" aria-label={name(path)} className="prefRow" key={path}>
-            <b>
-              {name(path)} {path === root && t('Active')}
-            </b>
-            <label>
+          <div role="group" aria-label={name(path)} className="prefRow aiLibrary" key={path}>
+            <div className="aiName" title={path}>
+              <strong>{name(path)}</strong>
+              {path === root && <span className="badge">{t('Active')}</span>}
+            </div>
+            <label className="aiToggle">
               <input
                 type="checkbox"
                 checked={prefs.ai}
@@ -112,45 +193,60 @@ export function Integration() {
               />
               {t('Enable AI')}
             </label>
-            <label>
-              {t('AI provider')}
+            {providers.length > 1 && (
               <Dropdown
+                aria-label={t('AI provider')}
                 value={prefs.provider}
                 onChange={(event) => preference({ provider: event.target.value }, path)}
               >
                 <option value="">{t('Default')}</option>
-                <option>Codex</option>
+                {providers.map((provider) => (
+                  <option key={provider}>{provider}</option>
+                ))}
               </Dropdown>
-            </label>
+            )}
           </div>
         )
       })}
-      <label>
-        {t('Default provider')}
-        <Dropdown
-          value={settings.provider}
-          onChange={(event) => general({ provider: event.target.value })}
+      <small>{t('All libraries')}</small>
+      {providers.length > 1 && (
+        <label className="aiChoice">
+          {t('Default provider')}
+          <Dropdown
+            value={settings.provider}
+            onChange={(event) => general({ provider: event.target.value })}
+          >
+            {providers.map((provider) => (
+              <option key={provider}>{provider}</option>
+            ))}
+          </Dropdown>
+        </label>
+      )}
+      {connected && <ModelSettings key={connected} />}
+      <div className="prefRow aiAccount">
+        <div className="detail">
+          <strong>ChatGPT</strong>
+          {connected && <div className="badge">{connected}</div>}
+          {signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>}
+        </div>
+        <button
+          className={connected ? 'secondary' : 'primary'}
+          disabled={!!assistantAction && !signingIn}
+          onClick={() => (signingIn ? permission() : void connect())}
         >
-          <option>Codex</option>
-        </Dropdown>
-      </label>
-      <p>
+          {t(signingIn ? 'Cancel' : connected ? 'Sign out' : 'Sign in to ChatGPT')}
+        </button>
+      </div>
+      {error && <div role="alert">{error}</div>}
+      <p className="subtext">
         {t(
           'Codex can search and read notes and attachments in enabled libraries. Questions, recent chat and requested content go to OpenAI. Signing out affects all libraries.',
         )}
       </p>
-      {connected} {signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>}
-      <button
-        className="primary"
-        disabled={!!assistantAction && !signingIn}
-        onClick={() => (signingIn ? permission() : void connect())}
-      >
-        {t(signingIn ? 'Cancel' : connected ? 'Sign out' : 'Sign in to ChatGPT')}
-      </button>
-      <div role="alert">{error}</div>
-    </>
+    </div>
   )
 }
+
 const example = { name: 'Frankfurter', url: 'https://mcp.frankfurter.dev/', enabled: false }
 
 export function Servers({ root }: { root: string }) {
