@@ -7,5 +7,16 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ['**/.build-tools/**', '**/src-tauri/**'] },
   },
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react-dom/client'],
+          codemirror: ['@codemirror/commands', '@codemirror/autocomplete'],
+          markdown: ['@codemirror/lang-markdown'],
+        },
+      },
+    },
+  },
 })
