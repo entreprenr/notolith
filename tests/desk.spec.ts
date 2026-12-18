@@ -1549,6 +1549,16 @@ test('AI settings offer account models, filter effort and persist choices across
 }) => {
   await pressShortcut(page, 'settings')
   const tab = page.getByRole('tab', { name: 'AI integration' })
+  await expect(page.getByRole('tab')).toHaveText([
+    'General',
+    'Libraries',
+    'Links',
+    'Keyboard shortcuts',
+    'AI integration',
+    'MCP servers',
+    'Properties',
+    'Themes',
+  ])
   await tab.click()
   const model = page.getByRole('combobox', { name: 'Model', exact: true })
   const effort = page.getByRole('combobox', { name: 'Reasoning effort' })

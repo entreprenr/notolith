@@ -37,13 +37,13 @@ const sections = [
   'General',
   'Libraries',
   'Links',
-  'AI integration',
   'Keyboard shortcuts',
+  'AI integration',
   'MCP servers',
   'Properties',
   'Themes',
 ]
-const icons = [Globe, BookOpen, Link, Sparkles, Keyboard, Server, SlidersHorizontal, Palette]
+const icons = [Globe, BookOpen, Link, Keyboard, Sparkles, Server, SlidersHorizontal, Palette]
 const themes = [
   { id: 'modern', name: 'Modern' },
   { id: 'medieval', name: 'Medieval' },
