@@ -126,7 +126,7 @@ function Fields({ root, links }: { root: string; links: boolean }) {
         <div key={index} className="prefRow">
           <div className="detail">
             <b>{item.name}</b>
-            <div>{item.url}</div>
+            <div className="copyable">{item.url}</div>
           </div>
           <button
             className="remove"
@@ -341,7 +341,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                 <div className="prefRow" key={path}>
                   <div className="detail">
                     <b>{name(path)}</b>
-                    <p>{path}</p>
+                    <p className="copyable">{path}</p>
                   </div>
                   {root === path ? (
                     <span className="badge">{t('Active')}</span>

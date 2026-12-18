@@ -11,6 +11,8 @@ Notolith is a desktop Markdown editor for local folders, built with Tauri.
 - Image and PDF viewing, plus PDF export for notes
 - Optional Codex assistant with per-library access controls
 
+Drag across a property value to select it for copying. A click edits a plain value or opens a link. You can also select version numbers in **Settings → General**. Interface labels and navigation controls stay unselected.
+
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.
 
 [Issues](https://github.com/entreprenr/notolith/issues) · [Releases](https://github.com/entreprenr/notolith/releases)

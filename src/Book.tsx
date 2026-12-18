@@ -4,7 +4,7 @@ import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, X } from 'lucide-react
 import { Editor } from './Editor'
 import { headings, label, references } from './links'
 import { clean, join, key, metadata, parent, title, validTag, type Note } from './model'
-import { context, drag, external, hint, renameNote, run, tagNote } from './commands'
+import { selectableButton, context, drag, external, hint, renameNote, run, tagNote } from './commands'
 import {
   current,
   dialog,
@@ -288,7 +288,9 @@ function Properties({ note }: { note: Note }) {
                         <button
                           className="link"
                           key={index}
-                          onClick={() => external(/^www\./i.test(part) ? 'https://' + part : part)}
+                          {...selectableButton(() =>
+                            external(/^www\./i.test(part) ? 'https://' + part : part),
+                          )}
                         >
                           {part}
                         </button>
@@ -306,12 +308,7 @@ function Properties({ note }: { note: Note }) {
                     </button>
                   </>
                 ) : (
-                  <button
-                    className="value"
-                    onClick={() => {
-                      setEditing(field)
-                    }}
-                  >
+                  <button className="value" {...selectableButton(() => setEditing(field))}>
                     {value || '—'}
                   </button>
                 )}

@@ -3,6 +3,21 @@
 }
 body {
   overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable='true'],
+.clipText,
+.thread,
+#fileCanvas pre,
+.fileDetails dd,
+.fileDetails .value,
+.fileDetails .link,
+.copyable {
+  -webkit-user-select: text;
+  user-select: text;
 }
 main {
   min-height: 0;

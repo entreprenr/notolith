@@ -98,6 +98,20 @@ export const focus = (selector: string) =>
 export const external = (url: string) => {
   if (webAddress(url)) void openUrl(url).catch(notice)
 }
+export function selectableButton(action: () => void) {
+  return {
+    onMouseDown(event: React.MouseEvent) {
+      const selection = window.getSelection()
+      if (event.button === 0 && !event.shiftKey && selection?.containsNode(event.currentTarget, true))
+        selection.removeAllRanges()
+    },
+    onClick(event: React.MouseEvent) {
+      const selection = window.getSelection()
+      const selected = selection?.type === 'Range' && selection.containsNode(event.currentTarget, true)
+      if (event.detail === 0 || !selected) action()
+    },
+  }
+}
 export function target(element: Element | null): Partial<Dialog> {
   const row = element?.closest<HTMLElement>('[data-path],[data-tag],[data-section]')
   if (!row) return {}

@@ -4,7 +4,7 @@ import { relaunch } from '@tauri-apps/plugin-process'
 import { create } from 'zustand'
 import { flush, general, lang, native, notice, state, t, useDesk } from './store'
 import { settings, type Latest } from './settingsStorage'
-import { external } from './commands'
+import { selectableButton, external } from './commands'
 
 const repository = 'https://github.com/entreprenr/notolith'
 const useUpdates = create<{
@@ -101,7 +101,7 @@ export function Updates() {
       <div className="prefRow">
         <div className="detail">
           {t('Current version')}
-          <p>{version}</p>
+          <p className="copyable">{version}</p>
         </div>
         <div className="detail">
           {t('Latest version')}
@@ -109,10 +109,10 @@ export function Updates() {
             {latest ? (
               <>
                 <button
-                  className="link"
+                  className="link copyable"
                   title={releaseLabel}
                   aria-label={releaseLabel}
-                  onClick={() => external(repository + '/releases/tag/' + latest.tag)}
+                  {...selectableButton(() => external(repository + '/releases/tag/' + latest.tag))}
                 >
                   {latest.version}
                   <ExternalLink />

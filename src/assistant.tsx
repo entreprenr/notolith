@@ -140,7 +140,7 @@ export function Servers({ root }: { root: string }) {
         <div key={server.url} className="prefRow">
           <div className="detail">
             {server.name}
-            <p>{server.url}</p>
+            <p className="copyable">{server.url}</p>
           </div>
           <button disabled={busy || root !== state().root || !ai} onClick={() => void toggle(server)}>
             {t(server.enabled ? 'Disconnect' : 'Connect')}

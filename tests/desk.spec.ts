@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { jsPDF } from 'jspdf'
 
 async function pressShortcut(page: Page, command: 'replace' | 'search' | 'settings' | 'nextLibrary') {
@@ -39,6 +39,9 @@ test.beforeEach(async ({ page }) => {
       const { root, path, change, text, action, prompt, document, value, expected } = parameters
       const notes = libraries[root]
       switch (command) {
+        case 'plugin:opener|open_url':
+          sessionStorage.setItem('openedUrl', parameters.url)
+          return
         case 'load_document':
           return JSON.parse(sessionStorage.getItem(document) ?? 'null')
         case 'save_document': {
@@ -97,6 +100,63 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
 })
+
+async function dragAcrossText(locator: Locator) {
+  await locator.scrollIntoViewIfNeeded()
+  const { x, y, width, height } = (await locator.boundingBox())!
+  const page = locator.page()
+  await page.mouse.move(x + 1, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width - 1, y + height / 2, { steps: 10 })
+  await page.mouse.up()
+  return page.evaluate(() => window.getSelection()?.toString())
+}
+
+test('desk controls ignore selection while property values can be copied', async ({ page }) => {
+  for (const selector of [
+    '#heading',
+    '#prev',
+    '#next',
+    '.reading + .number',
+    '#deskCaption',
+    '#position',
+    '.outline .detailLabel',
+    '.fields .detailLabel',
+    '.fields dt',
+  ]) {
+    await expect(page.locator(selector).first()).toHaveCSS('user-select', 'none')
+  }
+  await expect(page.locator('.cm-content')).toHaveCSS('user-select', 'text')
+  await expect(page.locator('.fields dd').last()).toHaveCSS('user-select', 'text')
+  const author = page.getByRole('button', { name: 'Maya' })
+  expect(await dragAcrossText(author)).toBe('Maya')
+  await author.click()
+  await expect(page.getByRole('textbox', { name: 'Author' })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Author' })).toHaveCSS('user-select', 'text')
+})
+
+test('Settings lets readers select version numbers', async ({ page }) => {
+  await page.evaluate(() => {
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.release = { version: '1.2.3', tag: 'v1.2.3', time: Date.now() }
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+  })
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await pressShortcut(page, 'settings')
+  await expect(page.locator('.detail').filter({ hasText: 'Current version' }).locator('p')).toHaveCSS(
+    'user-select',
+    'text',
+  )
+  const release = page.getByRole('button', { name: 'Release notes on GitHub 1.2.3' })
+  expect(await dragAcrossText(release)).toBe('1.2.3')
+  expect(await page.evaluate(() => sessionStorage.getItem('openedUrl'))).toBeNull()
+  await release.press('Enter')
+  expect(await page.evaluate(() => sessionStorage.getItem('openedUrl'))).toContain(
+    '/releases/tag/v1.2.3',
+  )
+})
+
 test('the library selector shows focus on its outer border only', async ({ page }) => {
   const switcher = page.locator('aside .line')
   const select = switcher.locator('select')
@@ -704,6 +764,8 @@ test('properties and tag edits affect front matter only', async ({ page }) => {
   await page.getByLabel('Source').fill('https://example.org and www.example.org.')
   await page.keyboard.press('Tab')
   await expect(page.locator('.fields .link')).toHaveCount(2)
+  expect(await dragAcrossText(page.locator('.fields .link').first())).toBe('https://example.org')
+  expect(await page.evaluate(() => sessionStorage.getItem('openedUrl'))).toBeNull()
   await page.locator('.tagChip').click()
   await page.getByRole('menuitem', { name: 'Remove' }).click()
   await expect
