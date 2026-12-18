@@ -60,8 +60,10 @@ On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME` and `XDG_D
 | --- | --- |
 | `~/.config/notolith/settings.json` | General settings, shortcuts, last library, update information and per-library preferences including reading positions, earmarks and assistant history |
 | `~/.config/notolith/libraries.json` | Ordered list of library folders |
-| `~/.local/share/com.entreprenr.notolith/drafts.json` | Pending Markdown edits and their original text, grouped by library and file |
-| `~/.local/share/com.entreprenr.notolith/*.sqlite` | Rebuildable SQLite full-text search indexes, one per library |
+| `~/.local/share/notolith/drafts.json` | Pending Markdown edits and their original text, grouped by library and file |
+| `~/.local/share/notolith/*.sqlite` | Rebuildable SQLite full-text search indexes, one per library |
+
+On Linux, Notolith automatically moves `~/.local/share/com.entreprenr.notolith/` to `~/.local/share/notolith/` before opening WebKit. This includes the browser profile, recovery copies, Codex state and local server launchers. If both folders exist, the app moves missing top-level entries and leaves conflicting originals in the old folder. Review any remaining files before removing them. The GNOME application ID stays `com.entreprenr.notolith`.
 
 Close Notolith before editing JSON by hand. These files can contain private information. The app writes them atomically with owner-only permissions on creation. Credentials stay in the OS credential store. Recovery copies remain Markdown files in the app data directory.
 

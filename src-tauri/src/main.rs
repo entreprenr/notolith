@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod assistant;
 #[cfg(target_os = "linux")]
+mod data;
+#[cfg(target_os = "linux")]
 mod desktop;
 mod index;
 mod library;
@@ -26,6 +28,9 @@ fn message(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 fn storage(app: &AppHandle) -> Result<PathBuf> {
+    #[cfg(target_os = "linux")]
+    let folder = data::directory(app).map_err(message)?;
+    #[cfg(not(target_os = "linux"))]
     let folder = app.path().app_data_dir().map_err(message)?;
     fs::create_dir_all(&folder).map_err(message)?;
     Ok(folder)
@@ -242,11 +247,21 @@ async fn export_pdf(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<()> 
     Ok(())
 }
 fn main() {
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "linux")]
+    let context = {
+        let mut context = context;
+        context.config_mut().app.windows[0].create = false;
+        context
+    };
     tauri::Builder::default()
         .setup(|_app| {
             #[cfg(target_os = "linux")]
-            if let Err(error) = desktop::register_appimage(_app) {
-                eprintln!("Could not update Notolith desktop entry: {error}");
+            {
+                data::create_window(_app)?;
+                if let Err(error) = desktop::register_appimage(_app) {
+                    eprintln!("Could not update Notolith desktop entry: {error}");
+                }
             }
             Ok(())
         })
@@ -272,6 +287,6 @@ fn main() {
             reveal_copy,
             export_pdf
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Could not start Notolith");
 }

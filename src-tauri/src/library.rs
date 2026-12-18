@@ -231,7 +231,7 @@ pub fn atomic_write(path: &Path, bytes: &[u8], before: Option<&str>) -> io::Resu
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
+pub(crate) fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
     let source = CString::new(source.as_os_str().as_bytes())?;
     let destination = CString::new(destination.as_os_str().as_bytes())?;

@@ -38,3 +38,9 @@ The browser tests use an in-memory Tauri bridge. The three project skills passed
 - [x] Match GNOME window identity to the installed desktop entry and verify the rebuilt AppImage with an isolated profile.
 
 Verified on Linux with 10 Rust, 14 Vitest and 14 Playwright tests. An upgrade from the previous 0.1 AppImage with a temporary WebKit profile preserved library selection, theme and earmarks across restart. The new window reported the matching GTK application ID and a 128×128 icon under Xvfb. Visual inspection in GNOME Shell on Wayland remains open.
+
+## Linux application data directory
+
+- [x] Move the profile before creating the WebKit window and keep GTK identity unchanged.
+- [x] Test fresh starts, repeat migration, destination conflicts and SQLite sidecars. Update the project skills.
+- [x] Verified the AppImage upgrade and restart on an isolated XDG profile. The original directory identity, library settings, recovery data, Codex state, server launcher, search index and GTK ID were preserved. All 41 tests and three skill validations passed.

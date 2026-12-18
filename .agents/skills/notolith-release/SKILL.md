@@ -1,9 +1,18 @@
 ---
 name: notolith-release
-description: Check Notolith desktop builds, release workflow, updater artifacts and upgrade readiness for a proposed version.
+description: Build and verify Notolith desktop releases, troubleshoot Linux AppImage launchers and GNOME icons, and check updater artifacts and upgrades.
 ---
 
 Check the release tag against the package version in `src-tauri/Cargo.toml` and verify that `src-tauri/Cargo.lock` is current. Keep Tauri and package.json free of duplicate version fields. Use `scripts/appimage.sh name` to check the Linux artifact name. Match the GitHub repository used by the updater endpoint, version links and release workflow.
+
+## Linux AppImage and GNOME
+
+- Keep `app.enableGTKAppId` enabled in `src-tauri/tauri.conf.json`. Match the identifier `com.entreprenr.notolith` to the desktop filename stem in `src-tauri/src/desktop.rs`. Set the window icon from `icons/128x128.png` and use `StartupWMClass=Notolith`.
+- Run the packaged image with a disposable home and isolated XDG directories. Under `XDG_DATA_HOME` (default `~/.local/share`), validate `applications/com.entreprenr.notolith.desktop` with `desktop-file-validate`. Check that `Exec` launches the image and `Icon` points to the absolute path of `icons/hicolor/128x128/apps/com.entreprenr.notolith.png`. Test same-version repairs, moves and upgrades. An older version must leave a newer launcher intact.
+- Test the Linux data move with two AppImages using the same disposable profile. Seed the previous build with a library, earmark and theme. After upgrading and restarting, verify `notolith/` contains the migrated data and WebKit leaves the old `com.entreprenr.notolith/` directory absent on a clean migration. Keep the GTK ID and desktop filename unchanged.
+- On X11, run `xprop WM_CLASS _GTK_APPLICATION_ID _NET_WM_ICON` and select the visible window. Verify the class, GTK ID and 128×128 icon. Check the launcher and running window together in GNOME Shell when available. Distinguish Xvfb checks from visual verification on Wayland.
+
+## Release checks
 
 1. Run the checks in README.md. Verify the Linux AppImage, Windows installer and macOS DMG on their target systems.
 2. For a draft release, inspect latest.json. Check each platform and architecture, version-specific HTTPS URL and signature against the corresponding uploaded package. Keep private signing material in release secrets.
