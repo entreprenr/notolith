@@ -35,8 +35,22 @@ fn storage(app: &AppHandle) -> Result<PathBuf> {
     fs::create_dir_all(&folder).map_err(message)?;
     Ok(folder)
 }
+fn cache(app: &AppHandle) -> Result<PathBuf> {
+    let directory = app.path().cache_dir().map_err(message)?.join("notolith");
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder
+        .recursive(true)
+        .create(&directory)
+        .map_err(message)?;
+    Ok(directory)
+}
 fn database(app: &AppHandle, root: &str) -> Result<PathBuf> {
-    Ok(storage(app)?.join(format!("{}.sqlite", blake3::hash(root.as_bytes()).to_hex())))
+    Ok(cache(app)?.join(format!("{}.sqlite", blake3::hash(root.as_bytes()).to_hex())))
 }
 impl Desk {
     fn with_library<T>(&self, root: &str, work: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
@@ -69,6 +83,10 @@ async fn configure(app: AppHandle, remove: Option<String>) -> Result<Vec<String>
             .canonicalize()
             .map_err(message)?
             .starts_with(&path)
+            || cache(&app)?
+                .canonicalize()
+                .map_err(message)?
+                .starts_with(&path)
             || settings::directory(&app)?
                 .canonicalize()
                 .map_err(message)?

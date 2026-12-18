@@ -44,3 +44,9 @@ Verified on Linux with 10 Rust, 14 Vitest and 14 Playwright tests. An upgrade fr
 - [x] Move the profile before creating the WebKit window and keep GTK identity unchanged.
 - [x] Test fresh starts, repeat migration, destination conflicts and SQLite sidecars. Update the project skills.
 - [x] Verified the AppImage upgrade and restart on an isolated XDG profile. The original directory identity, library settings, recovery data, Codex state, server launcher, search index and GTK ID were preserved. All 41 tests and three skill validations passed.
+
+## Linux cache separation
+
+- [x] Route search indexes and WebKit caches to the XDG cache directory. Retire the completed profile, registry and browser migrations.
+- [x] Update the desk, library and release skills.
+- [x] Verified cache recreation with the packaged AppImage and an isolated XDG profile. Full-text search, settings, drafts and recovery data survived a cache reset. All 40 tests and three skill validations passed.

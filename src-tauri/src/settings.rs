@@ -38,19 +38,10 @@ fn write(path: &Path, value: &impl Serialize, previous: Option<&str>) -> Result<
 
 pub fn registry(app: &AppHandle) -> Result<PathBuf> {
     let path = directory(app)?.join("libraries.json");
-    migrate_registry(&path, &storage(app)?.join("libraries.json"))?;
-    Ok(path)
-}
-
-fn migrate_registry(path: &Path, legacy: &Path) -> Result<()> {
     if !path.try_exists().map_err(message)? {
-        let roots: Vec<String> = match read(legacy)? {
-            Some(text) => parse(legacy, &text)?,
-            None => vec![],
-        };
-        write(path, &roots, None)?;
+        write(&path, &Vec::<String>::new(), None)?;
     }
-    Ok(())
+    Ok(path)
 }
 
 pub fn libraries(path: &Path) -> Result<Vec<String>> {
@@ -132,16 +123,13 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
-    fn migrates_registry_only_once_and_keeps_removals() {
+    fn registry_keeps_removals_and_rejects_stale_changes() {
         let folder = tempdir().unwrap();
-        let legacy = folder.path().join("old.json");
         let path = folder.path().join("libraries.json");
-        fs::write(&legacy, r#"["/Work","/Personal"]"#).unwrap();
-        migrate_registry(&path, &legacy).unwrap();
+        fs::write(&path, r#"["/Work","/Personal"]"#).unwrap();
         let roots = libraries(&path).unwrap();
         assert_eq!(roots, ["/Work", "/Personal"]);
         update_libraries(&path, &roots, &[]).unwrap();
-        migrate_registry(&path, &legacy).unwrap();
         assert!(libraries(&path).unwrap().is_empty());
         assert!(update_libraries(&path, &roots, &roots).is_err());
     }

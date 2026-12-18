@@ -57,12 +57,12 @@ test.beforeEach(async ({ page }) => {
         case 'provider':
           if (action === 'login') return 'test@example.org'
           if (action === 'ask') {
-            localStorage.setItem('prompt', prompt)
+            sessionStorage.setItem('prompt', prompt)
             return 'A test response'
           }
           return ''
         case 'recover':
-          localStorage.setItem('recovered', text)
+          sessionStorage.setItem('recovered', text)
           return 'draft.md'
         case 'attachment':
           return new TextEncoder().encode('<html>literal</html>')
@@ -178,7 +178,7 @@ test('external change before autosave pauses writes and protects the discarded d
   await expect(warning.getByRole('alert')).toContainText('File changed on disk')
   await page.getByText('Use version on disk').click()
   await expect(page.locator('.prose')).toHaveText('another edit')
-  expect(await page.evaluate(() => localStorage.getItem('recovered'))).toContain('new edits')
+  expect(await page.evaluate(() => sessionStorage.getItem('recovered'))).toContain('new edits')
 })
 test('pin, clip and remove history independently', async ({ page }) => {
   await page.locator('[data-path="Z.md"]').click({ button: 'right' })
@@ -269,7 +269,7 @@ test('assistant requires both a connection and per-library permission', async ({
   await page.getByLabel('Message', { exact: true }).fill('Personal')
   await page.keyboard.press('Enter')
   await expect(page.locator('.reply')).toContainText('A test response')
-  const prompt = await page.evaluate(() => localStorage.getItem('prompt'))
+  const prompt = await page.evaluate(() => sessionStorage.getItem('prompt'))
   expect(prompt).toContain('Private.md')
   expect(prompt).not.toContain('A.md')
   await page.keyboard.press('Control+Shift+o')
@@ -277,41 +277,22 @@ test('assistant requires both a connection and per-library permission', async ({
   await expect(page.locator('.reply')).toHaveCount(0)
 })
 
-test('imports browser settings, other libraries and pending edits once', async ({ page }) => {
+test('loads JSON settings and restores pending edits when switching libraries', async ({ page }) => {
   await page.evaluate(() => {
-    sessionStorage.clear()
-    localStorage.setItem('general', JSON.stringify({ automatic: false, language: 'de' }))
-    localStorage.setItem('preferences:/Notes', JSON.stringify({ mode: 'dark', links: [] }))
-    localStorage.setItem('preferences:/Other', JSON.stringify({ theme: 'medieval' }))
-    localStorage.setItem('last', '/Other')
-    localStorage.setItem('codex', '1')
-    localStorage.setItem('release', JSON.stringify({ version: '0.1', tag: 'v0.1', time: 1 }))
-    localStorage.setItem(
-      'drafts:/Notes',
-      JSON.stringify({ 'Z.md': { base: 'Last page.', text: 'Restored' } }),
-    )
-    localStorage.setItem('unrelated', 'kept')
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.general = { automatic: false, language: 'de' }
+    settings.value.preferences = { '/Notes': { mode: 'dark' }, '/Other': { theme: 'medieval' } }
+    settings.value.lastLibrary = '/Other'
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+    const drafts = JSON.parse(sessionStorage.getItem('drafts')!)
+    drafts.value = { '/Notes': { 'Z.md': { base: 'Last page.', text: 'Restored' } } }
+    sessionStorage.setItem('drafts', JSON.stringify(drafts))
+    localStorage.setItem('last', '/Notes')
   })
   await page.reload()
   await expect(page.locator('.noteTitle')).toHaveText('Private')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'medieval')
   await expect(page.locator('html')).toHaveAttribute('lang', 'de')
-  const migrated = await page.evaluate(() => ({
-    settings: JSON.parse(sessionStorage.getItem('settings')!).value,
-    drafts: JSON.parse(sessionStorage.getItem('drafts')!).value,
-    keys: Object.keys(localStorage),
-  }))
-  expect(migrated.settings).toMatchObject({
-    general: { automatic: false, language: 'de' },
-    preferences: { '/Notes': { mode: 'dark', links: [] } },
-    codex: true,
-    release: { tag: 'v0.1' },
-  })
-  expect(migrated.drafts['/Notes']['Z.md'].text).toBe('Restored')
-  expect(migrated.keys).toEqual(['unrelated'])
-  await page.evaluate(() => localStorage.setItem('last', '/Notes'))
-  await page.reload()
-  await expect(page.locator('.noteTitle')).toHaveText('Private')
   await page.keyboard.press('Control+Shift+o')
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
   await expect
@@ -323,31 +304,27 @@ test('imports browser settings, other libraries and pending edits once', async (
   expect(await page.evaluate(() => localStorage.getItem('last'))).toBe('/Notes')
 })
 
-test('failed migration keeps the original data and allows retry', async ({ page }) => {
+test('failed settings creation allows retry', async ({ page }) => {
   await page.evaluate(() => {
     sessionStorage.clear()
     sessionStorage.setItem('failWrite', 'settings')
-    localStorage.setItem('last', '/Other')
   })
   await page.reload()
   await expect(page.getByRole('alert')).toContainText('Disk full')
-  expect(await page.evaluate(() => localStorage.getItem('last'))).toBe('/Other')
   await page.evaluate(() => sessionStorage.removeItem('failWrite'))
   await page.getByRole('button', { name: 'Retry' }).click()
-  await expect(page.locator('.noteTitle')).toHaveText('Private')
-  expect(await page.evaluate(() => localStorage.getItem('last'))).toBeNull()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.lastLibrary),
+  ).toBe('/Notes')
 })
 
-test('invalid settings are reported without replacing them with older browser data', async ({
-  page,
-}) => {
+test('invalid settings are reported without overwriting the file', async ({ page }) => {
   const malformed = JSON.stringify({ revision: '1', value: { general: null } })
   await page.evaluate((malformed) => {
     sessionStorage.setItem('settings', malformed)
-    localStorage.setItem('last', '/Other')
   }, malformed)
   await page.reload()
   await expect(page.getByRole('alert')).toContainText('Invalid settings.json')
   expect(await page.evaluate(() => sessionStorage.getItem('settings'))).toBe(malformed)
-  expect(await page.evaluate(() => localStorage.getItem('last'))).toBe('/Other')
 })

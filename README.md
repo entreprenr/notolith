@@ -54,20 +54,21 @@ Set `CHROME_PATH` to an existing Chrome executable to use that instead of downlo
 
 Notes are UTF-8 Markdown files. Keep attachments in the top-level `Attachments` folder. Folder chips come from paths. Adding a manual tag or property writes YAML front matter. The library contains no Notolith database.
 
-On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME` and `XDG_DATA_HOME` directories take precedence over `~/.config` and `~/.local/share`.
+On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` directories override `~/.config`, `~/.local/share` and `~/.cache` respectively.
 
 | File | Contents |
 | --- | --- |
 | `~/.config/notolith/settings.json` | General settings, shortcuts, last library, update information and per-library preferences including reading positions, earmarks and assistant history |
 | `~/.config/notolith/libraries.json` | Ordered list of library folders |
 | `~/.local/share/notolith/drafts.json` | Pending Markdown edits and their original text, grouped by library and file |
-| `~/.local/share/notolith/*.sqlite` | Rebuildable SQLite full-text search indexes, one per library |
+| `~/.cache/notolith/*.sqlite` | Rebuildable SQLite full-text search indexes, one per library |
+| `~/.cache/notolith/WebKitCache/` and `~/.cache/notolith/CacheStorage/` | WebKit caches |
 
-On Linux, Notolith automatically moves `~/.local/share/com.entreprenr.notolith/` to `~/.local/share/notolith/` before opening WebKit. This includes the browser profile, recovery copies, Codex state and local server launchers. If both folders exist, the app moves missing top-level entries and leaves conflicting originals in the old folder. Review any remaining files before removing them. The GNOME application ID stays `com.entreprenr.notolith`.
+Close Notolith before clearing `~/.cache/notolith/`. On restart, Notolith recreates the WebKit caches and rebuilds each library’s search index when it scans the library. Indexes contain searchable note text. WebKit shares a base directory for persistent data and cache files, so the two cache entries under `~/.local/share/notolith/` are symbolic links. Cookies, drafts, recovery copies, Codex state and server launchers remain in the data directory.
 
 Close Notolith before editing JSON by hand. These files can contain private information. The app writes them atomically with owner-only permissions on creation. Credentials stay in the OS credential store. Recovery copies remain Markdown files in the app data directory.
 
-On first launch after upgrading, Notolith imports the old webview settings and drafts automatically. Each JSON file takes precedence once it exists. Notolith removes the corresponding browser keys only after saving the file successfully. It copies the old app data `libraries.json` into the configuration directory and leaves the original as a backup.
+Missing configuration files start with defaults. Notolith reads settings and drafts from JSON only. It ignores old browser settings and the former library registry backup.
 
 Removing a library leaves its folder intact. Private local data can remain after removal. A relocated library root is treated as a new location.
 

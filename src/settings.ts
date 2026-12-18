@@ -83,27 +83,6 @@ function validateDrafts(value: Record<string, Drafts>) {
   }
 }
 
-function legacyValue(key: string) {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? '')
-  } catch {
-    throw Error('Invalid localStorage entry: ' + key)
-  }
-}
-
-function legacySettings(keys: string[]): Settings {
-  const settings = defaultSettings()
-  for (const key of keys) {
-    if (key === 'general') settings.general = legacyValue(key)
-    if (key === 'last') settings.lastLibrary = localStorage.getItem(key) ?? ''
-    if (key === 'codex') settings.codex = localStorage.getItem(key) === '1'
-    if (key === 'release') settings.release = legacyValue(key)
-    if (key.startsWith('preferences:'))
-      settings.preferences[key.slice('preferences:'.length)] = legacyValue(key)
-  }
-  return settings
-}
-
 type Stored<T> = { value: T; revision: string }
 
 export class JsonFile<T> {
@@ -117,11 +96,7 @@ export class JsonFile<T> {
     public value: T,
   ) {}
 
-  async load(
-    validate: (value: T) => void,
-    migrate: (keys: string[]) => T,
-    matches: (key: string) => boolean,
-  ) {
+  async load(validate: (value: T) => void) {
     const stored = await invoke<Stored<T> | null>('load_document', { document: this.document })
     if (stored) {
       validate(stored.value)
@@ -129,13 +104,8 @@ export class JsonFile<T> {
       this.revision = stored.revision
       return
     }
-    const keys = Object.keys(localStorage).filter(matches)
-    const imported = migrate(keys)
-    validate(imported)
-    this.value = imported
     this.dirty = true
     await this.flush()
-    for (const key of keys) localStorage.removeItem(key)
   }
 
   changed(report: (error: unknown) => void) {
@@ -177,14 +147,6 @@ export const settings = new JsonFile('settings', defaultSettings())
 export const draftsFile = new JsonFile<Record<string, Drafts>>('drafts', {})
 
 export async function loadSettings() {
-  await settings.load(
-    validateSettings,
-    legacySettings,
-    (key) => ['general', 'last', 'codex', 'release'].includes(key) || key.startsWith('preferences:'),
-  )
-  await draftsFile.load(
-    validateDrafts,
-    (keys) => Object.fromEntries(keys.map((key) => [key.slice('drafts:'.length), legacyValue(key)])),
-    (key) => key.startsWith('drafts:'),
-  )
+  await settings.load(validateSettings)
+  await draftsFile.load(validateDrafts)
 }
