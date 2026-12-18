@@ -180,13 +180,15 @@ article + article {
   margin: 0 0 20px;
   color: var(--subtle, #627962);
 }
-h1 {
+h1,
+.source-h1 {
   font: normal clamp(23px, 2vw, 28px)/1.12 Georgia;
   margin: 0 0 10px;
   letter-spacing: -0.8px;
   color: var(--strong, #24382f);
 }
-h2 {
+h2,
+.source-h2 {
   font: normal 1.27em Georgia;
   margin: 1.35em 0 0.55em;
   color: var(--strong, #273e32);
@@ -941,7 +943,8 @@ header button,
   .eyebrow {
     margin-bottom: 12px;
   }
-  h1 {
+  h1,
+  .source-h1 {
     font-size: 24px;
   }
   .ask {
@@ -2270,11 +2273,6 @@ main.browsing #fileBar {
   overflow: hidden;
   outline: none;
 }
-.noteBody:focus-within {
-  box-shadow: -2px 0 0 var(--accent, #416848);
-  padding-left: 10px;
-  margin-left: -12px;
-}
 .bodyEditor::placeholder {
   color: var(--secondary, #65756c);
   opacity: 0.85;
@@ -3199,7 +3197,8 @@ h1 [role='alert']:not(:empty) {
     letter-spacing: 0.11em;
     margin: 0 max(33px, 8%) clamp(8px, 1.8cqh, 19px) 0;
   }
-  html[data-theme='medieval'] .paper h1 {
+  html[data-theme='medieval'] .paper h1,
+  html[data-theme='medieval'] .paper .source-h1 {
     color: var(--titleInk);
     font: 700 clamp(25px, 3cqw, 28px)/1.04 var(--folio);
     letter-spacing: -0.025em;
@@ -3212,7 +3211,8 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] .titleField {
     outline-color: var(--focus);
   }
-  html[data-theme='medieval'] .paper h2 {
+  html[data-theme='medieval'] .paper h2,
+  html[data-theme='medieval'] .paper .source-h2 {
     color: var(--strong);
     font: 700 clamp(19px, 2cqw, 22px)/1.13 var(--folio);
     margin: 0.75em 0 0.3em;
@@ -3327,10 +3327,12 @@ h1 [role='alert']:not(:empty) {
     html[data-theme='medieval'] #heading {
       font-size: 18px;
     }
-    html[data-theme='medieval'] .paper h1 {
+    html[data-theme='medieval'] .paper h1,
+    html[data-theme='medieval'] .paper .source-h1 {
       font-size: clamp(22px, 5cqw, 26px);
     }
-    html[data-theme='medieval'] .paper h2 {
+    html[data-theme='medieval'] .paper h2,
+    html[data-theme='medieval'] .paper .source-h2 {
       font-size: 19px;
     }
     html[data-theme='medieval'] .paper {
@@ -4200,19 +4202,20 @@ article:has(+ .details) .reading > h1 {
   text-underline-offset: 0.23em;
   text-decoration-color: var(--accent);
 }
-.prose :is(h3, h4, h5, h6) {
+.prose :is(h3, h4, h5, h6, .source-h3, .source-h4, .source-h5, .source-h6) {
+  font-weight: bold;
   margin: 1.2em 0 0.5em;
   color: var(--strong);
   font-size: 1.04em;
   line-height: 1.34;
 }
-.prose :is(h4, h5, h6) {
+.prose :is(h4, h5, h6, .source-h4, .source-h5, .source-h6) {
   font-size: 0.96em;
 }
-.prose h5 {
+.prose :is(h5, .source-h5) {
   font-style: italic;
 }
-.prose h6 {
+.prose :is(h6, .source-h6) {
   color: var(--secondary);
 }
 .detailGroup {
@@ -4491,11 +4494,6 @@ html .sideSheet .paper.clipText {
 .clipText > h1 {
   padding: 0 0 0.48em;
   border-bottom: 1px solid var(--rule, var(--line, #e1dfd3));
-}
-.clipText .noteBody:focus-within {
-  padding: 0;
-  margin: 0;
-  box-shadow: none;
 }
 .clipText input {
   opacity: 1;

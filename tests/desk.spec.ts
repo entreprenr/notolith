@@ -685,3 +685,87 @@ test('invalid settings are reported without overwriting the file', async ({ page
   await expect(page.getByRole('alert')).toContainText('Invalid settings.json')
   expect(await page.evaluate(() => sessionStorage.getItem('settings'))).toBe(malformed)
 })
+
+async function replaceNoteBody(page: Page, lines: string[]) {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.locator('.cm-content').evaluate((editor, text) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', text)
+    editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }))
+  }, lines.join('\n'))
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content')).not.toBeFocused()
+}
+
+test('arrows reach all source lines and keep the entire list editable', async ({ page }) => {
+  const list = ['- first', '  - nested', '- [ ] last']
+  const lines = ['Start', '', '---', '## Heading', ...list, '', 'Created: 2023-05-21', 'Tags: #testing']
+  await replaceNoteBody(page, lines)
+  const paragraph = page.locator('.rendered p').last()
+  await expect.poll(() => paragraph.innerText()).toBe(lines.slice(-2).join('\n'))
+  await page.locator('.rendered p').first().click()
+  await page.keyboard.press('Home')
+  await expect(page.locator('.noteBody')).toHaveCSS('box-shadow', 'none')
+  for (const direction of ['ArrowDown', 'ArrowUp']) {
+    const ordered = direction === 'ArrowDown' ? lines : [...lines].reverse()
+    for (const line of ordered.slice(1)) {
+      await page.keyboard.press(direction)
+      const active = await page.evaluate(() => {
+        const node = window.getSelection()?.focusNode
+        const element = node instanceof Element ? node : node?.parentElement
+        return element?.closest('.cm-line')?.textContent
+      })
+      expect(active, direction + ' to ' + line).toBe(line)
+      if (list.includes(line)) {
+        await expect(page.locator('.rendered ul')).toHaveCount(0)
+        expect(await page.locator('.cm-line').allTextContents()).toEqual(expect.arrayContaining(list))
+      } else await expect(page.locator('.rendered ul').first()).toBeVisible()
+    }
+  }
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.rendered hr')).toBeVisible()
+  await expect(page.locator('.rendered h2')).toHaveText('Heading')
+})
+
+test('heading sizes match the preview while editing in both themes', async ({ page }) => {
+  const headings = Array.from({ length: 6 }, (_, index) => '#'.repeat(index + 1) + ' Heading')
+  await replaceNoteBody(page, headings)
+  for (const theme of ['modern', 'medieval']) {
+    await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme)
+    for (const [index, heading] of headings.entries()) {
+      const preview = page.locator('.rendered h' + (index + 1))
+      const size = await preview.evaluate((element) => getComputedStyle(element).fontSize)
+      await preview.click()
+      await expect(page.locator('.cm-line').first()).toHaveText(heading)
+      await expect(page.locator('.cm-line').first()).toHaveCSS('font-size', size)
+      await page.keyboard.press('Shift+Tab')
+      await expect(preview).toBeVisible()
+    }
+  }
+})
+
+test('wrapped source lines keep the caret column across a short rule', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 })
+  const paragraph = 'Repeated words for a wrapped paragraph. '.repeat(6).trim()
+  await replaceNoteBody(page, [paragraph, '', '---', 'Repeated words'])
+  await expect(page.locator('.rendered p').last()).toHaveText('Repeated words')
+  await page.locator('.rendered p').last().click()
+  await page.keyboard.press('Home')
+  for (let index = 0; index < 6; index++) await page.keyboard.press('ArrowRight')
+  const caret = () =>
+    page.evaluate(() => {
+      const selection = window.getSelection()!
+      const rect = selection.getRangeAt(0).getBoundingClientRect()
+      return { left: rect.left, top: rect.top, offset: selection.focusOffset }
+    })
+  const start = await caret()
+  for (let index = 0; index < 3; index++) await page.keyboard.press('ArrowUp')
+  const lastRow = await caret()
+  expect(lastRow.offset).toBeGreaterThan(paragraph.length / 2)
+  await page.keyboard.press('ArrowUp')
+  expect((await caret()).top).toBeLessThan(lastRow.top)
+  for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowDown')
+  expect((await caret()).offset).toBe(start.offset)
+  expect((await caret()).left).toBeCloseTo(start.left, 0)
+})

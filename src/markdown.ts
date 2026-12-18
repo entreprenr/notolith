@@ -105,7 +105,7 @@ export function renderMarkdown(
         return prefix + marker + index + 'X'
       })
       .join('') + markdown.slice(cursor)
-  const html = marked.parse(source, { async: false })
+  const html = marked.parse(source, { async: false, breaks: true })
   container.innerHTML = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: [
       'h1',

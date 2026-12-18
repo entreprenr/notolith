@@ -2,6 +2,8 @@
 
 Notolith is a Tauri desktop Markdown editor for local folders. Open a folder from **Settings → Libraries**. In landscape, a thin line separates the title from the note body on the left page, and the facing page shows the note's details. In a square or portrait window the details follow the note on a single page. Press **F1** for shortcuts.
 
+Click a note to edit it in place. Up and Down reach every Markdown line, including blank lines and horizontal rules. Headings keep their size when their syntax appears. A list stays in source form while the caret is anywhere inside it. Click outside the note to restore formatting. The preview preserves single line breaks.
+
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.
 
 [Issues](https://github.com/entreprenr/notolith/issues) · [Releases](https://github.com/entreprenr/notolith/releases)

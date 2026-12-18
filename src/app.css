@@ -234,7 +234,8 @@ footer .ask {
   caret-color: currentColor;
   min-height: 3em;
 }
-.cm-editor .cm-line {
+.noteBody .cm-editor .cm-content .cm-line {
+  margin: 0;
   padding: 0;
 }
 .cm-editor .cm-scroller {

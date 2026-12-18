@@ -1,6 +1,13 @@
 import { useLayoutEffect, useRef } from 'react'
-import { EditorView, Decoration, WidgetType, keymap, type DecorationSet } from '@codemirror/view'
-import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
+import {
+  BlockType,
+  EditorView,
+  Decoration,
+  WidgetType,
+  keymap,
+  type DecorationSet,
+} from '@codemirror/view'
+import { EditorSelection, EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
 import { markdown } from '@codemirror/lang-markdown'
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
 import {
@@ -98,6 +105,54 @@ function completions(context: CompletionContext) {
     filter: false,
   }
 }
+
+function moveSourceLine(direction: -1 | 1, extend = false) {
+  return (view: EditorView) => {
+    const { doc, selection } = view.state
+    const cursor = selection.main
+    if (!extend && !cursor.empty) return false
+
+    const line = doc.lineAt(cursor.head)
+    const targetNumber = line.number + direction
+    if (targetNumber < 1 || targetNumber > doc.lines) return false
+
+    const moved = view.moveVertically(cursor, direction === 1)
+    const movedLine = doc.lineAt(moved.head)
+    if (movedLine.number === line.number && moved.head !== cursor.head) return false
+    if (movedLine.number === targetNumber && view.lineBlockAt(moved.head).type === BlockType.Text)
+      return false
+
+    const target = doc.line(targetNumber)
+    const edge = direction === 1 ? target.from : target.to
+    const left = view.contentDOM.getBoundingClientRect().left
+    const column =
+      cursor.goalColumn ?? moved.goalColumn ?? (view.coordsAtPos(cursor.head)?.left ?? left) - left
+    function select(head: number, assoc = 0) {
+      const range = extend
+        ? EditorSelection.range(cursor.anchor, head, column, undefined, assoc)
+        : EditorSelection.cursor(head, assoc, undefined, column)
+      view.dispatch({
+        selection: EditorSelection.create([range]),
+        scrollIntoView: true,
+        userEvent: 'select',
+      })
+    }
+
+    // Reveal the source before measuring the first or last visual row of the destination.
+    select(edge)
+    const row = view.coordsAtPos(edge)
+    if (row && target.length) {
+      const position = view.posAndSideAtCoords({
+        x: left + column,
+        y: (row.top + row.bottom) / 2,
+      })
+      if (position && position.pos !== edge && position.pos >= target.from && position.pos <= target.to)
+        select(position.pos, position.assoc)
+    }
+    return true
+  }
+}
+
 class Preview extends WidgetType {
   constructor(
     readonly source: string,
@@ -170,7 +225,11 @@ function previews(path: string) {
       offset += token.raw.length
       const end = start + token.raw.replace(/\n+$/, '').length
       if (!focused || line.from > end || line.to < start) preview(start, end)
-      else if (token.type === 'paragraph' || token.type === 'list') {
+      else if (token.type === 'heading') {
+        const heading = Decoration.line({ class: 'source-h' + token.depth })
+        for (let position = start; position <= end; position = state.doc.lineAt(position).to + 1)
+          decorations.push(heading.range(position))
+      } else if (token.type === 'paragraph') {
         preview(start, line.from - 1)
         preview(line.to + 1, end)
       }
@@ -180,7 +239,11 @@ function previews(path: string) {
   return StateField.define<DecorationSet>({
     create: build,
     update(value, transaction) {
-      let changed = transaction.docChanged || transaction.selection
+      const { doc, selection } = transaction.startState
+      let changed =
+        transaction.docChanged ||
+        (transaction.selection &&
+          doc.lineAt(selection.main.head).number !== doc.lineAt(transaction.selection.main.head).number)
       for (const effect of transaction.effects) {
         if (effect.is(focusChange)) {
           focused = effect.value
@@ -213,7 +276,13 @@ export function Editor({ note }: { note: Note }) {
         previews(note.path),
         EditorView.contentAttributes.of({ 'aria-label': t('Note') }),
         autocompletion({ override: [completions], activateOnTypingDelay: 80 }),
-        keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([
+          ...completionKeymap,
+          { key: 'ArrowUp', run: moveSourceLine(-1), shift: moveSourceLine(-1, true) },
+          { key: 'ArrowDown', run: moveSourceLine(1), shift: moveSourceLine(1, true) },
+          ...defaultKeymap,
+          ...historyKeymap,
+        ]),
         EditorView.inputHandler.of((view, from, to, text) => {
           if (text !== '[' || from === to) return false
           view.dispatch({
