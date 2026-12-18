@@ -1,6 +1,8 @@
 export const german: Record<string, string> = {
   Active: 'Aktiv',
   'Close without saving settings?': 'Schließen, ohne die Einstellungen zu speichern?',
+  'Could not save library order.': 'Reihenfolge der Bibliotheken konnte nicht gespeichert werden.',
+  'Library list changed on disk': 'Die Liste der Bibliotheken wurde auf dem Datenträger geändert',
   'Could not load settings': 'Einstellungen konnten nicht geladen werden',
   'Add folder': 'Ordner hinzufügen',
   'Add library': 'Bibliothek hinzufügen',

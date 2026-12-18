@@ -336,6 +336,7 @@ fn main() {
             settings::load_document,
             settings::save_document,
             libraries,
+            settings::reorder_libraries,
             configure,
             scan,
             deletion_inventory,

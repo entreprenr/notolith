@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { JsonFile, loadSettings, settings } from './settingsStorage'
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => false }))
 
 beforeEach(() => {
   vi.stubGlobal('window', globalThis)
@@ -98,4 +98,29 @@ it('debounces recovery writes and saves the latest text during continuous typing
     value: { text: 'closing' },
     expected: 'saved',
   })
+})
+
+it('serializes library moves against the last saved order and drains them before closing', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  const { patch, reorderLibraries, state, flush } = await import('./store')
+  const roots = ['/Notes', '/Archive', '/Other']
+  const first = ['/Archive', '/Notes', '/Other']
+  const second = ['/Other', '/Archive', '/Notes']
+  patch({ roots, root: '/Notes', active: 'A.md' })
+  let finish: () => void
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  vi.mocked(invoke).mockReturnValueOnce(pending).mockResolvedValueOnce(undefined)
+  const moving = reorderLibraries(first)
+  const movingAgain = reorderLibraries(second)
+  const closing = flush()
+  await Promise.resolve()
+  expect(invoke).toHaveBeenCalledExactlyOnceWith('reorder_libraries', { roots, order: first })
+  expect(state().roots).toEqual(roots)
+  finish!()
+  await closing
+  expect(invoke).toHaveBeenLastCalledWith('reorder_libraries', { roots: first, order: second })
+  expect(state()).toMatchObject({ roots: second, root: '/Notes', active: 'A.md' })
+  await Promise.all([moving, movingAgain])
 })

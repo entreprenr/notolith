@@ -30,6 +30,9 @@ test.beforeEach(async ({ page }) => {
       },
       '/Other': { 'Private.md': 'Personal library.' },
     }
+    if (sessionStorage.getItem('thirdLibrary')) libraries['/Archive'] = { 'Archived.md': 'Old notes.' }
+    const libraryOrder = () =>
+      JSON.parse(sessionStorage.getItem('libraryOrder') ?? 'null') ?? Object.keys(libraries)
     if (sessionStorage.getItem('largeLibrary')) {
       for (let index = 0; index < 250; index++)
         libraries['/Notes']['Folder/Item' + index + '.md'] = 'Notes for [[Z]] and [[Plan]]'
@@ -74,7 +77,13 @@ test.beforeEach(async ({ page }) => {
           return revision
         }
         case 'libraries':
-          return Object.keys(libraries)
+          return libraryOrder()
+        case 'reorder_libraries':
+          if (sessionStorage.getItem('failWrite') === 'libraries') throw Error('Disk full')
+          if (JSON.stringify(parameters.roots) !== JSON.stringify(libraryOrder()))
+            throw Error('Library list changed on disk')
+          sessionStorage.setItem('libraryOrder', JSON.stringify(parameters.order))
+          return
         case 'deletion_inventory':
           return { notes: 2, folders: 1, others: 3, revision: 'full' }
         case 'scan':
@@ -1001,6 +1010,79 @@ async function previewReorder(source: Locator, destination: Locator, name: strin
   await expect(preview.locator('svg')).toHaveCount(0)
   await expect(destination).toHaveAttribute('data-drop', /before|after/)
 }
+
+test('library order persists across all pickers and shortcuts without changing the open note', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('thirdLibrary', 'yes'))
+  await page.reload()
+  await page.locator('nav [data-path="Z.md"]').click()
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Libraries' }).click()
+  const rows = page.locator('.orderedSetting b')
+  const notes = page.getByRole('group', { name: 'Notes' })
+  const archive = page.getByRole('group', { name: 'Archive' })
+  await expect(notes.getByTitle('Move up')).toBeDisabled()
+  await expect(archive.getByTitle('Move down')).toBeDisabled()
+  await notes.getByTitle('Move down').click()
+  await expect(rows).toHaveText(['Other', 'Notes', 'Archive'])
+  await notes.getByTitle('Move up').click()
+  await expect(rows).toHaveText(['Notes', 'Other', 'Archive'])
+  await previewReorder(notes, archive, 'Notes')
+  await page.mouse.up()
+  await expect(rows).toHaveText(['Other', 'Archive', 'Notes'])
+  await archive.getByTitle('Move up').click()
+  const order = ['Archive', 'Other', 'Notes']
+  await expect(rows).toHaveText(order)
+  await expect(notes.locator('.badge')).toHaveText('Active')
+  await expect(notes.locator('.copyable')).toHaveText('/Notes')
+  await archive.getByRole('button', { name: 'Remove' }).click()
+  await archive.getByRole('button', { name: 'Cancel' }).click()
+  await expect(archive.getByRole('button', { name: 'Open' })).toBeVisible()
+
+  for (const tab of ['Links', 'Properties', 'Themes', 'MCP servers']) {
+    await page.getByRole('tab', { name: tab }).click()
+    const library = page.getByRole('combobox', { name: 'Library', exact: true })
+    await expect(library).toHaveValue('/Notes')
+    await library.click()
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(order)
+    await page.keyboard.press('Escape')
+  }
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  const switcher = page.getByRole('combobox', { name: 'Switch library' })
+  await expect(switcher).toHaveValue('/Notes')
+  await switcher.click()
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(order)
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await expect(switcher).toHaveValue('/Notes')
+  await page.keyboard.press('ControlOrMeta+o')
+  await expect(page.getByRole('dialog').getByRole('button')).toHaveText(order)
+  await page.keyboard.press('Escape')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Archived')
+})
+
+test('a failed library reorder leaves the saved order intact and can be retried', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('failWrite', 'libraries'))
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Libraries' }).click()
+  const rows = page.locator('.orderedSetting b')
+  const move = page.getByRole('group', { name: 'Other' }).getByTitle('Move up')
+  await move.click()
+  await expect(page.getByRole('alert')).toContainText('Disk full')
+  await expect(rows).toHaveText(['Notes', 'Other'])
+  await page.evaluate(() => sessionStorage.removeItem('failWrite'))
+  await move.click()
+  await expect(rows).toHaveText(['Other', 'Notes'])
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Switch library' }).locator('option')).toHaveText([
+    'Other',
+    'Notes',
+  ])
+})
 
 test('link buttons and drag handles reorder sidebar destinations and persist across reloads', async ({
   page,

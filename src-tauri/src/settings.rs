@@ -57,6 +57,22 @@ pub fn update_libraries(path: &Path, roots: &[String], updated: &[String]) -> Re
     Ok(())
 }
 
+fn save_library_order(path: &Path, roots: &[String], order: &[String]) -> Result<()> {
+    let mut existing = roots.to_vec();
+    let mut proposed = order.to_vec();
+    existing.sort_unstable();
+    proposed.sort_unstable();
+    if existing != proposed {
+        return Err("Invalid library order".into());
+    }
+    update_libraries(path, roots, order)
+}
+
+#[tauri::command]
+pub fn reorder_libraries(app: AppHandle, roots: Vec<String>, order: Vec<String>) -> Result<()> {
+    save_library_order(&registry(&app)?, &roots, &order)
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Document {
@@ -132,6 +148,28 @@ mod tests {
         update_libraries(&path, &roots, &[]).unwrap();
         assert!(libraries(&path).unwrap().is_empty());
         assert!(update_libraries(&path, &roots, &roots).is_err());
+    }
+
+    #[test]
+    fn library_order_only_allows_existing_paths_and_rejects_stale_changes() {
+        let folder = tempdir().unwrap();
+        let path = folder.path().join("libraries.json");
+        let roots = vec![String::from("/Work/Notes"), String::from("/Home/Notes")];
+        let order = vec![roots[1].clone(), roots[0].clone()];
+        assert!(save_library_order(&path, &roots, &order).is_err());
+        write(&path, &roots, None).unwrap();
+        save_library_order(&path, &roots, &order).unwrap();
+        assert_eq!(libraries(&path).unwrap(), order);
+        assert!(save_library_order(&path, &roots, &roots).is_err());
+        assert!(save_library_order(&path, &order, &roots[..1]).is_err());
+        let duplicate = vec![roots[0].clone(), roots[0].clone()];
+        assert!(save_library_order(&path, &order, &duplicate).is_err());
+        let replacement = vec![roots[0].clone(), String::from("/Unregistered")];
+        assert!(save_library_order(&path, &order, &replacement).is_err());
+        assert_eq!(libraries(&path).unwrap(), order);
+        fs::write(&path, "{broken").unwrap();
+        assert!(save_library_order(&path, &order, &roots).is_err());
+        assert_eq!(fs::read_to_string(path).unwrap(), "{broken");
     }
 
     #[test]

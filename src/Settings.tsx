@@ -23,6 +23,7 @@ import {
   general,
   preference,
   preferences,
+  reorderLibraries,
   switchLibrary,
   t,
   useDesk,
@@ -99,11 +100,13 @@ function settingAt(x: number, y: number) {
   return row ? Number(row.dataset.index) : null
 }
 
-function OrderedFields<Item extends string | { name: string; url: string }>({
+function OrderedSettings<Item>({
   items,
+  describe,
   onChange,
 }: {
   items: Item[]
+  describe: (item: Item) => { name: string; detail?: string; actions?: React.ReactNode }
   onChange: (items: Item[]) => void
 }) {
   const [dragged, setDragged] = useState<number | null>(null)
@@ -163,7 +166,7 @@ function OrderedFields<Item extends string | { name: string; url: string }>({
   }
 
   return items.map((item, index) => {
-    const name = typeof item === 'string' ? item : item.name
+    const { name, detail, actions } = describe(item)
     return (
       <div
         key={typeof item === 'string' ? item : index}
@@ -211,7 +214,7 @@ function OrderedFields<Item extends string | { name: string; url: string }>({
         )}
         <div className="detail">
           <b>{name}</b>
-          {typeof item !== 'string' && <div className="copyable">{item.url}</div>}
+          {detail && <div className="copyable">{detail}</div>}
         </div>
         <button title={t('Move up')} disabled={index === 0} onClick={() => move(index, index - 1)}>
           <ArrowUp />
@@ -223,15 +226,78 @@ function OrderedFields<Item extends string | { name: string; url: string }>({
         >
           <ArrowDown />
         </button>
-        <button
-          className="remove"
-          onClick={() => onChange(items.filter((_, position) => position !== index))}
-        >
-          {t('Remove')}
-        </button>
+        {actions ?? (
+          <button
+            className="remove"
+            onClick={() => onChange(items.filter((_, position) => position !== index))}
+          >
+            {t('Remove')}
+          </button>
+        )}
       </div>
     )
   })
+}
+
+function Libraries({ roots, root }: { roots: string[]; root: string }) {
+  const [remove, setRemove] = useState('')
+  const [error, setError] = useState('')
+
+  async function reorder(order: string[]) {
+    try {
+      await reorderLibraries(order)
+      setError('')
+    } catch (error) {
+      setError(t('Could not save library order.') + ' ' + t(String(error)))
+    }
+  }
+
+  function actions(path: string) {
+    return (
+      <>
+        {root === path ? (
+          <span className="badge">{t('Active')}</span>
+        ) : (
+          <button onClick={() => void switchLibrary(path)}>{t('Open')}</button>
+        )}
+        {remove === path ? (
+          <>
+            <button autoFocus onClick={() => setRemove('')}>
+              {t('Cancel')}
+            </button>
+            <button
+              className="danger"
+              onClick={() => {
+                void configure(path)
+                setRemove('')
+              }}
+            >
+              {t('Confirm removal')}
+            </button>
+          </>
+        ) : (
+          <button className="remove" onClick={() => setRemove(path)}>
+            {t('Remove')}
+          </button>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      <OrderedSettings
+        items={roots}
+        describe={(path) => ({ name: name(path), detail: path, actions: actions(path) })}
+        onChange={reorder}
+      />
+      <button className="primary" onClick={() => void configure()}>
+        <Plus />
+        {t('Add library')}
+      </button>
+    </>
+  )
 }
 
 function Fields({ root, links }: { root: string; links: boolean }) {
@@ -266,10 +332,15 @@ function Fields({ root, links }: { root: string; links: boolean }) {
   return (
     <>
       {links ? (
-        <OrderedFields items={prefs.links} onChange={(links) => preference({ links }, root)} />
+        <OrderedSettings
+          items={prefs.links}
+          describe={({ name, url }) => ({ name, detail: url })}
+          onChange={(links) => preference({ links }, root)}
+        />
       ) : (
-        <OrderedFields
+        <OrderedSettings
           items={prefs.properties}
+          describe={(name) => ({ name })}
           onChange={(properties) => preference({ properties }, root)}
         />
       )}
@@ -387,13 +458,11 @@ export function Help() {
 export function Settings({ initial = 'General' }: { initial?: string }) {
   const { roots, root, general: settings } = useDesk()
   const [tab, setTab] = useState(initial),
-    [scope, setScope] = useState(root),
-    [remove, setRemove] = useState('')
+    [scope, setScope] = useState(root)
   useLayoutEffect(() => {
     document.querySelector<HTMLButtonElement>('#prefTabs [aria-selected=true]')?.focus()
     document.getElementById('prefContent')?.scrollTo(0, 0)
     setScope(root)
-    setRemove('')
   }, [tab, root])
   const scoped = ['Links', 'Properties', 'Themes', 'MCP servers'].includes(tab)
   return (
@@ -465,47 +534,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
               <Updates />
             </>
           )}
-          {tab === 'Libraries' && (
-            <>
-              {roots.map((path) => (
-                <div className="prefRow" key={path}>
-                  <div className="detail">
-                    <b>{name(path)}</b>
-                    <p className="copyable">{path}</p>
-                  </div>
-                  {root === path ? (
-                    <span className="badge">{t('Active')}</span>
-                  ) : (
-                    <button onClick={() => void switchLibrary(path)}>{t('Open')}</button>
-                  )}
-                  {remove === path ? (
-                    <>
-                      <button autoFocus onClick={() => setRemove('')}>
-                        {t('Cancel')}
-                      </button>
-                      <button
-                        className="danger"
-                        onClick={() => {
-                          void configure(path)
-                          setRemove('')
-                        }}
-                      >
-                        {t('Confirm removal')}
-                      </button>
-                    </>
-                  ) : (
-                    <button className="remove" onClick={() => setRemove(path)}>
-                      {t('Remove')}
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button className="primary" onClick={() => void configure()}>
-                <Plus />
-                {t('Add library')}
-              </button>
-            </>
-          )}
+          {tab === 'Libraries' && <Libraries roots={roots} root={root} />}
           {tab === 'Keyboard shortcuts' && <Keys />}
           {tab === 'AI integration' && <Integration />}
           {(scoped || tab === 'AI integration') && !roots.length && (

@@ -385,6 +385,12 @@ export async function switchLibrary(root: string) {
   })
   await flush()
 }
+export function reorderLibraries(order: string[]) {
+  return serial(async () => {
+    await invoke('reorder_libraries', { roots: state().roots, order })
+    patch({ roots: order })
+  })
+}
 export async function configure(remove?: string) {
   await flush()
   const roots = await invoke<string[]>('configure', { remove: remove ?? null })

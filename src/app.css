@@ -231,7 +231,10 @@ label .dropdown {
 .dropdown + .orderedSetting {
   margin-top: 16px;
 }
-.orderedSetting:has(+ .prefForm) {
+.orderedSetting + .primary {
+  margin-top: 12px;
+}
+.orderedSetting:has(+ .prefForm, + .primary) {
   border-bottom: 1px solid var(--line, #e0e3d9);
 }
 #prefContent .prefRow {
