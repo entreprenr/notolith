@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 import { memo, useEffect, useLayoutEffect, useRef, useState, Fragment, useMemo } from 'react'
-import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, X } from 'lucide-react'
+import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, Trash2, X } from 'lucide-react'
 import { Editor } from './Editor'
 import { headings, label, references } from './links'
 import {
@@ -434,6 +434,7 @@ function Title({ path }: { path: string }) {
   )
 }
 export function Sheet({ note }: { note?: Note }) {
+  const canClear = useDesk((store) => store.prefs.history.length > 0 || store.assistantAction === 'ask')
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (note) body.current?.replaceChildren(renderMarkdown(note.body, note.path))
@@ -453,6 +454,16 @@ export function Sheet({ note }: { note?: Note }) {
       </svg>
       <div className="sheetBar">
         {t(note ? 'Read-only' : 'Conversation')}
+        {!note && (
+          <button
+            aria-label={t('Clear chat')}
+            title={t('Clear chat')}
+            disabled={!canClear}
+            onClick={() => dialog('clearChat')}
+          >
+            <Trash2 />
+          </button>
+        )}
         <button aria-label={t(note ? 'Unclip note' : 'Close chat')} onClick={() => patch({ clip: '' })}>
           <X />
         </button>

@@ -216,6 +216,19 @@ function openSource(path: string) {
   else openNote(path)
 }
 
+export async function clearChat() {
+  const { assistantAction, prefs, root } = state()
+  const pending = assistantAction === 'ask'
+  if (pending) permission()
+  preference({ history: [], question: pending ? '' : prefs.question })
+  try {
+    await savedSettings.flush()
+  } catch (error) {
+    preference({ history: prefs.history, question: prefs.question }, root)
+    throw error
+  }
+}
+
 export function Chat() {
   const { prefs, root, active, assistantAction } = useDesk()
   const busy = assistantAction === 'ask'

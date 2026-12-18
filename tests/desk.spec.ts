@@ -130,8 +130,11 @@ test.beforeEach(async ({ page }) => {
           return
         case 'provider':
           if (sessionStorage.getItem('pause') === action)
-            return new Promise((_, reject) => {
-              cancel = () => reject(Error('Codex stopped'))
+            return new Promise((resolve, reject) => {
+              cancel = () => {
+                if (sessionStorage.getItem('lateReply')) resolve('Late reply')
+                else reject(Error('Codex stopped'))
+              }
             })
           if (action === 'login' || action === 'account') return 'test@example.org'
           if (action === 'ask') {
@@ -1726,6 +1729,84 @@ test('cancels browser sign-in and a pending question without losing the draft', 
   await expect(message).toBeEnabled()
   await expect(message).toHaveValue('Still here')
   await expect(page.locator('.reply')).toHaveCount(0)
+})
+
+async function openSavedChat(page: Page) {
+  await page.evaluate(() => {
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.codex = true
+    for (const root of ['/Notes', '/Other']) {
+      settings.value.preferences[root] = {
+        ai: true,
+        history: [{ question: 'Question', answer: 'Answer for ' + root, sources: [] }],
+      }
+    }
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  await expect(page.getByRole('log')).toContainText('Answer for /Notes')
+}
+
+test('clearing chat removes only this library’s history and keeps unsent text', async ({ page }) => {
+  await openSavedChat(page)
+  const clear = page.locator('.sheetBar').getByRole('button', { name: 'Clear chat' })
+  const dialog = page.getByRole('dialog', { name: 'Clear chat' })
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('New question')
+  await clear.click()
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(clear).toBeFocused()
+  await expect(page.getByRole('log')).toContainText('Answer for /Notes')
+  await clear.press('Enter')
+  await dialog.getByRole('button', { name: 'Clear chat' }).click()
+  await expect(message).toBeFocused()
+  await expect(clear).toBeDisabled()
+  await expect(page.getByRole('log')).toBeEmpty()
+  await page.reload()
+  const ask = page.getByRole('button', { name: 'Ask your library' })
+  await ask.click()
+  await expect(page.getByRole('log')).toBeEmpty()
+  await expect(message).toHaveValue('New question')
+  await message.press('Enter')
+  await expect(page.getByRole('log')).toContainText('A test response')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('prompt')!).history)).toEqual([])
+  await pressShortcut(page, 'nextLibrary')
+  await ask.click()
+  await expect(page.getByRole('log')).toContainText('Answer for /Other')
+})
+
+test('clearing chat ignores a late reply after cancellation', async ({ page }) => {
+  await openSavedChat(page)
+  await page.evaluate(() => {
+    sessionStorage.setItem('pause', 'ask')
+    sessionStorage.setItem('lateReply', 'yes')
+  })
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Pending question')
+  await message.press('Enter')
+  await expect(message).toBeDisabled()
+  await page.getByRole('button', { name: 'Clear chat' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear chat' }).click()
+  await expect(message).toBeEnabled()
+  await expect(message).toHaveValue('')
+  await expect(page.getByRole('log')).toBeEmpty()
+})
+
+test('a failed clear keeps chat history and allows retry', async ({ page }) => {
+  await openSavedChat(page)
+  await page.evaluate(() => sessionStorage.setItem('failWrite', 'settings'))
+  await page.getByRole('button', { name: 'Clear chat' }).click()
+  const dialog = page.getByRole('dialog')
+  const confirm = dialog.getByRole('button', { name: 'Clear chat' })
+  await confirm.click()
+  await expect(dialog.getByRole('alert')).toContainText('Disk full')
+  await expect(page.locator('.reply')).toContainText('Answer for /Notes')
+  await page.evaluate(() => sessionStorage.removeItem('failWrite'))
+  await confirm.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('log')).toBeEmpty()
 })
 
 test('loads JSON settings and restores pending edits when switching libraries', async ({ page }) => {

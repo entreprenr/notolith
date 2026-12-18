@@ -123,6 +123,8 @@ Desktop builds include Codex. No separate client, server, API key or Node.js ins
 
 Questions, the active note path, up to four recent exchanges from the same library and requested search results or file contents go to OpenAI. Switch **Entire library** to **Current note** before sending to restrict reads to that note and omit prior chat. Switching libraries or disabling AI stops a pending question. **Sign out** disconnects all libraries. Chat history stays in local settings.
 
+Each library has one chat. Closing it keeps the conversation. Choose **Clear chat** (the trash icon beside the close button) and confirm to delete that library’s local history and stop any pending reply. Unsent text and other libraries’ chats stay intact. The next question starts without prior chat context.
+
 ## Direct distribution
 
 The [desktop workflow](.github/workflows/desktop.yml) verifies Linux, Windows and macOS on pull requests, pushes to `main` or `master`, and pushes of `v*` tags. To run the checks manually, select **Actions → Desktop → Run workflow** and choose a branch.

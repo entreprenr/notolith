@@ -47,6 +47,7 @@ import {
 import { Settings, Help } from './Settings'
 import { Search, Replace } from './Search'
 import { Viewer } from './Attachments'
+import { clearChat } from './assistant'
 import { label as noteLabel } from './links'
 
 export function Heading({ text }: { text: string }) {
@@ -361,8 +362,9 @@ function Action({ item }: { item: Dialog }) {
   const [initial] = useState(current(path)?.text)
   const [revision, setRevision] = useState(snapshot.notes[path]?.text)
   const conflict = state().paused[path] === 'conflict'
-  const danger = ['deleteFolder', 'delete', 'conflict', 'convert'].includes(kind)
+  const danger = ['clearChat', 'deleteFolder', 'delete', 'conflict', 'convert'].includes(kind)
   const names: Record<string, string> = {
+    clearChat: 'Clear chat?',
     addFolder: 'Add folder',
     add: 'Add note',
     move: 'Move note…',
@@ -374,6 +376,7 @@ function Action({ item }: { item: Dialog }) {
     convert: directory ? 'Convert to virtual tag' : 'Convert to folder',
   }
   const submitText: Record<string, string> = {
+    clearChat: 'Clear chat',
     add: 'Create note',
     addFolder: 'Create',
     move: 'Move',
@@ -391,6 +394,7 @@ function Action({ item }: { item: Dialog }) {
     directory ? note.path.startsWith(directory + '/') : note.manual.some((value) => under(value, tag)),
   ).length
   async function apply() {
+    if (kind === 'clearChat') return clearChat()
     if (kind === 'addFolder') return createFolder(directory, value)
     if (kind === 'add') {
       if (!value.trim() || value.includes('/') || !validPath(value.trim() + '.md') || folder === '?')
@@ -475,6 +479,7 @@ function Action({ item }: { item: Dialog }) {
     try {
       await operation()
       dismiss()
+      if (kind === 'clearChat') focus('.composer textarea')
       if (kind === 'addFolder') focus('nav [data-tag].on')
     } catch (error) {
       setError(String(error))
@@ -589,6 +594,13 @@ function Action({ item }: { item: Dialog }) {
             <p>{t('Notes in subfolders stay where they are.')}</p>
           </>
         ))}
+      {kind === 'clearChat' && (
+        <p>
+          {t(
+            'This deletes the chat history for this library on this device and stops any pending reply.',
+          )}
+        </p>
+      )}
       {kind === 'deleteFolder' && inventory && (
         <p>
           {directory} · {inventory.notes} {t('notes')} · {inventory.folders} {t('folders')} ·{' '}
@@ -673,6 +685,7 @@ function Modal({ item }: { item: Dialog }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { kind } = item
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
+  const titles: Record<string, string> = { addFolder: 'Add folder', clearChat: 'Clear chat' }
   const ids: Record<string, string> = {
     settings: 'preferences',
     viewer: 'fileViewer',
@@ -692,7 +705,7 @@ function Modal({ item }: { item: Dialog }) {
   }, [])
   return (
     <dialog
-      aria-label={kind === 'addFolder' ? t('Add folder') : label(kind)}
+      aria-label={titles[kind] ? t(titles[kind]) : label(kind)}
       className={menu ? 'popup' : ''}
       id={ids[kind]}
       ref={ref}

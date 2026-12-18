@@ -32,6 +32,10 @@ export const german: Record<string, string> = {
   'Check for updates': 'Nach Updates suchen',
   'Checked files only.': 'Nur ausgewählte Dateien.',
   'Checking for updates…': 'Updates werden gesucht…',
+  'Clear chat': 'Chat leeren',
+  'Clear chat?': 'Chat leeren?',
+  'This deletes the chat history for this library on this device and stops any pending reply.':
+    'Der Chatverlauf dieser Bibliothek wird auf diesem Gerät gelöscht. Eine laufende Antwort wird abgebrochen.',
   'Clear recent notes': 'Liste leeren',
   'Clip to the side': 'An die Seite heften',
   Close: 'Schließen',
