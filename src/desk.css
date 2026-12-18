@@ -4188,8 +4188,9 @@ footer:has(#ai[hidden]) #position {
 .reading h1 {
   padding-right: clamp(22px, 3vw, 44px);
 }
-article:has(+ .details) .reading h1 {
-  padding-bottom: 0.35em;
+article:has(+ .details) .reading > h1 {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
   border-bottom: 1px solid var(--rule, var(--line, #e1dfd3));
 }
 .prose :is(h2, h3, h4, h5, h6):focus {

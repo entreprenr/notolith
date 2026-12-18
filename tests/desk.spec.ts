@@ -128,6 +128,10 @@ test('note titles and text stay compact in tall and wide windows in both themes'
       await expect(paragraph).toHaveCSS('line-height', '22.5px')
       await expect(page.locator('.cm-content')).toHaveCSS('font-size', '15px')
       await expect(page.locator('.noteTitle')).toHaveCSS('font-size', '28px')
+      const divider = page.locator('.reading > h1')
+      await expect(divider).toHaveCSS('border-bottom-width', '1px')
+      await expect(divider).toHaveCSS('padding-bottom', '14px')
+      await expect(divider).toHaveCSS('margin-bottom', '14px')
       await expect(page.locator('.reading')).toHaveCSS(
         'padding-top',
         theme === 'Modern' ? '28px' : '16px',
