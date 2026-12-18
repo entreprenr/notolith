@@ -195,6 +195,15 @@ impl Session {
                     mpsc::RecvTimeoutError::Timeout => "Codex timed out",
                     mpsc::RecvTimeoutError::Disconnected => "Codex stopped",
                 })?;
+            if value["method"] == "warning"
+                && value["params"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.starts_with("Code Mode is unavailable"))
+            {
+                return Err(
+                    "Codex could not start its library tools. Please reinstall Notolith.".into(),
+                );
+            }
             if value.get("id").is_some() && value.get("method").is_some() {
                 if let Some(tools) = tools.filter(|_| value["method"] == "item/tool/call") {
                     let result = tools.execute(&value["params"])?;
@@ -480,6 +489,19 @@ mod tests {
             .map(|directory| directory.join(&relative))
             .find(|path| path.is_file())
             .expect("Tauri should copy the Codex sidecar to the build directory");
+        let host = binary.with_file_name(format!(
+            "codex-code-mode-host{}",
+            std::env::consts::EXE_SUFFIX
+        ));
+        let status = Command::new(host)
+            .arg("--help")
+            .env("PATH", profile.path())
+            .output()
+            .unwrap();
+        assert!(
+            status.status.success(),
+            "Bundled Code Mode host must run without a separate installation"
+        );
         let mut command = Session::command(&binary, profile.path()).unwrap();
         command.env("PATH", profile.path());
         let mut session = Session::spawn(command, &assistant).unwrap();
@@ -488,7 +510,12 @@ mod tests {
             .call("account/read", json!({"refreshToken":false}))
             .unwrap();
         assert!(account["account"].is_null());
-        let response = session.call("thread/start", thread_options()).unwrap();
+        let mut options = thread_options();
+        options["model"] = json!("gpt-6.3-astra");
+        let response = session.call("thread/start", options).unwrap();
+        session
+            .call("account/read", json!({"refreshToken":false}))
+            .unwrap();
         let thread = &response["thread"];
         assert!(thread["id"].is_string());
         assert_eq!(thread["ephemeral"], true);

@@ -50,7 +50,7 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-The locked `@openai/codex` package supplies the native runtime at build time. Keep optional dependencies enabled. Cargo stages the target executable. Tauri bundles it with the [Codex license and notice](src-tauri/licenses/codex). Unbundled development builds expect the executable beside Notolith. The Linux AppImage keeps it in `usr/share/notolith` so that linuxdeploy preserves the original binary. The macOS release runners install both Apple Silicon and Intel runtimes to support both build targets.
+The locked `@openai/codex` package supplies the native runtime at build time. Keep optional dependencies enabled. Cargo stages both `codex` and its `codex-code-mode-host` helper. Tauri bundles them with the [Codex license and notice](src-tauri/licenses/codex). Unbundled development builds expect both executables beside Notolith. The Linux AppImage keeps them together in `usr/share/notolith` so that linuxdeploy preserves the original binaries. The macOS release runners install both Apple Silicon and Intel runtimes to support both build targets.
 
 Only `esbuild` needs to run an install script. The project skips the `core-js` funding message. If pnpm still warns about `core-js` after an update, move `node_modules` aside and rerun `pnpm install --frozen-lockfile` to clear the cached warning.
 

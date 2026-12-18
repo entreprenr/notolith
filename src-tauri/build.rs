@@ -17,31 +17,37 @@ fn stage_codex() {
         .canonicalize()
         .expect("Run pnpm install before building Notolith");
     let vendor_target = target.replace("linux-gnu", "linux-musl");
-    let binary = package
+    let binaries = package
         .with_file_name(format!("codex-{platform}-{architecture}"))
         .join("vendor")
         .join(vendor_target)
-        .join("bin")
-        .join(format!("codex{extension}"));
+        .join("bin");
     println!("cargo:rerun-if-changed=../pnpm-lock.yaml");
-    println!("cargo:rerun-if-changed={}", binary.display());
     fs::create_dir_all("target/sidecars").unwrap();
-    // linuxdeploy patches ELF files in usr/bin and usr/lib, breaking static musl Codex.
-    // The AppImage uses usr/share. Copy the unbundled runtime beside the Cargo executable.
-    let destination = if platform == "linux" {
-        let output = env::var_os("OUT_DIR").unwrap();
-        let directory = Path::new(&output)
-            .ancestors()
-            .find(|path| path.ends_with("build"))
-            .and_then(Path::parent)
-            .expect("Missing Cargo build directory");
-        fs::copy(&binary, directory.join("codex")).unwrap();
-        "target/sidecars/codex".to_owned()
-    } else {
-        format!("target/sidecars/codex-{target}{extension}")
-    };
-    fs::copy(&binary, destination)
-        .unwrap_or_else(|error| panic!("Cannot bundle {}: {error}", binary.display()));
+    for name in ["codex", "codex-code-mode-host"] {
+        let binary = binaries.join(format!("{name}{extension}"));
+        println!("cargo:rerun-if-changed={}", binary.display());
+        let destination = if platform == "linux" {
+            copy_linux_runtime(&binary, name);
+            format!("target/sidecars/{name}")
+        } else {
+            format!("target/sidecars/{name}-{target}{extension}")
+        };
+        fs::copy(&binary, destination)
+            .unwrap_or_else(|error| panic!("Cannot bundle {}: {error}", binary.display()));
+    }
+}
+
+// linuxdeploy patches ELF files in usr/bin and usr/lib, breaking static musl binaries.
+// The AppImage uses usr/share. Unbundled builds need both files beside Notolith.
+fn copy_linux_runtime(binary: &Path, name: &str) {
+    let output = env::var_os("OUT_DIR").unwrap();
+    let directory = Path::new(&output)
+        .ancestors()
+        .find(|path| path.ends_with("build"))
+        .and_then(Path::parent)
+        .expect("Missing Cargo build directory");
+    fs::copy(binary, directory.join(name)).unwrap();
 }
 
 fn main() {

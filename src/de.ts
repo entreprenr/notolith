@@ -167,6 +167,8 @@ export const german: Record<string, string> = {
   'Entire library': 'Gesamte Bibliothek',
   'Searching your library…': 'Bibliothek wird durchsucht…',
   'Codex returned no answer': 'Codex hat keine Antwort geliefert',
+  'Codex could not start its library tools. Please reinstall Notolith.':
+    'Codex konnte die Bibliothekswerkzeuge nicht starten. Bitte installiere Notolith erneut.',
   'Codex timed out': 'Zeitüberschreitung bei Codex',
   'Codex stopped': 'Codex wurde beendet',
   'Sign-in failed': 'Anmeldung fehlgeschlagen',

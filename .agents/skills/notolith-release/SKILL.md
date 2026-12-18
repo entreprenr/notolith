@@ -15,7 +15,7 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 ## Bundled Codex
 
 - Install the locked pnpm dependencies including optional platform packages before Cargo tests. Keep Intel macOS support on Apple Silicon build hosts. When upgrading Codex, verify the bundled notices and test the App Server login and dynamic tool protocol.
-- Verify sign-in on a machine without Codex on PATH. On Linux, keep the static Codex binary under `usr/share/notolith` using `tauri.linux.conf.json`. linuxdeploy rewrites ELF files under `usr/bin` and `usr/lib` and can break this binary. Compare the AppDir copy against `src-tauri/target/sidecars/codex` and check executable permissions.
+- Verify sign-in on a machine without Codex on PATH. Keep `codex-code-mode-host` beside `codex` on every platform. Exercise library search and read through Code Mode with a disposable note. Direct tool calls alone can miss a broken helper. On Linux, keep both binaries under `usr/share/notolith` using `tauri.linux.conf.json`. linuxdeploy rewrites ELF files under `usr/bin` and `usr/lib` and can break these binaries. Compare both AppDir copies against `src-tauri/target/sidecars/` and check executable permissions.
 
 ## Linux AppImage and GNOME
 
