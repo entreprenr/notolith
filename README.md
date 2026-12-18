@@ -19,6 +19,8 @@ The preview uses em dashes for unordered lists at every level. Numbered lists an
 
 Modern uses the sidebar’s system font for paragraphs, lists and H3 through H6. Titles, H1 and H2 keep their serif typeface. In landscape, each table of contents entry matches the typeface, size, weight, style and color of its heading in the note.
 
+In **Settings → Properties**, drag the handle on the left or use the up and down buttons on the right to set the order for the selected library. Notes and PDF exports show configured properties in that order, followed by any unlisted properties in their original order. Reordering leaves the Markdown front matter unchanged.
+
 Drag across a property value to select it for copying. A click edits a plain value or opens a link. You can also select version numbers in **Settings → General**. Interface labels and navigation controls stay unselected.
 
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.

@@ -169,6 +169,28 @@ select.dropdownList {
   flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
+#prefContent .propertySetting {
+  gap: 4px;
+  padding-block: 10px;
+}
+.propertySetting .detail {
+  flex-basis: 5em;
+}
+.propertyHandle {
+  display: inline-flex;
+  padding: 6px;
+  cursor: grab;
+  color: var(--secondary, #56655a);
+}
+.propertyHandle:active {
+  cursor: grabbing;
+}
+.propertySetting[data-drop='before'] {
+  box-shadow: inset 0 2px var(--accent, #4c6857);
+}
+.propertySetting[data-drop='after'] {
+  box-shadow: inset 0 -2px var(--accent, #4c6857);
+}
 .prefRow p {
   margin: 0.35em 0 0;
 }

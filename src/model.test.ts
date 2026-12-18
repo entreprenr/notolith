@@ -4,6 +4,7 @@ import {
   folderTag,
   key,
   metadata,
+  orderedProperties,
   parseNote,
   searchNotes,
   recent,
@@ -14,6 +15,14 @@ import { anchorRange, headings, links, references, resolve, rewrite, shortest } 
 import { scan, replace } from './matches'
 
 describe('discovery and metadata', () => {
+  it('orders configured and pending properties ahead of unlisted fields without changing the note', () => {
+    const note = parseNote('A.md', '---\nExtra: [one, two]\nSource: Book\nDate: 2025\n---\n')
+    const order = ['Author', 'Source', 'Publisher']
+    expect(orderedProperties(note, order)).toEqual(['Source', 'Extra', 'Date'])
+    expect(orderedProperties(note, order, 'Author')).toEqual(['Author', 'Source', 'Extra', 'Date'])
+    expect(orderedProperties(note, order, 'Source')).toEqual(['Source', 'Extra', 'Date'])
+    expect(Object.keys(note.properties)).toEqual(['Extra', 'Source', 'Date'])
+  })
   it('puts folder and tag matches after titles and content, even for indexed YAML tags', () => {
     const folder = parseNote('Collections/Books/A.md', 'Reading')
     const tagged = parseNote('B.md', '---\ntags: [Collections, Collections/Art]\n---\nMuseums')

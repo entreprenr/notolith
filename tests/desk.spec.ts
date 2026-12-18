@@ -983,6 +983,57 @@ test('pin, clip and remove history independently', async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('Z')
   await expect(page.locator('[data-section="recent"]')).toContainText('0')
 })
+test('properties follow library order while editing, after moves and on restart', async ({ page }) => {
+  await page.locator('nav [data-path="Z.md"]').click()
+  const fields = page.locator('.fields dt').filter({ hasText: /^(Author|Source)$/ })
+  await page.locator('.addField').click()
+  await page.getByRole('button', { name: 'Source' }).click()
+  await page.getByLabel('Source').fill('Book')
+  await page.keyboard.press('Tab')
+  await page.locator('.addField').click()
+  await page.getByRole('button', { name: 'Author' }).click()
+  await expect(fields).toHaveText(['Author', 'Source'])
+  await page.getByLabel('Author').fill('Maya')
+  await page.keyboard.press('Tab')
+  await expect(fields).toHaveText(['Author', 'Source'])
+  const markdown = () => page.evaluate(() => (window as any).libraries['/Notes']['Z.md'])
+  await expect.poll(markdown).toContain('Source: "Book"\nAuthor: "Maya"')
+  const original = await markdown()
+
+  async function openProperties() {
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'Properties' }).click()
+  }
+  await openProperties()
+  const rows = page.locator('.propertySetting b')
+  const author = page.getByRole('group', { name: 'Author' })
+  const source = page.getByRole('group', { name: 'Source' })
+  await expect(author.getByTitle('Move up')).toBeDisabled()
+  await expect(source.getByTitle('Move down')).toBeDisabled()
+  await author.getByTitle('Move down').click()
+  await expect(rows).toHaveText(['Source', 'Author'])
+  await author.getByTitle('Move up').click()
+  await expect(rows).toHaveText(['Author', 'Source'])
+  await source.getByTitle('Drag to reorder').dragTo(author)
+  await expect(rows).toHaveText(['Source', 'Author'])
+  await page.getByRole('combobox', { name: 'Library', exact: true }).selectOption('/Other')
+  await expect(rows).toHaveText(['Author', 'Source'])
+  await page.keyboard.press('Escape')
+  await expect(fields).toHaveText(['Source', 'Author'])
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(sessionStorage.getItem('settings')!).value.preferences['/Notes'].properties,
+      ),
+    )
+    .toEqual(['Source', 'Author'])
+  expect(await markdown()).toBe(original)
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toBeVisible()
+  await openProperties()
+  await expect(rows).toHaveText(['Source', 'Author'])
+})
+
 test('properties and tag edits affect front matter only', async ({ page }) => {
   await page.locator('.addField').click()
   await page.getByRole('button', { name: 'Source' }).click()

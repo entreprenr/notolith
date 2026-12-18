@@ -1,11 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import { renderMarkdown } from './markdown'
-import { title, type Note } from './model'
+import { orderedProperties, title, type Note } from './model'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Tag, Folder } from 'lucide-react'
 
-export async function exportNote(note: Note) {
+export async function exportNote(note: Note, propertyOrder: string[]) {
   const [{ jsPDF }, { default: canvas }] = await Promise.all([import('jspdf'), import('html2canvas')])
   const sheet = document.createElement('div')
   sheet.className = 'printNote export'
@@ -27,9 +27,9 @@ export async function exportNote(note: Note) {
   }
   sheet.append(renderMarkdown(note.body, note.path))
   const list = add(sheet, 'dl', '')
-  for (const [field, value] of Object.entries(note.properties)) {
+  for (const field of orderedProperties(note, propertyOrder)) {
     add(list, 'dt', field)
-    add(list, 'dd', value)
+    add(list, 'dd', note.properties[field])
   }
   document.body.append(sheet)
   try {

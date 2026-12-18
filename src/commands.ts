@@ -264,7 +264,8 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       })
   }
   if (id === 'show') return invoke('show_file', { root, path, open: false })
-  if (id === 'export') return import('./export').then((module) => module.exportNote(current(path)!))
+  if (id === 'export')
+    return import('./export').then((module) => module.exportNote(current(path)!, prefs.properties))
   if (['delete', 'rename', 'move', 'copy', 'property', 'replace'].includes(id))
     return dialog(id, { path, origin: options.origin ?? (document.activeElement as HTMLElement) })
 }

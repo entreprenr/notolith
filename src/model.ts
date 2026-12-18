@@ -177,6 +177,13 @@ export function parseNote(path: string, text: string) {
 }
 export type Note = ReturnType<typeof parseNote>
 
+export function orderedProperties(note: Note, order: string[], editing = '') {
+  const remaining = new Set(Object.keys(note.properties))
+  if (editing) remaining.add(editing)
+  const configured = order.filter((field) => remaining.delete(field))
+  return [...configured, ...remaining]
+}
+
 function matchesBranch(note: Note, query: string) {
   if (!query || query === '/') return false
   function matches(path: string) {

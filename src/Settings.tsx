@@ -1,6 +1,9 @@
 import { useState, useLayoutEffect } from 'react'
 import {
+  ArrowDown,
+  ArrowUp,
   BookOpen,
+  GripVertical,
   Check,
   Globe,
   Keyboard,
@@ -90,10 +93,88 @@ function Themes({ root }: { root: string }) {
     </div>
   )
 }
+function PropertyList({ root, properties }: { root: string; properties: string[] }) {
+  const [dragged, setDragged] = useState<number | null>(null)
+  const [target, setTarget] = useState<number | null>(null)
+
+  function move(from: number, to: number) {
+    if (from === to) return
+    const reordered = [...properties]
+    reordered.splice(from, 1)
+    reordered.splice(to, 0, properties[from])
+    preference({ properties: reordered }, root)
+  }
+
+  function dropPosition(index: number) {
+    if (target !== index || dragged === null || dragged === index) return
+    return dragged < index ? 'after' : 'before'
+  }
+
+  function endDrag() {
+    setDragged(null)
+    setTarget(null)
+  }
+
+  return properties.map((field, index) => (
+    <div
+      key={field}
+      className="prefRow propertySetting"
+      role="group"
+      aria-label={field}
+      data-drop={dropPosition(index)}
+      onDragOver={(event) => {
+        if (dragged === null) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+        setTarget(index)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) setTarget(null)
+      }}
+      onDrop={(event) => {
+        if (dragged === null) return
+        event.preventDefault()
+        move(dragged, index)
+        endDrag()
+      }}
+    >
+      <span
+        className="propertyHandle"
+        title={t('Drag to reorder')}
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData('application/x-notolith-property', field)
+          setDragged(index)
+        }}
+        onDragEnd={endDrag}
+      >
+        <GripVertical />
+      </span>
+      <b className="detail">{field}</b>
+      <button title={t('Move up')} disabled={index === 0} onClick={() => move(index, index - 1)}>
+        <ArrowUp />
+      </button>
+      <button
+        title={t('Move down')}
+        disabled={index === properties.length - 1}
+        onClick={() => move(index, index + 1)}
+      >
+        <ArrowDown />
+      </button>
+      <button
+        className="remove"
+        onClick={() => preference({ properties: properties.filter((name) => name !== field) }, root)}
+      >
+        {t('Remove')}
+      </button>
+    </div>
+  ))
+}
+
 function Fields({ root, links }: { root: string; links: boolean }) {
   const prefs = preferences(root)
   const [error, setError] = useState('')
-  const items = links ? prefs.links : prefs.properties.map((name) => ({ name, url: '' }))
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
@@ -103,7 +184,7 @@ function Fields({ root, links }: { root: string; links: boolean }) {
       url = address?.value.trim()
     if (
       !name ||
-      (!links && (key(name) === 'tags' || items.some((item) => key(item.name) === key(name))))
+      (!links && (key(name) === 'tags' || prefs.properties.some((field) => key(field) === key(name))))
     ) {
       field.focus()
       return setError(t('Invalid name'))
@@ -113,7 +194,7 @@ function Fields({ root, links }: { root: string; links: boolean }) {
       return setError(t('Invalid URL'))
     }
     preference(
-      links ? { links: [...items, { name, url }] } : { properties: [...prefs.properties, name] },
+      links ? { links: [...prefs.links, { name, url }] } : { properties: [...prefs.properties, name] },
       root,
     )
     setError('')
@@ -122,27 +203,24 @@ function Fields({ root, links }: { root: string; links: boolean }) {
   }
   return (
     <>
-      {items.map((item, index) => (
-        <div key={index} className="prefRow">
-          <div className="detail">
-            <b>{item.name}</b>
-            <div className="copyable">{item.url}</div>
+      {links ? (
+        prefs.links.map((item, index) => (
+          <div key={index} className="prefRow">
+            <div className="detail">
+              <b>{item.name}</b>
+              <div className="copyable">{item.url}</div>
+            </div>
+            <button
+              className="remove"
+              onClick={() => preference({ links: prefs.links.filter((_, i) => index !== i) }, root)}
+            >
+              {t('Remove')}
+            </button>
           </div>
-          <button
-            className="remove"
-            onClick={() =>
-              preference(
-                links
-                  ? { links: items.filter((_, i) => index !== i) }
-                  : { properties: prefs.properties.filter((_, i) => index !== i) },
-                root,
-              )
-            }
-          >
-            {t('Remove')}
-          </button>
-        </div>
-      ))}
+        ))
+      ) : (
+        <PropertyList root={root} properties={prefs.properties} />
+      )}
       <form className="prefForm" onSubmit={submit}>
         <label>
           {t('Name')}

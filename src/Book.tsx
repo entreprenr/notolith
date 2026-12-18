@@ -3,7 +3,17 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, Fragment, useMemo }
 import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, X } from 'lucide-react'
 import { Editor } from './Editor'
 import { headings, label, references } from './links'
-import { clean, join, key, metadata, parent, title, validTag, type Note } from './model'
+import {
+  clean,
+  join,
+  key,
+  metadata,
+  orderedProperties,
+  parent,
+  title,
+  validTag,
+  type Note,
+} from './model'
 import { selectableButton, context, drag, external, hint, renameNote, run, tagNote } from './commands'
 import {
   current,
@@ -238,6 +248,7 @@ export function date(value?: number | null) {
     : new Date(value).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' })
 }
 function Properties({ note }: { note: Note }) {
+  const order = useDesk((store) => store.prefs.properties)
   const editing = useDesk((store) => store.property)
   const setEditing = (property: string) => patch({ property })
   const info = state().snapshot.notes[note.path]
@@ -258,7 +269,7 @@ function Properties({ note }: { note: Note }) {
         </button>
       </div>
       <dl className="fileDetails">
-        {[...new Set([...Object.keys(note.properties), editing])].filter(Boolean).map((field) => {
+        {orderedProperties(note, order, editing).map((field) => {
           const value = note.properties[field] ?? ''
           const parts = value.split(/((?:https?:\/\/|www\.)[^\s<>"']*[^\s<>"',.!?:;)\]])/gi)
           return (
