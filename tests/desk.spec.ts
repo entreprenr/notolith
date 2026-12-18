@@ -1,4 +1,16 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+async function pressShortcut(page: Page, command: 'replace' | 'search' | 'settings' | 'nextLibrary') {
+  const mac = await page.evaluate(() => /Mac/.test(navigator.platform))
+  const modifier = mac ? 'Meta' : 'Control'
+  const shortcuts = {
+    replace: mac ? 'Meta+Alt+f' : 'Control+h',
+    search: modifier + '+f',
+    settings: modifier + '+,',
+    nextLibrary: modifier + '+Shift+o',
+  }
+  await page.keyboard.press(shortcuts[command])
+}
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => console.error(error))
@@ -86,9 +98,9 @@ test('landscape, portrait, page turns, earmarks and library isolation', async ({
   await page.setViewportSize({ width: 720, height: 840 })
   await expect(page.locator('article')).toHaveCount(1)
   await expect(page.locator('.tagChip')).toHaveText('TeamWork')
-  await page.keyboard.press('Control+Shift+o')
+  await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('.noteTitle')).toHaveText('Private')
-  await page.keyboard.press('Control+Shift+o')
+  await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('.noteTitle')).toHaveText('A')
   await expect(page.locator('.mark')).toHaveAttribute('aria-pressed', 'true')
 })
@@ -108,7 +120,7 @@ test('add empty file, type first character, save and reopen', async ({ page }) =
   await expect(page.locator('.tagChip')).toHaveText('New/Tag')
 })
 test('replace review, undo, search and attachments', async ({ page }) => {
-  await page.keyboard.press('Control+h')
+  await pressShortcut(page, 'replace')
   await page.locator('#find').fill('short')
   await page.locator('#replacement').fill('long')
   await page.getByRole('button', { name: 'Replace all' }).click()
@@ -117,7 +129,7 @@ test('replace review, undo, search and attachments', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('.prose')).toContainText('short paragraph')
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Control+f')
+  await pressShortcut(page, 'search')
   await page.getByRole('searchbox').fill('Agenda')
   await page.keyboard.press('Enter')
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
@@ -137,7 +149,7 @@ test('settings, theme and language', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'medieval')
   await page.screenshot({ path: 'test-results/medieval.png' })
-  await page.keyboard.press('Control+,')
+  await pressShortcut(page, 'settings')
   await expect(page.getByRole('tab', { name: 'General' })).toBeFocused()
   await page.getByLabel('Language').selectOption('de')
   await expect(page.getByRole('tab', { name: 'Allgemein' })).toBeVisible()
@@ -216,7 +228,7 @@ test('properties and tag edits affect front matter only', async ({ page }) => {
   await expect(page.locator('.rendered h2')).toHaveText('Decisions')
 })
 test('checked bulk operations preserve metadata and can be undone', async ({ page }) => {
-  await page.keyboard.press('Control+h')
+  await pressShortcut(page, 'replace')
   await page.getByRole('radio', { name: 'All notes' }).check()
   await page.locator('#find').fill('a')
   await page.locator('#replacement').fill('!')
@@ -264,7 +276,7 @@ test('assistant requires both a connection and per-library permission', async ({
   await page.getByRole('group', { name: 'Other' }).getByRole('checkbox').check()
   await page.keyboard.press('Escape')
   await expect(ask).toHaveCount(0)
-  await page.keyboard.press('Control+Shift+o')
+  await pressShortcut(page, 'nextLibrary')
   await ask.click()
   await page.getByLabel('Message', { exact: true }).fill('Personal')
   await page.keyboard.press('Enter')
@@ -272,7 +284,7 @@ test('assistant requires both a connection and per-library permission', async ({
   const prompt = await page.evaluate(() => sessionStorage.getItem('prompt'))
   expect(prompt).toContain('Private.md')
   expect(prompt).not.toContain('A.md')
-  await page.keyboard.press('Control+Shift+o')
+  await pressShortcut(page, 'nextLibrary')
   await expect(ask).toHaveCount(0)
   await expect(page.locator('.reply')).toHaveCount(0)
 })
@@ -293,7 +305,7 @@ test('loads JSON settings and restores pending edits when switching libraries', 
   await expect(page.locator('.noteTitle')).toHaveText('Private')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'medieval')
   await expect(page.locator('html')).toHaveAttribute('lang', 'de')
-  await page.keyboard.press('Control+Shift+o')
+  await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
   await expect
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
