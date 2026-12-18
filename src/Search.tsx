@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { batch, dismiss, native, openNote, t, useDesk } from './store'
 import { name, rankSearchResults } from './model'
+import { openFile } from './markdown'
 import { binding, chord, label } from './commands'
 import { Heading } from './Dialogs'
 import { expansion, replace, type Row } from './matches'
 
+type SearchResult = { path: string; text?: string }
+
+function snippet(text: string, needle: string) {
+  const start = Math.max(0, text.toLowerCase().indexOf(needle) - 40)
+  return text.slice(start, start + 125)
+}
+
 export function Search() {
-  const { root, notes } = useDesk()
+  const { root, notes, snapshot } = useDesk()
   const [query, setQuery] = useState(''),
     [mode, setMode] = useState(0),
     [selectedPath, setSelectedPath] = useState('')
@@ -33,18 +41,26 @@ export function Search() {
       (mode !== 2 && name(note.path).toLowerCase().includes(needle)) ||
       (mode !== 1 && note.text.toLowerCase().includes(needle)),
   )
-  const results = rankSearchResults(matches, mode === 2 ? '' : query, hits)
+  const noteResults = rankSearchResults(matches, mode === 2 ? '' : query, hits)
+  const attachmentResults =
+    mode === 2
+      ? []
+      : Object.keys(snapshot.attachments)
+          .filter((path) => name(path).toLowerCase().includes(needle))
+          .map((path) => ({ path }))
+  const results: SearchResult[] = [...noteResults, ...attachmentResults]
   const index = Math.max(
     0,
-    results.findIndex((note) => note.path === selectedPath),
+    results.findIndex((result) => result.path === selectedPath),
   )
   function changeMode(option: number) {
     setMode(option)
     setSelectedPath('')
   }
-  function choose(path: string) {
+  function choose(result: SearchResult) {
     dismiss()
-    openNote(path)
+    if (result.text === undefined) openFile(result.path)
+    else openNote(result.path)
   }
   return (
     <div
@@ -57,7 +73,7 @@ export function Search() {
         const inSearchBox = event.target instanceof HTMLInputElement
         if (event.key === 'Enter' && inSearchBox) {
           event.preventDefault()
-          if (results[index]) choose(results[index].path)
+          if (results[index]) choose(results[index])
           return
         }
         const position = [0, 1, 2].find((index) => binding('mode' + index) === chord(event.nativeEvent))
@@ -102,20 +118,23 @@ export function Search() {
         ))}
       </div>
       <div id="results">
-        {results.map((note, position) => {
-          const start = Math.max(0, note.text.toLowerCase().indexOf(needle) - 40)
-          return (
-            <button
-              key={note.path}
-              className={'result ' + (position === index ? 'on' : '')}
-              onFocus={() => setSelectedPath(note.path)}
-              onClick={() => choose(note.path)}
-            >
-              {note.path}
-              <span>{note.text.slice(start, start + 125)}</span>
-            </button>
-          )
-        })}
+        {results.map((result, position) => (
+          <button
+            key={result.path}
+            className={'result ' + (position === index ? 'on' : '')}
+            onFocus={() => setSelectedPath(result.path)}
+            onClick={() => choose(result)}
+          >
+            {result.text !== undefined ? (
+              <>
+                {result.path.replace(/\.md$/i, '')}
+                <span>{snippet(result.text, needle)}</span>
+              </>
+            ) : (
+              result.path
+            )}
+          </button>
+        ))}
         {!results.length && <p>{t('No results')}</p>}
       </div>
     </div>
