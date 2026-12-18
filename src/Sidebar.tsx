@@ -20,7 +20,7 @@ import {
 import { Dropdown } from './Dropdown'
 import { OrderPreview, useOrderDrag } from './OrderPreview'
 import { useRef, useState, useEffect } from 'react'
-import { drag, drop, dropNote, external, hint, label, run } from './commands'
+import { drop, dropNote, external, hint, label, run } from './commands'
 import { listing, moveEarmark, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
 import { childBranches, key, name, parent, title, under } from './model'
 
@@ -39,6 +39,7 @@ export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabl
 export function Sidebar() {
   const { closed, root, roots, active, section, prefs, files, branches } = useDeskLayout()
   const [hover, setHover] = useState('')
+  const [revealedTags, setRevealedTags] = useState<string[]>([])
   const timeout = useRef(0)
   const selected = files ? '' : section
   const expanded = hover || selected
@@ -52,14 +53,23 @@ export function Sidebar() {
     },
   )
   const row = target?.closest('button')?.dataset
-  const hoverTarget = row?.tag ? '#' + row.tag : row?.section === 'all' ? 'all' : ''
+  const hoveredTag = row?.tag
+  const revealAll = row?.section === 'all' && expanded !== 'all' && !tag
+  const revealTag = hoveredTag && !revealedTags.includes(hoveredTag) ? hoveredTag : ''
   useEffect(() => {
-    if (!dragged || !hoverTarget) return
-    const timer = window.setTimeout(() => setHover(hoverTarget), 450)
+    if (!dragged || (!revealTag && !revealAll)) return
+    const timer = window.setTimeout(() => {
+      if (revealAll) setHover('all')
+      if (revealTag) setRevealedTags((tags) => [...tags, revealTag])
+    }, 450)
     return () => clearTimeout(timer)
-  }, [dragged, hoverTarget])
+  }, [dragged, revealTag, revealAll])
   useEffect(() => {
-    if (dragged) return () => setHover('')
+    if (!dragged) return
+    return () => {
+      setHover('')
+      setRevealedTags([])
+    }
   }, [dragged])
 
   function reset() {
@@ -96,12 +106,8 @@ export function Sidebar() {
             title={path}
             aria-current={active === path ? 'page' : undefined}
             className={active === path ? 'visibleNote on' : ''}
-            draggable={expanded !== 'marks'}
             data-drop={dropPosition(path, index)}
-            onPointerDown={(event) => {
-              if (expanded === 'marks') start(event, { root, path }, event.currentTarget.closest('nav')!)
-            }}
-            onDragStart={(event) => drag(event, path)}
+            onPointerDown={(event) => start(event, { root, path }, event.currentTarget.closest('nav')!)}
             onClick={() => openNote(path)}
           >
             {reorderable ? (
@@ -125,7 +131,8 @@ export function Sidebar() {
   function children(prefix: string): React.ReactNode {
     return childBranches(branches, prefix).map((item) => {
       const folder = item.folders.length > 0
-      const opened = under(tag, item.tag)
+      const revealed = revealedTags.includes(item.tag)
+      const opened = under(tag, item.tag) || revealed
       const description =
         t(folder ? 'Folder' : 'Tag') + ' ' + item.tag + (folder ? ' · ' + item.folders.join(', ') : '')
       return (
@@ -136,7 +143,7 @@ export function Sidebar() {
             className={
               'treeRow ' +
               (selected === '#' + item.tag ? 'on ' : '') +
-              (hover === '#' + item.tag ? 'dropTarget' : '')
+              (hoveredTag === item.tag || hover === '#' + item.tag ? 'dropTarget' : '')
             }
             aria-label={description}
             title={description}
@@ -157,7 +164,8 @@ export function Sidebar() {
           {opened && (
             <div className="treeChildren">
               {children(item.tag)}
-              {key(tag) === key(item.tag) && rows(item.directNotes, item.notes.length ? '' : 'No notes')}
+              {(revealed || key(tag) === key(item.tag)) &&
+                rows(item.directNotes, item.notes.length ? '' : 'No notes')}
             </div>
           )}
         </div>

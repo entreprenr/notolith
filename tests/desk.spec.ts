@@ -1054,27 +1054,65 @@ test('earmark drag feedback clears when a drag is cancelled or dropped outside t
   await expect(page.locator('nav .earmarkHandle')).toHaveCount(0)
 })
 
-test('dragging an earmark over All notes still lets it be dropped onto a tag', async ({ page }) => {
-  await page.locator('.mark').click()
-  const last = page.locator('nav [data-path="Z.md"]')
-  await last.click()
-  await page.locator('.mark').click()
-  await page.locator('[data-section="marks"]').click()
-  await last.hover()
-  await page.mouse.down()
-  const all = page.locator('[data-section="all"]')
-  await all.hover({ force: true })
+test('sidebar notes keep the title preview when moving to a folder and applying a tag', async ({
+  page,
+}) => {
+  const preview = page.locator('.orderPreview')
+  const folder = page.locator('nav [data-tag="Empty"]')
   const tag = page.locator('nav [data-tag="Strategy"]')
-  await expect(tag).toBeVisible()
-  await expect(page.locator('.orderPreview')).toHaveText('Z')
-  await tag.hover({ force: true })
-  await page.mouse.up()
-  await expect(page.locator('.orderPreview')).toHaveCount(0)
-  await expect(page.locator('nav .inlineNotes .treeLabel')).toHaveText(['A', 'Z'])
+  async function dragNote(path: string, destination: Locator) {
+    await page.locator('nav [data-path="' + path + '"]').hover()
+    await page.mouse.down()
+    await destination.hover({ force: true })
+    await expect(preview).toBeVisible()
+    await expect(preview).toHaveText('Z')
+    await expect(preview.locator('svg')).toHaveCount(0)
+    await expect(destination).toHaveClass(/dropTarget/)
+    await expect(destination).toHaveAttribute('aria-expanded', 'true')
+    await page.mouse.up()
+    await expect(preview).toHaveCount(0)
+  }
+  await dragNote('Z.md', folder)
+  const savedNote = () => page.evaluate(() => (window as any).libraries['/Notes']['Empty/Z.md'])
+  await expect.poll(savedNote).toBe('Last page.')
+  await folder.click()
+  await dragNote('Empty/Z.md', tag)
+  await expect.poll(savedNote).toContain('Strategy')
+  await tag.click()
+  await dragNote('Empty/Z.md', page.locator('nav [data-tag="TeamWork"]'))
   await expect
-    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Team Work/Z.md']))
     .toContain('Strategy')
 })
+
+for (const section of ['marks', 'recent']) {
+  test(
+    'dragging from ' + section + ' over All notes reveals tag targets and keeps the preview',
+    async ({ page }) => {
+      if (section === 'marks') await page.locator('.mark').click()
+      const last = page.locator('nav [data-path="Z.md"]')
+      await last.click()
+      if (section === 'marks') await page.locator('.mark').click()
+      await page.locator('[data-section="' + section + '"]').click()
+      await last.hover()
+      await page.mouse.down()
+      const all = page.locator('[data-section="all"]')
+      await all.hover({ force: true })
+      const tag = page.locator('nav [data-tag="Strategy"]')
+      await expect(tag).toBeVisible()
+      await expect(page.locator('.orderPreview')).toHaveText('Z')
+      await tag.hover({ force: true })
+      await page.mouse.up()
+      await expect(page.locator('.orderPreview')).toHaveCount(0)
+      await expect(page.locator('nav .inlineNotes .treeLabel')).toHaveText(
+        section === 'marks' ? ['A', 'Z'] : ['Z'],
+      )
+      await expect
+        .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
+        .toContain('Strategy')
+    },
+  )
+}
 
 test('pin, clip and remove history independently', async ({ page }) => {
   await page.locator('[data-path="Z.md"]').click({ button: 'right' })

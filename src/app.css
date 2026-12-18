@@ -279,6 +279,9 @@ label .dropdown {
 }
 nav .earmarkHandle {
   display: inline-flex;
+}
+nav .earmarkHandle,
+nav .inlineNotes button > svg:first-child {
   touch-action: none;
   cursor: grab;
 }
