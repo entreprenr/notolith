@@ -30,3 +30,11 @@ The browser tests use an in-memory Tauri bridge. The three project skills passed
 - [ ] Check live subscription login, cancellation, expiry and reconnection with two real MCP services. Current retrieval sends locally selected excerpts. Connection status and source attribution need end-to-end checks. The assistant assumes trusted read-only tools. No company URL was supplied.
 - [ ] Run protected CI, inspect draft artifacts and latest.json, verify platform signatures, notarisation, disabled updates, offline checks, failed downloads and an upgrade from the prior build. The local build has no release verification key. Turning off automatic checks does not abort an already started updater download.
 - [ ] Publish only with authorization. No remote changes were made. Complete a two-machine Dropbox or kDrive pilot, including conflict copies, account permissions and offboarding. Optional store distribution remains a later decision.
+
+## JSON settings and Linux desktop integration
+
+- [x] Move preferences and library registration to native configuration files. Import browser data and drafts on the first successful save.
+- [x] Verify startup, pending writes, failure handling and restart with automated tests.
+- [x] Match GNOME window identity to the installed desktop entry and verify the rebuilt AppImage with an isolated profile.
+
+Verified on Linux with 10 Rust, 14 Vitest and 14 Playwright tests. An upgrade from the previous 0.1 AppImage with a temporary WebKit profile preserved library selection, theme and earmarks across restart. The new window reported the matching GTK application ID and a 128×128 icon under Xvfb. Visual inspection in GNOME Shell on Wayland remains open.

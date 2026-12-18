@@ -1,7 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod assistant;
+#[cfg(target_os = "linux")]
+mod desktop;
 mod index;
 mod library;
+mod settings;
 
 use library::{Change, Info, Snapshot};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
@@ -40,30 +43,17 @@ impl Desk {
         work(current)
     }
 }
-fn registry(app: &AppHandle) -> Result<PathBuf> {
-    Ok(storage(app)?.join("libraries.json"))
-}
 #[tauri::command]
 fn libraries(app: AppHandle) -> Result<Vec<String>> {
-    let path = registry(&app)?;
-    if !path.exists() {
-        return Ok(vec![]);
-    }
-    serde_json::from_slice(&fs::read(path).map_err(message)?).map_err(message)
+    settings::libraries(&settings::registry(&app)?)
 }
 #[tauri::command]
 async fn configure(app: AppHandle, remove: Option<String>) -> Result<Vec<String>> {
-    let mut paths = libraries(app.clone())?;
-    if let Some(root) = remove {
-        paths.retain(|entry| entry != &root);
-        let state = app.state::<Desk>();
-        let mut guard = state.active.lock().map_err(message)?;
-        if guard
-            .as_ref()
-            .is_some_and(|(path, _)| path == Path::new(&root))
-        {
-            *guard = None;
-        }
+    let registry = settings::registry(&app)?;
+    let previous = settings::libraries(&registry)?;
+    let mut paths = previous.clone();
+    if let Some(root) = &remove {
+        paths.retain(|entry| entry != root);
     } else if let Some(folder) = app.dialog().file().blocking_pick_folder() {
         let path = folder
             .into_path()
@@ -74,6 +64,10 @@ async fn configure(app: AppHandle, remove: Option<String>) -> Result<Vec<String>
             .canonicalize()
             .map_err(message)?
             .starts_with(&path)
+            || settings::directory(&app)?
+                .canonicalize()
+                .map_err(message)?
+                .starts_with(&path)
         {
             return Err("Library includes application data".into());
         }
@@ -85,14 +79,17 @@ async fn configure(app: AppHandle, remove: Option<String>) -> Result<Vec<String>
             paths.push(root);
         }
     }
-    let path = registry(&app)?;
-    let before = fs::read_to_string(&path).ok();
-    library::atomic_write(
-        &path,
-        &serde_json::to_vec(&paths).map_err(message)?,
-        before.as_deref(),
-    )
-    .map_err(message)?;
+    settings::update_libraries(&registry, &previous, &paths)?;
+    if let Some(root) = remove {
+        let state = app.state::<Desk>();
+        let mut guard = state.active.lock().map_err(message)?;
+        if guard
+            .as_ref()
+            .is_some_and(|(path, _)| path == Path::new(&root))
+        {
+            *guard = None;
+        }
+    }
     Ok(paths)
 }
 #[tauri::command]
@@ -246,6 +243,13 @@ async fn export_pdf(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<()> 
 }
 fn main() {
     tauri::Builder::default()
+        .setup(|_app| {
+            #[cfg(target_os = "linux")]
+            if let Err(error) = desktop::register_appimage(_app) {
+                eprintln!("Could not update Notolith desktop entry: {error}");
+            }
+            Ok(())
+        })
         .manage(Desk::default())
         .manage(assistant::Assistant::default())
         .plugin(tauri_plugin_dialog::init())
@@ -255,6 +259,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             assistant::permission,
             assistant::provider,
+            settings::load_document,
+            settings::save_document,
             libraries,
             configure,
             scan,

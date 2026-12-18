@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Notolith",
-  "version": "1.0.0",
   "identifier": "com.entreprenr.notolith",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -10,6 +9,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "enableGTKAppId": true,
     "windows": [
       {
         "title": "Notolith",

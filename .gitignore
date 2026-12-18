@@ -28,3 +28,6 @@ src-tauri/icons/StoreLogo.png
 *.pfx
 *.p8
 .agents/specs/initial-development/mockup.html
+
+# Optional project-local Linux toolchain
+.build-tools/

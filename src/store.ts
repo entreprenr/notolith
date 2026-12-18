@@ -16,23 +16,13 @@ import {
 } from './model'
 import { rewrite } from './links'
 import { german } from './de'
+import { draftsFile, loadSettings, settings, type Drafts, type General } from './settings'
 
 export const native = isTauri()
 export const mac = /Mac/.test(navigator.platform)
 export const narrow = matchMedia('(max-width:680px), (orientation:landscape) and (max-width:920px)')
 export const landscape = matchMedia('(orientation:landscape)')
-export function read<T>(id: string, fallback: T): T {
-  try {
-    return JSON.parse(localStorage.getItem(id) ?? 'null') ?? fallback
-  } catch {
-    return fallback
-  }
-}
-export const preferences = (root: string): Preferences => ({
-  ...defaults(),
-  ...read('preferences:' + root, {}),
-})
-type Draft = { base: string; text: string }
+export const preferences = (root: string): Preferences => settings.value.preferences[root] ?? defaults()
 type Target = { path?: string; tag?: string; directory?: string; chip?: boolean; section?: string }
 export type Dialog = Target & {
   kind: string
@@ -42,12 +32,6 @@ export type Dialog = Target & {
   origin?: HTMLElement
   position?: { x: number; y: number }
 }
-type General = {
-  language: string
-  automatic: boolean
-  bindings: Record<string, string>
-  provider: string
-}
 const empty: Snapshot = { notes: {}, attachments: {}, folders: {}, errors: [] }
 type State = {
   roots: string[]
@@ -56,7 +40,7 @@ type State = {
   notes: Note[]
   prefs: Preferences
   general: General
-  drafts: Record<string, Draft>
+  drafts: Drafts
   paused: Record<string, string>
   dialogs: Dialog[]
   section: string
@@ -92,10 +76,10 @@ export const useDesk = create<State>(() => ({
   wide: landscape.matches,
   notice: '',
   recovery: '',
-  version: '1.0.0',
+  version: '',
   ready: false,
   connected: '',
-  general: read('general', { language: 'system', automatic: true, bindings: {}, provider: 'Codex' }),
+  general: settings.value.general,
 }))
 export const state = useDesk.getState
 export const patch = useDesk.setState
@@ -108,13 +92,15 @@ export const lang = () =>
 export const t = (text: string) => (lang() === 'de' ? (german[text] ?? text) : text)
 export function general(update: Partial<General>) {
   const general = { ...state().general, ...update }
-  localStorage.setItem('general', JSON.stringify(general))
+  settings.value.general = general
+  settings.changed(notice)
   patch({ general })
 }
 export function preference(update: Partial<Preferences>, root = state().root) {
   if (!root) return
   const prefs = { ...(root === state().root ? state().prefs : preferences(root)), ...update }
-  localStorage.setItem('preferences:' + root, JSON.stringify(prefs))
+  settings.value.preferences[root] = prefs
+  settings.changed(notice)
   if (root === state().root) patch({ prefs })
   else patch({ roots: [...state().roots] })
 }
@@ -189,7 +175,9 @@ export function keepVisible() {
 }
 function persistDrafts(drafts: State['drafts']) {
   patch({ drafts })
-  localStorage.setItem('drafts:' + state().root, JSON.stringify(drafts))
+  if (Object.keys(drafts).length) draftsFile.value[state().root] = drafts
+  else delete draftsFile.value[state().root]
+  draftsFile.changed(notice)
 }
 function dropDraft(path: string) {
   const drafts = { ...state().drafts },
@@ -224,13 +212,7 @@ export function edit(path: string, text: string, autosave = true) {
   const base = drafts[path]?.base ?? snapshot.notes[path]?.text
   if (base === undefined) throw Error('Missing file')
   patch({ notes: notes.map((item) => (item === note ? parseNote(path, text) : item)) })
-  try {
-    persistDrafts({ ...drafts, [path]: { base, text } })
-  } catch (error) {
-    pause(path, String(error))
-    notice(error)
-    return
-  }
+  persistDrafts({ ...drafts, [path]: { base, text } })
   clearTimeout(timeouts.get(path))
   if (autosave && !state().paused[path])
     timeouts.set(
@@ -285,13 +267,10 @@ export function retrySave(path: string) {
     throw Error(state().paused[path])
   })
 }
-function protectedDrafts() {
-  const { root, drafts } = state()
-  return !Object.keys(drafts).length || localStorage.getItem('drafts:' + root) === JSON.stringify(drafts)
-}
 export function flush() {
   return serial(async () => {
     for (const path of Object.keys(state().drafts)) await save(path)
+    await Promise.all([settings.flush(), draftsFile.flush()])
     return !Object.keys(state().drafts).length
   })
 }
@@ -355,7 +334,6 @@ export function scheduleScan() {
 }
 export async function switchLibrary(root: string) {
   await flush()
-  if (!protectedDrafts()) throw Error(t('Autosave paused'))
   await serial(async () => {
     for (const timer of timeouts.values()) clearTimeout(timer)
     timeouts.clear()
@@ -363,7 +341,7 @@ export async function switchLibrary(root: string) {
       root,
       clip: '',
       property: '',
-      drafts: read('drafts:' + root, {}),
+      drafts: draftsFile.value[root] ?? {},
       paused: {},
       prefs: preferences(root),
       active: '',
@@ -373,7 +351,10 @@ export async function switchLibrary(root: string) {
       dialogs: [],
       recovery: '',
     })
-    localStorage.setItem('last', root)
+    if (settings.value.lastLibrary !== root) {
+      settings.value.lastLibrary = root
+      settings.changed(notice)
+    }
     await reload(true)
     if (root) notice(root.split(/[\\/]/).pop())
   })
@@ -381,7 +362,6 @@ export async function switchLibrary(root: string) {
 }
 export async function configure(remove?: string) {
   await flush()
-  if (!protectedDrafts()) throw Error(t('Autosave paused'))
   const roots = await invoke<string[]>('configure', { remove: remove ?? null })
   const added = roots.find((root) => !state().roots.includes(root))
   patch({ roots })
@@ -484,15 +464,27 @@ export async function startup() {
   narrow.onchange = () => patch({ closed: narrow.matches })
   window.addEventListener('languagechange', () => patch({ general: { ...state().general } }))
   window.addEventListener('unhandledrejection', (event) => notice(event.reason))
+  const desktop = native || import.meta.env.MODE === 'testdesk'
+  if (desktop) {
+    await loadSettings()
+    const roots = await invoke<string[]>('libraries')
+    patch({ general: settings.value.general, roots })
+  }
   try {
     if (native) {
       const window = getCurrentWindow()
       await window.onCloseRequested(async (event) => {
         event.preventDefault()
-        await flush()
-        if (!protectedDrafts()) {
-          notice('Autosave paused')
-          return
+        try {
+          await flush()
+        } catch (error) {
+          notice(error)
+          try {
+            await draftsFile.flush()
+          } catch {
+            return
+          }
+          if (!globalThis.confirm(String(error) + '\n\n' + t('Close without saving settings?'))) return
         }
         await window.destroy()
       })
@@ -500,12 +492,9 @@ export async function startup() {
       patch({ version: await (await import('@tauri-apps/api/app')).getVersion() })
       setInterval(scheduleScan, 60000)
     }
-    if (native || import.meta.env.MODE === 'testdesk') {
-      const roots = await invoke<string[]>('libraries')
-      patch({ roots })
-      const last = localStorage.getItem('last') || ''
-      if (roots.length) await switchLibrary(roots.includes(last) ? last : roots[0])
-    }
+    const { roots } = state()
+    const last = settings.value.lastLibrary
+    if (roots.length) await switchLibrary(roots.includes(last) ? last : roots[0])
   } catch (error) {
     notice(error)
   } finally {

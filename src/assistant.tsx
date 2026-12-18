@@ -1,3 +1,4 @@
+import { settings as savedSettings } from './settings'
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'
@@ -39,7 +40,7 @@ export function startAssistant() {
     }
     if (!eligible() && next.clip === 'chat') patch({ clip: '' })
   })
-  if (native && localStorage.getItem('codex'))
+  if (native && savedSettings.value.codex)
     void request('account')
       .then((connected) => patch({ connected }))
       .catch(() => patch({ connected: '' }))
@@ -52,8 +53,8 @@ export function Integration() {
     setBusy(true)
     try {
       const account = await request(connected ? 'logout' : 'login')
-      if (account) localStorage.setItem('codex', '1')
-      else localStorage.removeItem('codex')
+      savedSettings.value.codex = Boolean(account)
+      savedSettings.changed(notice)
       patch({ connected: account })
       setError('')
     } catch (error) {

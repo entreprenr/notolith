@@ -11,7 +11,7 @@ This is an initial development build. Start with a disposable copy of a library.
 Install stable Rust with Cargo, Node.js 24, pnpm 10 and the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/). On Windows use MSVC and WebView2. On macOS install Xcode command line tools. For Ubuntu 24.04 install the following development packages.
 
 ```sh
-sudo apt-get install build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
+sudo apt-get install build-essential dpkg-dev pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
 ```
 
 Run from the project root.
@@ -22,6 +22,21 @@ pnpm tauri dev
 ```
 
 Use `pnpm tauri build --debug --no-bundle` for a local executable in `src-tauri/target/debug` or `pnpm tauri build` for a platform bundle under `src-tauri/target/release/bundle`. The Vite server on its own has no native library access.
+
+## Linux AppImage
+
+The project includes two shared IntelliJ IDEA run configurations in `.run/`. They use the Shell Script plugin. Their terminal equivalents work from the project root.
+
+| Run configuration | Command | Result |
+| --- | --- | --- |
+| Build Notolith AppImage | `./scripts/appimage.sh build` | Builds a release executable and packages it in `src-tauri/target/release/bundle/appimage/`. |
+| Copy Notolith AppImage | `./scripts/appimage.sh copy` | Copies the current build to `~/Applications/Notolith/`. Replaces only the matching version and leaves other versions in place. |
+
+Launch the installed file once, for example `~/Applications/Notolith/Notolith-0.1.AppImage`. Notolith registers a launcher at `~/.local/share/applications/com.entreprenr.notolith.desktop` and an icon under `~/.local/share/icons/hicolor/`. A custom `XDG_DATA_HOME` takes precedence. Launching a newer version refreshes the entry. Launching the same version from a new location updates its path. Running an older version leaves the newer launcher intact. The GTK application ID matches the launcher filename so GNOME can group windows and display the icon. GTK registers that ID on the session bus, which can limit the app to one running instance per session.
+
+## Version
+
+Edit only `[package].version` in [src-tauri/Cargo.toml](src-tauri/Cargo.toml). Build once and commit the updated `src-tauri/Cargo.lock` alongside it. Tauri reads the Cargo version directly. Use three components for Cargo and release tags, for example `0.1.0` and `v0.1.0`. AppImage filenames omit a zero patch number, so `0.1.0` becomes `Notolith-0.1.AppImage` and `0.1.1` becomes `Notolith-0.1.1.AppImage`.
 
 ## Checks
 
@@ -39,7 +54,20 @@ Set `CHROME_PATH` to an existing Chrome executable to use that instead of downlo
 
 Notes are UTF-8 Markdown files. Keep attachments in the top-level `Attachments` folder. Folder chips come from paths. Adding a manual tag or property writes YAML front matter. The library contains no Notolith database.
 
-The application identifier is `com.entreprenr.notolith`. The native app data directory contains the folder registry, per-library SQLite indexes and private recovery files. Webview storage holds preferences, history, reading positions and pending drafts keyed by the canonical library path. Removing a library leaves its folder intact. Private local data can remain after removal. A relocated library root is treated as a new location.
+On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME` and `XDG_DATA_HOME` directories take precedence over `~/.config` and `~/.local/share`.
+
+| File | Contents |
+| --- | --- |
+| `~/.config/notolith/settings.json` | General settings, shortcuts, last library, update information and per-library preferences including reading positions, earmarks and assistant history |
+| `~/.config/notolith/libraries.json` | Ordered list of library folders |
+| `~/.local/share/com.entreprenr.notolith/drafts.json` | Pending Markdown edits and their original text, grouped by library and file |
+| `~/.local/share/com.entreprenr.notolith/*.sqlite` | Rebuildable SQLite full-text search indexes, one per library |
+
+Close Notolith before editing JSON by hand. These files can contain private information. The app writes them atomically with owner-only permissions on creation. Credentials stay in the OS credential store. Recovery copies remain Markdown files in the app data directory.
+
+On first launch after upgrading, Notolith imports the old webview settings and drafts automatically. Each JSON file takes precedence once it exists. Notolith removes the corresponding browser keys only after saving the file successfully. It copies the old app data `libraries.json` into the configuration directory and leaves the original as a backup.
+
+Removing a library leaves its folder intact. Private local data can remain after removal. A relocated library root is treated as a new location.
 
 Notolith checks the last loaded content before saving. If the disk and draft diverge, cancel to pause autosave or choose the version to keep. A recovery copy is retained before either version is discarded. Multi-file changes can partially succeed. Review reported paths before retrying. The app does not provide distributed locks or merge concurrent offline edits.
 
@@ -57,7 +85,7 @@ Test two users on disposable synced folders first. Check conflict copies, permis
 
 ## Direct distribution
 
-The [desktop workflow](.github/workflows/desktop.yml) tests Linux, Windows and macOS. A matching `vX.Y.Z` tag builds a **draft** GitHub release with [tauri-action](https://github.com/tauri-apps/tauri-action). Use a protected `release` environment. Keep the version in package.json, Cargo.toml, Cargo.lock and tauri.conf.json aligned.
+The [desktop workflow](.github/workflows/desktop.yml) tests Linux, Windows and macOS. A matching `vX.Y.Z` tag builds a **draft** GitHub release with [tauri-action](https://github.com/tauri-apps/tauri-action). Use a protected `release` environment.
 
 - Configure `TAURI_UPDATER_PUBLIC_KEY` as a variable and `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as secrets. Only release builds inject the public key and enable updater artifacts. Keep the private key outside the repository.
 - Windows signing uses `WINDOWS_PFX` (base64) and `WINDOWS_PFX_PASSWORD`. Apple signing and notarisation use `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`.

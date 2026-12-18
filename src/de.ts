@@ -1,5 +1,7 @@
 export const german: Record<string, string> = {
   Active: 'Aktiv',
+  'Close without saving settings?': 'Schließen, ohne die Einstellungen zu speichern?',
+  'Could not load settings': 'Einstellungen konnten nicht geladen werden',
   'Add library': 'Bibliothek hinzufügen',
   'Add link': 'Link hinzufügen',
   'Add note': 'Notiz hinzufügen',

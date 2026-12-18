@@ -181,7 +181,6 @@ function App() {
     </>
   )
 }
-document.addEventListener('keydown', shortcuts)
 document.addEventListener('contextmenu', (event) => {
   const element = event.target as HTMLElement
   if (state().dialogs.length || element.closest('.sideSheet,textarea,input')) return
@@ -200,8 +199,24 @@ document.addEventListener('pointerdown', (event) => {
 })
 for (const type of ['pointermove', 'pointerup', 'pointercancel'])
   document.addEventListener(type, () => clearTimeout(hold))
-createRoot(document.getElementById('root')!).render(<App />)
-void startup().then(() => {
-  startAssistant()
-  scheduleUpdates()
-})
+const application = createRoot(document.getElementById('root')!)
+application.render(<App />)
+void startup().then(
+  () => {
+    document.addEventListener('keydown', shortcuts)
+    startAssistant()
+    scheduleUpdates()
+  },
+  (error) => {
+    application.render(
+      <main className="startupError">
+        <WindowButtons />
+        <section role="alert">
+          <h2>{t('Could not load settings')}</h2>
+          <p>{String(error)}</p>
+          <button onClick={() => location.reload()}>{t('Retry')}</button>
+        </section>
+      </main>,
+    )
+  },
+)

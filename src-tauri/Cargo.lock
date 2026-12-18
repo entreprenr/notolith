@@ -2185,12 +2185,13 @@ dependencies = [
 
 [[package]]
 name = "notolith"
-version = "1.0.0"
+version = "0.1.0"
 dependencies = [
  "blake3",
  "libc",
  "notify",
  "rusqlite",
+ "semver",
  "serde",
  "serde_json",
  "tauri",

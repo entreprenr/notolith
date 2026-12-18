@@ -90,11 +90,18 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            filename=$(bash scripts/appimage.sh name)
+            echo "APPIMAGE_PATTERN=${filename%.AppImage}[ext]" >> "$GITHUB_ENV"
+          fi
           node --input-type=module <<'JS'
           import fs from 'node:fs'
+          import {execFileSync} from 'node:child_process'
           const env = process.env
           const path = 'src-tauri/tauri.conf.json'
           const config = JSON.parse(fs.readFileSync(path))
+          const metadata = execFileSync('cargo', ['metadata', '--manifest-path', 'src-tauri/Cargo.toml', '--format-version', '1', '--no-deps'])
+          config.version = JSON.parse(metadata).packages.find(pkg => pkg.name === 'notolith').version
           if (env.GITHUB_REF_NAME !== 'v' + config.version || !env.PUBLIC_KEY) throw Error('Check version and updater key')
           config.plugins.updater.pubkey = env.PUBLIC_KEY
           config.bundle.createUpdaterArtifacts = true
@@ -120,6 +127,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: Notolith __VERSION__
           releaseDraft: true
+          releaseAssetNamePattern: ${{ env.APPIMAGE_PATTERN }}
           prerelease: false
           uploadUpdaterJson: true
           args: --target ${{ matrix.target }}

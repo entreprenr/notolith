@@ -8,6 +8,14 @@ main {
   min-height: 0;
   grid-template-rows: clamp(52px, 9vh, 76px) minmax(0, 1fr) 56px;
 }
+main.startupError {
+  display: grid;
+  grid-template-rows: 1fr;
+  place-items: center;
+  padding: 3rem 1rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 main:not(.browsing) header {
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
 }

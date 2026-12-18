@@ -3,7 +3,7 @@ name: notolith-release
 description: Check Notolith desktop builds, release workflow, updater artifacts and upgrade readiness for a proposed version.
 ---
 
-Compare the release tag with package.json, src-tauri/Cargo.toml, the lockfiles and src-tauri/tauri.conf.json. Match the GitHub repository used by the updater endpoint, version links and release workflow.
+Check the release tag against the package version in `src-tauri/Cargo.toml` and verify that `src-tauri/Cargo.lock` is current. Keep Tauri and package.json free of duplicate version fields. Use `scripts/appimage.sh name` to check the Linux artifact name. Match the GitHub repository used by the updater endpoint, version links and release workflow.
 
 1. Run the checks in README.md. Verify the Linux AppImage, Windows installer and macOS DMG on their target systems.
 2. For a draft release, inspect latest.json. Check each platform and architecture, version-specific HTTPS URL and signature against the corresponding uploaded package. Keep private signing material in release secrets.

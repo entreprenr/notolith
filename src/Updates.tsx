@@ -2,18 +2,18 @@ import { ExternalLink } from 'lucide-react'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { create } from 'zustand'
-import { flush, general, lang, native, read, state, t, useDesk } from './store'
+import { flush, general, lang, native, notice, state, t, useDesk } from './store'
+import { settings, type Latest } from './settings'
 import { external } from './commands'
 
 const repository = 'https://github.com/entreprenr/notolith'
-type Latest = { version: string; time: number; tag: string }
 const useUpdates = create<{
   busy: boolean
   status: string
   latest: Latest | null
   ready: Update | null
   deferred: boolean
-}>(() => ({ busy: false, status: '', latest: read('release', null), ready: null, deferred: false }))
+}>(() => ({ busy: false, status: '', latest: null, ready: null, deferred: false }))
 const set = useUpdates.setState
 
 async function checkRelease(automatic = false) {
@@ -23,7 +23,8 @@ async function checkRelease(automatic = false) {
     const update = await check({ timeout: 20000 })
     const version = update?.version ?? state().version
     const latest = { version, tag: 'v' + version, time: Date.now() }
-    localStorage.setItem('release', JSON.stringify(latest))
+    settings.value.release = latest
+    settings.changed(notice)
     set({ latest, status: update ? 'Downloading update…' : 'Up to date' })
     if (!update || (automatic && !state().general.automatic)) return
     let received = 0
@@ -41,6 +42,7 @@ async function checkRelease(automatic = false) {
   }
 }
 export function scheduleUpdates() {
+  set({ latest: settings.value.release })
   if (!native || import.meta.env.DEV) return
   void checkRelease(true)
   setInterval(() => void checkRelease(true), 86400000)

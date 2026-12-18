@@ -17,9 +17,20 @@ test.beforeEach(async ({ page }) => {
       'Team Work': { notes: 1, others: 0, folders: 0, revision: 'a' },
       Empty: { notes: 0, others: 0, folders: 0, revision: 'b' },
     }
-    const invoke = async (command: string, { root, path, change, text, action, prompt }: any = {}) => {
+    const invoke = async (command: string, parameters: any = {}) => {
+      const { root, path, change, text, action, prompt, document, value, expected } = parameters
       const notes = libraries[root]
       switch (command) {
+        case 'load_document':
+          return JSON.parse(sessionStorage.getItem(document) ?? 'null')
+        case 'save_document': {
+          if (sessionStorage.getItem('failWrite') === document) throw Error('Disk full')
+          const current = JSON.parse(sessionStorage.getItem(document) ?? 'null')
+          if (expected !== (current?.revision ?? null)) throw Error('File changed on disk')
+          const revision = String(Number(expected) + 1)
+          sessionStorage.setItem(document, JSON.stringify({ revision, value }))
+          return revision
+        }
         case 'libraries':
           return Object.keys(libraries)
         case 'scan':
@@ -178,6 +189,14 @@ test('pin, clip and remove history independently', async ({ page }) => {
   await expect(page.locator('.clipText h1')).toHaveText('A')
   await page.locator('[data-section="recent"]').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Clear recent notes/ }).click()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const preferences = JSON.parse(sessionStorage.getItem('settings')!).value.preferences['/Notes']
+        return [preferences.home, preferences.recent]
+      }),
+    )
+    .toEqual(['Z.md', []])
   await page.reload()
   await expect(page.locator('.noteTitle')).toHaveText('Z')
   await expect(page.locator('[data-section="recent"]')).toContainText('0')
@@ -256,4 +275,79 @@ test('assistant requires both a connection and per-library permission', async ({
   await page.keyboard.press('Control+Shift+o')
   await expect(ask).toHaveCount(0)
   await expect(page.locator('.reply')).toHaveCount(0)
+})
+
+test('imports browser settings, other libraries and pending edits once', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.clear()
+    localStorage.setItem('general', JSON.stringify({ automatic: false, language: 'de' }))
+    localStorage.setItem('preferences:/Notes', JSON.stringify({ mode: 'dark', links: [] }))
+    localStorage.setItem('preferences:/Other', JSON.stringify({ theme: 'medieval' }))
+    localStorage.setItem('last', '/Other')
+    localStorage.setItem('codex', '1')
+    localStorage.setItem('release', JSON.stringify({ version: '0.1', tag: 'v0.1', time: 1 }))
+    localStorage.setItem(
+      'drafts:/Notes',
+      JSON.stringify({ 'Z.md': { base: 'Last page.', text: 'Restored' } }),
+    )
+    localStorage.setItem('unrelated', 'kept')
+  })
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'medieval')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  const migrated = await page.evaluate(() => ({
+    settings: JSON.parse(sessionStorage.getItem('settings')!).value,
+    drafts: JSON.parse(sessionStorage.getItem('drafts')!).value,
+    keys: Object.keys(localStorage),
+  }))
+  expect(migrated.settings).toMatchObject({
+    general: { automatic: false, language: 'de' },
+    preferences: { '/Notes': { mode: 'dark', links: [] } },
+    codex: true,
+    release: { tag: 'v0.1' },
+  })
+  expect(migrated.drafts['/Notes']['Z.md'].text).toBe('Restored')
+  expect(migrated.keys).toEqual(['unrelated'])
+  await page.evaluate(() => localStorage.setItem('last', '/Notes'))
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  await page.keyboard.press('Control+Shift+o')
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
+    .toBe('Restored')
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('drafts')!).value))
+    .toEqual({})
+  expect(await page.evaluate(() => localStorage.getItem('last'))).toBe('/Notes')
+})
+
+test('failed migration keeps the original data and allows retry', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.clear()
+    sessionStorage.setItem('failWrite', 'settings')
+    localStorage.setItem('last', '/Other')
+  })
+  await page.reload()
+  await expect(page.getByRole('alert')).toContainText('Disk full')
+  expect(await page.evaluate(() => localStorage.getItem('last'))).toBe('/Other')
+  await page.evaluate(() => sessionStorage.removeItem('failWrite'))
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  expect(await page.evaluate(() => localStorage.getItem('last'))).toBeNull()
+})
+
+test('invalid settings are reported without replacing them with older browser data', async ({
+  page,
+}) => {
+  const malformed = JSON.stringify({ revision: '1', value: { general: null } })
+  await page.evaluate((malformed) => {
+    sessionStorage.setItem('settings', malformed)
+    localStorage.setItem('last', '/Other')
+  }, malformed)
+  await page.reload()
+  await expect(page.getByRole('alert')).toContainText('Invalid settings.json')
+  expect(await page.evaluate(() => sessionStorage.getItem('settings'))).toBe(malformed)
+  expect(await page.evaluate(() => localStorage.getItem('last'))).toBe('/Other')
 })
