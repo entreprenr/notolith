@@ -19,7 +19,7 @@ import {
 import { useRef, useState, useEffect } from 'react'
 import { drag, drop, external, hint, label, run } from './commands'
 import { listing, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
-import { key, name, parent, title, under } from './model'
+import { childBranches, key, name, parent, title, under } from './model'
 
 export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabled)') {
   if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return
@@ -84,10 +84,7 @@ export function Sidebar() {
     )
   }
   function children(prefix: string): React.ReactNode {
-    const items = [...branches.values()]
-      .filter((item) => key(parent(item.tag)) === key(prefix))
-      .sort((a, b) => a.tag.localeCompare(b.tag))
-    return items.map((item) => {
+    return childBranches(branches, prefix).map((item) => {
       const folder = item.folders.length > 0
       const opened = under(tag, item.tag)
       const description =
@@ -121,7 +118,7 @@ export function Sidebar() {
           {opened && (
             <div className="treeChildren">
               {children(item.tag)}
-              {key(tag) === key(item.tag) && rows(item.notes, 'No notes')}
+              {key(tag) === key(item.tag) && rows(item.directNotes, item.notes.length ? '' : 'No notes')}
             </div>
           )}
         </div>

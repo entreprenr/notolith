@@ -66,6 +66,10 @@ Set `CHROME_PATH` to an existing Chrome executable to use that instead of downlo
 
 Libraries contain UTF-8 Markdown files with optional YAML front matter and a top-level `Attachments` folder.
 
+In the sidebar, **All notes** lists only notes in the library root. Each folder or tag lists notes directly in that folder or explicitly tagged with its full path. For example, a note tagged only `Projects/Alpha` appears under **Alpha** and contributes to the counts for **Alpha**, **Projects** and **All notes**. Each count includes a note only once.
+
+Page through the entire library in **All notes**. In a folder or tag, page turns stay within its direct matches. If there are none, Notolith opens the first child in sidebar order and repeats until it finds direct notes or reaches an empty leaf.
+
 On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` directories override `~/.config`, `~/.local/share` and `~/.cache` respectively.
 
 | File | Contents |

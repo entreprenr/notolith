@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   branches,
+  childBranches,
   defaults,
   key,
   parseNote,
@@ -142,10 +143,19 @@ export function useDeskLayout() {
 export function listing(section = state().section) {
   if (section === 'marks' || section === 'recent') return state().prefs[section]
   if (section === 'all') return paths()
-  return tree().get(key(section.slice(1)))?.notes ?? []
+  return tree().get(key(section.slice(1)))?.directNotes ?? []
 }
-export function select(section: string, path = listing(section)[0] ?? '') {
-  patch({ section, active: path, files: false, property: '' })
+function readingPosition(section: string, index = 0): Pick<State, 'section' | 'active'> {
+  const list = listing(section)
+  if (section.startsWith('#') && !list.length) {
+    const firstChild = childBranches(tree(), section.slice(1))[0]
+    if (firstChild) return readingPosition('#' + firstChild.tag)
+  }
+  return { section, active: list[Math.max(0, Math.min(index, list.length - 1))] ?? '' }
+}
+export function select(section: string, path?: string) {
+  const position = path ? { section, active: path } : readingPosition(section)
+  patch({ ...position, files: false, property: '' })
 }
 export function openNote(path: string, remember = true) {
   if (!current(path)) return
@@ -323,7 +333,7 @@ function reconcile(snapshot: Snapshot, initial = false) {
       patch({ section: tree().has(key(closest)) ? closest : 'all' })
     }
     if (current(active)) keepVisible()
-    else patch({ active: listing()[Math.max(0, Math.min(oldIndex, listing().length - 1))] ?? '' })
+    else patch(readingPosition(state().section, oldIndex))
   }
   if (snapshot.errors.length) notice(snapshot.errors.join('\n'))
 }

@@ -39,9 +39,11 @@ Apply history changes immediately without a deletion prompt. Update the count, s
 
 Save these changes locally for the active library only. Leave files, tags, earmarks and the home pin untouched. A redraw, library switch or automatic startup selection must not restore removed entries. Opening a note again adds it back normally.
 
-Only the selected path stays expanded. Selecting **All notes** closes Earmarked notes and Recent notes. Selecting a folder or tag keeps All notes and its ancestors open, collapses other paths and shows its immediate child folders and tags followed by all matching notes, including descendant matches. Show each matching note once, directly under the selected entry. Hide note rows from the root and other ancestors while a deeper path is selected. Keep sibling rows visible so the reader can switch paths.
+Only the selected path stays expanded. Selecting **All notes** closes Earmarked notes and Recent notes. Selecting a folder or tag keeps All notes and its ancestors open, collapses other paths and shows its immediate child folders and tags followed by notes whose folder tag or manual tag matches the selected path exactly. Show each matching note once. Hide note rows from the root and other ancestors while a deeper path is selected. Keep sibling rows visible so the reader can switch paths. Counts include each matching note once across the entire branch, including descendants. **All notes** counts every note in the library.
 
-For example, selecting **Projects → Alpha** leaves Projects open and Beta collapsed. Selecting **Guides** then closes Projects. Selecting **Recent notes** closes All notes and puts the recent titles directly below Recent notes. Empty branches show a brief empty state. Choosing a note keeps its branch open and selects the corresponding page.
+For example, selecting **Projects → Alpha** leaves Projects open and Beta collapsed. Selecting **Guides** then closes Projects. Selecting **Recent notes** closes All notes and puts the recent titles directly below Recent notes. Choosing a note keeps its branch open and selects the corresponding page.
+
+Page turns and the page position indicator use only the selected folder or tag’s direct matches. If a folder or tag has no direct matches, automatically select its first child in sidebar order. Repeat until the selected branch has direct notes or no children. Show a brief empty state for an empty leaf.
 
 The compact sidebar listing does not narrow the scope of **All notes**. The book can still page through the full library in this view. Search and Replace across All notes include every folder. Keep the existing shortcuts and **Add note** in the context menus on All notes, folder and tag rows, individual notes and their pages.
 
@@ -82,7 +84,7 @@ On first open, scan the library recursively in place. Apply the same rules when 
 | --- | --- |
 | `Inbox.md` | Root note. Tags are optional. Leave a plain note unchanged. |
 | `Meeting Notes/Plan.md` | Note with primary tag `MeetingNotes`. |
-| `Client Work/Meeting Notes/Plan.md` | Note with primary tag `ClientWork/MeetingNotes`. It also appears under `ClientWork`. |
+| `Client Work/Meeting Notes/Plan.md` | Note with primary tag `ClientWork/MeetingNotes`. It contributes to the `ClientWork` count. |
 | `Attachments/Client Work/Plan.pdf` | Attachment. Leave its contents untouched. |
 | `Attachments/Example.md` | Attachment only. Never add front matter to it. |
 | `Client Work/Plan.txt` | Ignore the file. |
@@ -144,7 +146,7 @@ Use **Rename** and **Remove** for a manual tag, **Rename** and **Move…** for a
 
 - **Add an existing tag.** Choose Add tag to focus an input in the same row. Suggest matching tags from the whole active library as the user types. Match without regard to case, accept an optional leading `#` and show full paths such as `Projects/Alpha`. Omit tags already on this note. Click a suggestion or use ↑, ↓ and Enter to add it.
 - **Create a tag.** Offer **Create** with the typed name when there is no exact match. Enter with no suggestion selected uses the complete typed name. Reuse the library’s spelling for exact matches and existing parent paths. Reject empty or duplicate tags. Escape or clicking away cancels uncommitted text.
-- **Remove a tag.** Choose **Remove** to remove that manual association immediately without a confirmation dialog. A subfolder note always retains its primary tag. Leave the note, its other tags and all other notes intact. If the note no longer matches the current tag filter, keep it open in All notes. Keep the filter when another nested tag still matches it.
+- **Remove a tag.** Choose **Remove** to remove that manual association immediately without a confirmation dialog. A subfolder note always retains its primary tag. Leave the note, its other tags and all other notes intact. If the note no longer directly matches the current tag filter, keep it open in All notes even if it still has a descendant tag.
 
 Autosave only manual additions and removals to the YAML `tags` list without a leading `#`. Never serialise the combined display row. Preserve an existing manual match hidden behind a folder chip when editing other tags. Update the sidebar tree, counts and suggestions immediately. Show a parent once and count each matching note once even if it has several child tags. Virtual tags and branches disappear as soon as no note uses them or their descendants. Keep real folders visible even when empty. Preserve unrelated front matter and the note body.
 

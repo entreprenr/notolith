@@ -35,6 +35,22 @@ test.beforeEach(async ({ page }) => {
       'Team Work': { notes: 1, others: 0, folders: 0, revision: 'a' },
       Empty: { notes: 0, others: 0, folders: 0, revision: 'b' },
     }
+    if (sessionStorage.getItem('nestedBranches')) {
+      libraries['/Notes']['Team Work/Alpha/Brief.md'] = '---\ntags: [Strategy/Research]\n---\n'
+      libraries['/Notes']['Team Work/Summary.md'] = '---\ntags: [Strategy]\n---\n'
+      folders['Team Work'] = { notes: 3, others: 0, folders: 1, revision: 'c' }
+      folders['Team Work/Alpha'] = { notes: 1, others: 0, folders: 0, revision: 'd' }
+    }
+    if (sessionStorage.getItem('emptyParents')) {
+      libraries['/Notes']['Projects/Beta/Brief.md'] = '---\ntags: [Topics/Beta]\n---\n'
+      libraries['/Notes']['Projects/Alpha/Ideas/Sketch.md'] = '---\ntags: [Topics/Alpha/Ideas]\n---\n'
+      folders.Projects = { notes: 2, others: 0, folders: 2, revision: 'c' }
+      folders['Projects/Beta'] = { notes: 1, others: 0, folders: 0, revision: 'd' }
+      folders['Projects/Alpha'] = { notes: 1, others: 0, folders: 1, revision: 'e' }
+      folders['Projects/Alpha/Ideas'] = { notes: 1, others: 0, folders: 0, revision: 'f' }
+      folders.Empty = { notes: 0, others: 0, folders: 1, revision: 'g' }
+      folders['Empty/Leaf'] = { notes: 0, others: 0, folders: 0, revision: 'h' }
+    }
     const invoke = async (command: string, parameters: any = {}) => {
       const { root, path, change, text, action, prompt, document, value, expected } = parameters
       const notes = libraries[root]
@@ -99,6 +115,73 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+test('sidebar lists direct notes and counts descendants for folders and virtual tags', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('nestedBranches', 'yes'))
+  await page.reload()
+  const titles = page.locator('nav .inlineNotes .treeLabel')
+  const all = page.locator('[data-section="all"]')
+  await all.click()
+  await expect(all.locator('.count')).toHaveText('5')
+  await expect(titles).toHaveText(['A', 'Z'])
+
+  const folder = page.locator('nav [data-tag="TeamWork"]')
+  await folder.click()
+  await expect(folder.locator('.count')).toHaveText('3')
+  await expect(titles).toHaveText(['Plan', 'Summary'])
+  await page.locator('nav [data-tag="TeamWork/Alpha"]').click()
+  await expect(titles).toHaveText(['Brief'])
+
+  const tag = page.locator('nav [data-tag="Strategy"]')
+  await tag.click()
+  await expect(tag.locator('.count')).toHaveText('3')
+  await expect(titles).toHaveText(['A', 'Summary'])
+  await page.locator('nav [data-tag="Strategy/Research"]').click()
+  await expect(titles).toHaveText(['Brief'])
+})
+
+test('page turns stay within direct matches except in All notes', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('nestedBranches', 'yes'))
+  await page.reload()
+  const title = page.locator('.noteTitle')
+  for (const [branch, first] of [
+    ['TeamWork', 'Plan'],
+    ['Strategy', 'A'],
+  ]) {
+    await page.locator(`nav [data-tag="${branch}"]`).click()
+    await expect(title).toHaveText(first)
+    await expect(page.locator('#position')).toHaveText('1 of 2')
+    await expect(page.locator('#prev')).toBeDisabled()
+    await page.locator('#next').click()
+    await expect(title).toHaveText('Summary')
+    await expect(page.locator('#next')).toBeDisabled()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(title).toHaveText(first)
+  }
+  await page.locator('[data-section="all"]').click()
+  await expect(page.locator('#position')).toHaveText('1 of 5')
+  await page.locator('#next').click()
+  await expect(title).toHaveText('Brief')
+})
+
+test('empty parents open the first child in sidebar order until a note or leaf', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('emptyParents', 'yes'))
+  await page.reload()
+  for (const branch of ['Projects', 'Topics']) {
+    await page.locator(`nav [data-tag="${branch}"]`).click()
+    await expect(page.locator('#heading')).toHaveText(branch + '/Alpha/Ideas')
+    await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', branch + '/Alpha/Ideas')
+    await expect(page.locator('.noteTitle')).toHaveText('Sketch')
+    await expect(page.locator('#next')).toBeDisabled()
+    await page.locator(`nav [data-tag="${branch}/Beta"]`).click()
+    await expect(page.locator('.noteTitle')).toHaveText('Brief')
+  }
+  await page.locator('nav [data-tag="Empty"]').click()
+  await expect(page.locator('#heading')).toHaveText('Empty/Leaf')
+  await expect(page.locator('article.empty h1')).toHaveText('No notes')
 })
 
 async function dragAcrossText(locator: Locator) {

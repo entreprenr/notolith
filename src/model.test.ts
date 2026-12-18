@@ -73,8 +73,18 @@ describe('discovery and metadata', () => {
       tag: 'TeamWork',
       folders: ['Team Work', 'TeamWork'],
       notes: [note.path],
+      directNotes: [note.path],
     })
     expect(tree.get('empty')?.notes).toEqual([])
+  })
+  it('lists exact folder and tag matches while counting each descendant note once', () => {
+    const nested = parseNote('Projects/Alpha/Plan.md', '---\ntags: [Projects/Beta]\n---\n')
+    const tagged = parseNote('Index.md', '---\ntags: [projects/Alpha, Projects]\n---\n')
+    const tree = branches([nested, tagged], ['Projects', 'Projects/Alpha'])
+    expect(tree.get('projects')?.notes).toEqual([nested.path, tagged.path])
+    expect(tree.get('projects')?.directNotes).toEqual([tagged.path])
+    expect(tree.get('projects/alpha')?.directNotes).toEqual([nested.path, tagged.path])
+    expect(tree.get('projects/beta')?.directNotes).toEqual([nested.path])
   })
   it('preserves the BOM, comments, typed lists, spelling, manual order and Markdown', () => {
     const text =

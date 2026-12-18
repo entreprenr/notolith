@@ -230,21 +230,37 @@ function rankSearchResults(matches: Note[], query: string, indexedPaths: string[
     ...remaining,
   ]
 }
+type Branch = {
+  tag: string
+  folders: string[]
+  notes: string[]
+  directNotes: string[]
+}
+
 export function branches(notes: Note[], directories: string[]) {
-  const result = new Map<string, { tag: string; folders: string[]; notes: string[] }>()
+  const result = new Map<string, Branch>()
   function register(tag: string, path?: string) {
     let prefix = ''
     for (const part of tag.split('/')) {
       prefix = join(prefix, part)
-      if (!result.has(key(prefix))) result.set(key(prefix), { tag: prefix, folders: [], notes: [] })
+      if (!result.has(key(prefix)))
+        result.set(key(prefix), { tag: prefix, folders: [], notes: [], directNotes: [] })
       const branch = result.get(key(prefix))!
       if (path && !branch.notes.includes(path)) branch.notes.push(path)
     }
     return result.get(key(tag))!
   }
   for (const directory of directories) register(folderTag(directory)).folders.push(directory)
-  for (const note of notes) for (const tag of note.tags) register(tag, note.path)
+  for (const note of notes) {
+    for (const tag of note.tags) register(tag, note.path).directNotes.push(note.path)
+  }
   return result
+}
+export function childBranches(tree: Map<string, Branch>, prefix: string) {
+  const parentKey = key(prefix)
+  return [...tree.values()]
+    .filter((item) => key(parent(item.tag)) === parentKey)
+    .sort((a, b) => a.tag.localeCompare(b.tag))
 }
 export function recent(order: string[], paths: string[]) {
   return [...new Set(order)].filter((path) => paths.includes(path)).slice(0, 10)
