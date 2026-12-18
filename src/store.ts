@@ -16,7 +16,7 @@ import {
 } from './model'
 import { rewrite } from './links'
 import { german } from './de'
-import { draftsFile, loadSettings, settings, type Drafts, type General } from './settings'
+import { draftsFile, loadSettings, settings, type Drafts, type General } from './settingsStorage'
 
 export const native = isTauri()
 export const mac = /Mac/.test(navigator.platform)

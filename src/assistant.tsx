@@ -1,4 +1,4 @@
-import { settings as savedSettings } from './settings'
+import { settings as savedSettings } from './settingsStorage'
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'

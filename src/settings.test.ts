@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { JsonFile } from './settings'
+import { JsonFile } from './settingsStorage'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 

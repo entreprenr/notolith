@@ -3,7 +3,7 @@ import { check, type Update } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { create } from 'zustand'
 import { flush, general, lang, native, notice, state, t, useDesk } from './store'
-import { settings, type Latest } from './settings'
+import { settings, type Latest } from './settingsStorage'
 import { external } from './commands'
 
 const repository = 'https://github.com/entreprenr/notolith'
