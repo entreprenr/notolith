@@ -93,6 +93,11 @@ function Themes({ root }: { root: string }) {
     </div>
   )
 }
+function settingAt(x: number, y: number) {
+  const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('.orderedSetting')
+  return row ? Number(row.dataset.index) : null
+}
+
 function OrderedFields<Item extends string | { name: string; url: string }>({
   items,
   onChange,
@@ -102,6 +107,40 @@ function OrderedFields<Item extends string | { name: string; url: string }>({
 }) {
   const [dragged, setDragged] = useState<number | null>(null)
   const [target, setTarget] = useState<number | null>(null)
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
+
+  useLayoutEffect(() => {
+    if (dragged === null) return
+    function cancel(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      endDrag()
+    }
+    window.addEventListener('keydown', cancel)
+    window.addEventListener('blur', endDrag)
+    return () => {
+      window.removeEventListener('keydown', cancel)
+      window.removeEventListener('blur', endDrag)
+    }
+  }, [dragged])
+
+  useLayoutEffect(() => {
+    if (!pointer) return
+    const { x, y } = pointer
+    const content = document.getElementById('prefContent')!
+    const bounds = content.getBoundingClientRect()
+    const step = y < bounds.top + 28 ? -6 : y > bounds.bottom - 28 ? 6 : 0
+    let frame = 0
+    function updateTarget() {
+      setTarget(settingAt(x, y))
+      if (!step || x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return
+      const previous = content.scrollTop
+      content.scrollTop += step
+      if (content.scrollTop !== previous) frame = requestAnimationFrame(updateTarget)
+    }
+    updateTarget()
+    return () => cancelAnimationFrame(frame)
+  }, [pointer])
 
   function move(from: number, to: number) {
     if (from === to) return
@@ -117,6 +156,7 @@ function OrderedFields<Item extends string | { name: string; url: string }>({
   }
 
   function endDrag() {
+    setPointer(null)
     setDragged(null)
     setTarget(null)
   }
@@ -130,35 +170,44 @@ function OrderedFields<Item extends string | { name: string; url: string }>({
         role="group"
         aria-label={name}
         data-drop={dropPosition(index)}
-        onDragOver={(event) => {
-          if (dragged === null) return
-          event.preventDefault()
-          event.dataTransfer.dropEffect = 'move'
-          setTarget(index)
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node)) setTarget(null)
-        }}
-        onDrop={(event) => {
-          if (dragged === null) return
-          event.preventDefault()
-          move(dragged, index)
-          endDrag()
-        }}
+        data-index={index}
       >
         <span
           className="orderHandle"
           title={t('Drag to reorder')}
-          draggable
-          onDragStart={(event) => {
-            event.dataTransfer.effectAllowed = 'move'
-            event.dataTransfer.setData('application/x-notolith-setting', name)
+          onPointerDown={(event) => {
+            if (event.button !== 0 || !event.isPrimary) return
+            event.preventDefault()
+            event.currentTarget.setPointerCapture(event.pointerId)
             setDragged(index)
           }}
-          onDragEnd={endDrag}
+          onPointerMove={(event) => {
+            if (dragged === index && event.isPrimary) setPointer({ x: event.clientX, y: event.clientY })
+          }}
+          onPointerUp={(event) => {
+            if (dragged !== index || !event.isPrimary) return
+            const destination = settingAt(event.clientX, event.clientY)
+            if (destination !== null) move(index, destination)
+            endDrag()
+          }}
+          onLostPointerCapture={endDrag}
         >
           <GripVertical />
         </span>
+        {dragged === index && pointer && (
+          <span
+            className="orderPreview"
+            aria-hidden="true"
+            style={{
+              top: Math.min(pointer.y + 10, window.innerHeight - 40),
+              ...(pointer.x < window.innerWidth / 2
+                ? { left: pointer.x + 12 }
+                : { right: window.innerWidth - pointer.x + 12 }),
+            }}
+          >
+            {name}
+          </span>
+        )}
         <div className="detail">
           <b>{name}</b>
           {typeof item !== 'string' && <div className="copyable">{item.url}</div>}

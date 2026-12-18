@@ -983,6 +983,20 @@ test('pin, clip and remove history independently', async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('Z')
   await expect(page.locator('[data-section="recent"]')).toContainText('0')
 })
+async function previewReorder(source: Locator, destination: Locator, name: string) {
+  const page = source.page()
+  const handle = source.getByTitle('Drag to reorder')
+  await handle.hover()
+  await page.mouse.down()
+  await destination.hover({ force: true })
+  const preview = page.locator('.orderPreview')
+  await expect(preview).toBeVisible()
+  await expect(preview).toHaveText(name)
+  await expect(preview).toHaveCSS('font-size', '14px')
+  await expect(preview.locator('svg')).toHaveCount(0)
+  await expect(destination).toHaveAttribute('data-drop', /before|after/)
+}
+
 test('link buttons and drag handles reorder sidebar destinations and persist across reloads', async ({
   page,
 }) => {
@@ -1001,7 +1015,9 @@ test('link buttons and drag handles reorder sidebar destinations and persist acr
   await expect(rows).toHaveText(['News', 'Docs', 'Forum'])
   await forum.getByTitle('Move up').click()
   await expect(rows).toHaveText(['News', 'Forum', 'Docs'])
-  await news.getByTitle('Drag to reorder').dragTo(docs)
+  await previewReorder(news, docs, 'News')
+  await page.mouse.up()
+  await expect(page.locator('.orderPreview')).toHaveCount(0)
   await expect(rows).toHaveText(['Forum', 'Docs', 'News'])
   await page.keyboard.press('Escape')
   const sidebar = page.locator('nav .sidebarLink')
@@ -1073,6 +1089,11 @@ test('properties follow library order while editing, after moves and on restart'
   await author.getByTitle('Move down').click()
   await expect(rows).toHaveText(['Source', 'Author'])
   await author.getByTitle('Move up').click()
+  await expect(rows).toHaveText(['Author', 'Source'])
+  await previewReorder(source, author, 'Source')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.orderPreview')).toHaveCount(0)
+  await page.mouse.up()
   await expect(rows).toHaveText(['Author', 'Source'])
   await source.getByTitle('Drag to reorder').dragTo(author)
   await expect(rows).toHaveText(['Source', 'Author'])
