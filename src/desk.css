@@ -167,12 +167,12 @@ article + article {
   border-left: 1px solid var(--line, #d9d6ca);
 }
 .paper {
-  padding: clamp(32px, 4vw, 84px) clamp(22px, 3.5vw, 76px) 10px;
+  padding: clamp(18px, 2vw, 28px) clamp(18px, 2.2vw, 40px) 8px;
   overflow: auto;
   scrollbar-width: thin;
   flex: 1;
   font:
-    clamp(16px, 1.36vw, 21px)/1.65 Georgia,
+    clamp(14px, 1.1vw, 15px)/1.5 Georgia,
     serif;
   color: var(--ink, #393e36);
 }
@@ -181,8 +181,8 @@ article + article {
   color: var(--subtle, #627962);
 }
 h1 {
-  font: normal clamp(27px, 2.65vw, 49px)/1.12 Georgia;
-  margin: 0 0 14px;
+  font: normal clamp(23px, 2vw, 28px)/1.12 Georgia;
+  margin: 0 0 10px;
   letter-spacing: -0.8px;
   color: var(--strong, #24382f);
 }
@@ -197,7 +197,7 @@ p {
 .tags {
   font: 13px system-ui;
   color: var(--secondary, #59745f);
-  padding-bottom: 24px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line, #e1dfd3);
 }
 blockquote {
@@ -747,7 +747,7 @@ article:only-child {
   background: none;
 }
 article:only-child .paper {
-  padding-inline: max(clamp(22px, 6vw, 68px), calc(50% - 34ch));
+  padding-inline: max(clamp(16px, 4vw, 44px), calc(50% - 42ch));
 }
 #heading {
   overflow: hidden;
@@ -770,9 +770,6 @@ header button,
 @media (max-width: 1000px) {
   footer .note {
     display: none;
-  }
-  .paper {
-    padding: 32px 22px 8px;
   }
   .eyebrow {
     margin-right: 18px;
@@ -810,9 +807,6 @@ header button,
   main {
     padding-inline: 10px;
     grid-template-rows: 56px minmax(0, 1fr) 56px;
-  }
-  .paper {
-    padding: 30px clamp(12px, 2.6vw, 22px) 6px;
   }
   .mark {
     width: 19px;
@@ -936,8 +930,8 @@ header button,
     grid-template-rows: 44px minmax(0, 1fr) 46px;
   }
   .paper {
-    padding-block: 20px 4px;
-    font-size: 15px;
+    padding-block: 14px 4px;
+    font-size: 14px;
     line-height: 1.48;
   }
   .number {
@@ -3185,16 +3179,16 @@ h1 [role='alert']:not(:empty) {
   }
   html[data-theme='medieval'] .paper {
     font-family: var(--bookType);
-    font-size: clamp(16px, 1.28vw, 21px);
-    line-height: 1.63;
+    font-size: clamp(14px, 1.08vw, 15px);
+    line-height: 1.5;
     color: var(--ink);
-    padding: clamp(11px, 3.2cqh, 38px) clamp(14px, 2.35cqw, 54px) 8px;
+    padding: clamp(8px, 1.4cqh, 16px) clamp(12px, 1.5cqw, 26px) 8px;
     scrollbar-color: var(--rule) transparent;
     outline-offset: -2px;
     overscroll-behavior: contain;
   }
   html[data-theme='medieval'] article:only-child .paper {
-    padding-inline: max(3cqw, calc(50% - 33ch));
+    padding-inline: max(2cqw, calc(50% - 39ch));
   }
   html[data-theme='medieval'] .paper:focus-visible {
     outline: 2px solid var(--focus);
@@ -3207,9 +3201,9 @@ h1 [role='alert']:not(:empty) {
   }
   html[data-theme='medieval'] .paper h1 {
     color: var(--titleInk);
-    font: 700 clamp(30px, 4cqw, 56px)/1.04 var(--folio);
+    font: 700 clamp(25px, 3cqw, 28px)/1.04 var(--folio);
     letter-spacing: -0.025em;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
   html[data-theme='medieval'] .noteTitle:hover {
     color: var(--titleInk);
@@ -3220,8 +3214,8 @@ h1 [role='alert']:not(:empty) {
   }
   html[data-theme='medieval'] .paper h2 {
     color: var(--strong);
-    font: 700 clamp(23px, 2.45cqw, 33px)/1.13 var(--folio);
-    margin: 1.06em 0 0.42em;
+    font: 700 clamp(19px, 2cqw, 22px)/1.13 var(--folio);
+    margin: 0.75em 0 0.3em;
   }
   html[data-theme='medieval'] .paper blockquote {
     color: var(--secondary);
@@ -3231,7 +3225,7 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] .tags {
     position: relative;
     border-color: var(--rule);
-    padding-bottom: clamp(13px, 2.75cqh, 24px);
+    padding-bottom: 14px;
   }
   html[data-theme='medieval'] .tags:after {
     position: absolute;
@@ -3334,14 +3328,14 @@ h1 [role='alert']:not(:empty) {
       font-size: 18px;
     }
     html[data-theme='medieval'] .paper h1 {
-      font-size: clamp(23px, 5cqw, 31px);
+      font-size: clamp(22px, 5cqw, 26px);
     }
     html[data-theme='medieval'] .paper h2 {
-      font-size: 22px;
+      font-size: 19px;
     }
     html[data-theme='medieval'] .paper {
-      font-size: 15px;
-      padding: 12px 9px 4px;
+      font-size: 14px;
+      padding: 8px 9px 4px;
     }
     html[data-theme='medieval'] .mark {
       height: clamp(28px, 9cqh, 45px);
@@ -4195,7 +4189,7 @@ footer:has(#ai[hidden]) #position {
   padding-right: clamp(22px, 3vw, 44px);
 }
 article:has(+ .details) .reading h1 {
-  padding-bottom: 0.57em;
+  padding-bottom: 0.35em;
   border-bottom: 1px solid var(--rule, var(--line, #e1dfd3));
 }
 .prose :is(h2, h3, h4, h5, h6):focus {

@@ -110,6 +110,32 @@ test('the library selector shows focus on its outer border only', async ({ page 
   }
 })
 
+test('note titles and text stay compact in tall and wide windows in both themes', async ({ page }) => {
+  const paragraph = page.locator('.rendered p').first()
+  for (const theme of ['Modern', 'Medieval']) {
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'Themes' }).click()
+    await page.getByRole('radio', { name: theme }).check()
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1280, height: 1440 })
+    await expect(page.locator('article')).toHaveCount(1)
+    const size = await paragraph.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+    expect(size).toBeGreaterThanOrEqual(14)
+    expect(size).toBeLessThan(15)
+    for (const width of [1720, 2560]) {
+      await page.setViewportSize({ width, height: 1440 })
+      await expect(paragraph).toHaveCSS('font-size', '15px')
+      await expect(paragraph).toHaveCSS('line-height', '22.5px')
+      await expect(page.locator('.cm-content')).toHaveCSS('font-size', '15px')
+      await expect(page.locator('.noteTitle')).toHaveCSS('font-size', '28px')
+      await expect(page.locator('.reading')).toHaveCSS(
+        'padding-top',
+        theme === 'Modern' ? '28px' : '16px',
+      )
+    }
+  }
+})
+
 test('landscape, portrait, page turns, earmarks and library isolation', async ({ page }) => {
   await expect(page.locator('article')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/desk.png' })

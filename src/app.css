@@ -185,7 +185,7 @@ footer .ask {
   margin: 0;
 }
 .prose {
-  margin-top: 1em;
+  margin-top: 0.7em;
 }
 .cm-editor {
   font: inherit;
@@ -213,6 +213,8 @@ footer .ask {
 .rendered {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.printNote .rendered {
   line-height: 1.65;
 }
 .rendered > :first-child {
