@@ -263,13 +263,18 @@ test('the library selector shows focus on its outer border only', async ({ page 
   }
 })
 
+async function selectTheme(page: Page, theme: string) {
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Themes' }).click()
+  await page.getByRole('radio', { name: theme }).check()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase())
+}
+
 test('note titles and text stay compact in tall and wide windows in both themes', async ({ page }) => {
   const paragraph = page.locator('.rendered p').first()
   for (const theme of ['Modern', 'Medieval']) {
-    await pressShortcut(page, 'settings')
-    await page.getByRole('tab', { name: 'Themes' }).click()
-    await page.getByRole('radio', { name: theme }).check()
-    await page.keyboard.press('Escape')
+    await selectTheme(page, theme)
     await page.setViewportSize({ width: 1280, height: 1440 })
     await expect(page.locator('article')).toHaveCount(1)
     await expect(page.locator('.reading > .prose')).toHaveCSS('margin-top', '20px')
@@ -1030,11 +1035,40 @@ test('arrows reach all source lines and keep the entire list editable', async ({
   await expect(page.locator('.rendered h2')).toHaveText('Heading')
 })
 
+test('table of contents fonts match note headings even when the note skips levels', async ({ page }) => {
+  const levels = [4, 2, 3, 5, 6]
+  await replaceNoteBody(
+    page,
+    levels.map((level) => '#'.repeat(level) + ' Level ' + level),
+  )
+  const entries = page.locator('.outline button')
+  const headings = page.locator('.rendered :is(h2, h3, h4, h5, h6)')
+  const fonts = (locator: Locator) =>
+    locator.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { fontFamily, fontSize, fontWeight, fontStyle } = getComputedStyle(element)
+        return { fontFamily, fontSize, fontWeight, fontStyle }
+      }),
+    )
+  await expect(entries).toHaveText(levels.map((level) => 'Level ' + level))
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    for (const [width, height] of [
+      [1280, 800],
+      [1720, 960],
+      [1440, 480],
+    ]) {
+      await page.setViewportSize({ width, height })
+      expect(await fonts(entries), theme + ' at ' + width).toEqual(await fonts(headings))
+    }
+  }
+})
+
 test('heading sizes match the preview while editing in both themes', async ({ page }) => {
   const headings = Array.from({ length: 6 }, (_, index) => '#'.repeat(index + 1) + ' Heading')
   await replaceNoteBody(page, headings)
-  for (const theme of ['modern', 'medieval']) {
-    await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme)
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
     for (const [index, heading] of headings.entries()) {
       const preview = page.locator('.rendered h' + (index + 1))
       const size = await preview.evaluate((element) => getComputedStyle(element).fontSize)

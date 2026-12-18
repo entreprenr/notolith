@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 body {
+  --heading-2-size: 1.27em;
   margin: 0;
   background: var(--desk, #eeede6);
   color: var(--ink, #303932);
@@ -188,8 +189,12 @@ h1,
   color: var(--strong, #24382f);
 }
 h2,
+.source-h2,
+.outline button[data-level='2'] {
+  font: normal var(--heading-2-size) Georgia;
+}
+h2,
 .source-h2 {
-  font: normal 1.27em Georgia;
   margin: 1.35em 0 0.55em;
   color: var(--strong, #273e32);
 }
@@ -3186,6 +3191,7 @@ h1 [role='alert']:not(:empty) {
     font-family: var(--bookType);
   }
   html[data-theme='medieval'] .paper {
+    --heading-2-size: clamp(19px, 2cqw, 22px);
     font-family: var(--bookType);
     font-size: clamp(14px, 1.08vw, 15px);
     line-height: 1.5;
@@ -3221,10 +3227,11 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] .titleField {
     outline-color: var(--focus);
   }
-  html[data-theme='medieval'] .paper h2,
-  html[data-theme='medieval'] .paper .source-h2 {
+  html[data-theme='medieval'] .paper :is(h2, .source-h2, .outline button[data-level='2']) {
+    font: 700 var(--heading-2-size)/1.13 var(--folio);
+  }
+  html[data-theme='medieval'] .paper :is(h2, .source-h2) {
     color: var(--strong);
-    font: 700 clamp(19px, 2cqw, 22px)/1.13 var(--folio);
     margin: 0.75em 0 0.3em;
   }
   html[data-theme='medieval'] .paper blockquote {
@@ -3341,11 +3348,8 @@ h1 [role='alert']:not(:empty) {
     html[data-theme='medieval'] .paper .source-h1 {
       font-size: clamp(22px, 5cqw, 26px);
     }
-    html[data-theme='medieval'] .paper h2,
-    html[data-theme='medieval'] .paper .source-h2 {
-      font-size: 19px;
-    }
     html[data-theme='medieval'] .paper {
+      --heading-2-size: 19px;
       font-size: 14px;
       padding: 8px 9px 4px;
     }
@@ -4213,23 +4217,31 @@ article:has(+ .details) .reading > h1,
   text-underline-offset: 0.23em;
   text-decoration-color: var(--accent);
 }
-.prose :is(h3, h4, h5, h6, .source-h3, .source-h4, .source-h5, .source-h6) {
+.prose :is(h3, h4, h5, h6, .source-h3, .source-h4, .source-h5, .source-h6),
+.outline button:not([data-level='2']) {
   font-weight: bold;
+}
+.prose :is(h3, h4, h5, h6, .source-h3, .source-h4, .source-h5, .source-h6) {
   margin: 1.2em 0 0.5em;
   color: var(--strong);
-  font-size: 1.04em;
   line-height: 1.34;
 }
-.prose :is(h4, h5, h6, .source-h4, .source-h5, .source-h6) {
+.prose :is(h3, .source-h3),
+.outline button[data-level='3'] {
+  font-size: 1.04em;
+}
+.prose :is(h4, h5, h6, .source-h4, .source-h5, .source-h6),
+.outline button:is([data-level='4'], [data-level='5'], [data-level='6']) {
   font-size: 0.96em;
 }
-.prose :is(h5, .source-h5) {
+.prose :is(h5, .source-h5),
+.outline button[data-level='5'] {
   font-style: italic;
 }
 .prose :is(h6, .source-h6) {
   color: var(--secondary);
 }
-.detailGroup {
+.detailGroup:where(:not(.outline)) {
   font: 14px/1.5 system-ui;
   container-type: inline-size;
 }
@@ -4301,16 +4313,14 @@ html[data-theme='medieval'] :is(.addTag, .addField) {
 }
 .outline ol ol {
   margin-left: 6px;
-  padding-left: min(4cqw, 18px);
+  padding-left: min(4%, 18px);
   border-left: 1px solid var(--rule, var(--edge, #c4d2c2));
 }
 :is(.outline, .backlinks) button {
   width: 100%;
   display: block;
   text-align: left;
-  font:
-    clamp(16px, 1.27vw, 20px)/1.36 Georgia,
-    serif;
+  line-height: 1.36;
   padding: 6px 8px;
   margin-left: -8px;
   color: var(--strong);
@@ -4321,11 +4331,13 @@ html[data-theme='medieval'] :is(.addTag, .addField) {
   background: var(--hover, #eff2e9);
 }
 .outline li li button {
-  font-size: 0.96rem;
   color: var(--secondary);
 }
 .backlinks button {
   display: flex;
+  font:
+    clamp(16px, 1.27vw, 20px)/1.36 Georgia,
+    serif;
   color: var(--link, #31624e);
 }
 .backlinks button svg {
@@ -4333,7 +4345,7 @@ html[data-theme='medieval'] :is(.addTag, .addField) {
   height: 15px;
   color: var(--secondary);
 }
-html[data-theme='medieval'] :is(.outline, .backlinks) button {
+html[data-theme='medieval'] .backlinks button {
   font-family: var(--bookType);
 }
 .outline p {

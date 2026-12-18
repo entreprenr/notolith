@@ -216,7 +216,9 @@ const OutlineItems = memo(function OutlineItems({
       <ol>
         {entries.map((item) => (
           <li key={item.start}>
-            <button onClick={() => follow(item)}>{item.text}</button>
+            <button data-level={item.level} onClick={() => follow(item)}>
+              {item.text}
+            </button>
             {item.children.length > 0 && list(item.children)}
           </li>
         ))}
