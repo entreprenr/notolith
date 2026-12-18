@@ -58,6 +58,8 @@ export function Heading({ text }: { text: string }) {
     </div>
   )
 }
+const folderActions = ['add', 'addFolder']
+
 function Menu({ item }: { item: Dialog }) {
   const { prefs, section, wide } = useDesk()
   const { path = '', tag = '', chip, directory, kind, position } = item
@@ -82,7 +84,7 @@ function Menu({ item }: { item: Dialog }) {
     ? ['rename', directory ? 'move' : 'remove']
     : tag
       ? [
-          'add',
+          ...(folders.length ? folderActions : ['add']),
           'rename',
           ...(!folders.length || folders.some(emptyFolder) ? ['convert'] : []),
           ...(folders.length ? ['deleteFolder'] : []),
@@ -90,10 +92,11 @@ function Menu({ item }: { item: Dialog }) {
       : item.section === 'recent'
         ? ['clear']
         : item.section === 'all'
-          ? ['add']
+          ? folderActions
           : path
             ? [
                 'add',
+                'tag',
                 ...(wide ? ['clip'] : []),
                 'pin',
                 'mark',
@@ -108,6 +111,7 @@ function Menu({ item }: { item: Dialog }) {
               ]
             : []
   const names: Record<string, string> = {
+    addFolder: 'Add folder',
     clip: 'Clip to the side',
     pin: prefs.home === path ? 'Unpin from home' : 'Pin as home',
     mark:
@@ -239,6 +243,19 @@ function eligibleRoots(tag: string) {
     (note) => !parent(note.path) && note.manual.some((value) => key(value) === key(tag)),
   )
 }
+async function createFolder(directory: string, value: string) {
+  const child = value.trim()
+  const path = join(directory, child)
+  const tag = folderTag(path)
+  if (!child || child.includes('/') || child.startsWith('.') || !validPath(path) || !validTag(tag))
+    throw Error(t('Invalid name'))
+  if (tree().has(key(tag))) throw Error(t('Already exists'))
+  await perform(async () => {
+    await change(path, { kind: 'createFolder' })
+  })
+  select('#' + tag)
+}
+
 function destination(tag: string) {
   let directory = ''
   let prefix = ''
@@ -345,6 +362,7 @@ function Action({ item }: { item: Dialog }) {
   const conflict = state().paused[path] === 'conflict'
   const danger = ['deleteFolder', 'delete', 'conflict', 'convert'].includes(kind)
   const names: Record<string, string> = {
+    addFolder: 'Add folder',
     add: 'Add note',
     move: 'Move note…',
     deleteFolder: 'Delete folder',
@@ -356,6 +374,7 @@ function Action({ item }: { item: Dialog }) {
   }
   const submitText: Record<string, string> = {
     add: 'Create note',
+    addFolder: 'Create',
     move: 'Move',
     rename: 'Rename',
     branch: 'Rename',
@@ -371,6 +390,7 @@ function Action({ item }: { item: Dialog }) {
     directory ? note.path.startsWith(directory + '/') : note.manual.some((value) => under(value, tag)),
   ).length
   async function apply() {
+    if (kind === 'addFolder') return createFolder(directory, value)
     if (kind === 'add') {
       if (!value.trim() || value.includes('/') || !validPath(value.trim() + '.md') || folder === '?')
         throw Error(t('Invalid name'))
@@ -454,6 +474,7 @@ function Action({ item }: { item: Dialog }) {
     try {
       await operation()
       dismiss()
+      if (kind === 'addFolder') focus('nav [data-tag].on')
     } catch (error) {
       setError(String(error))
       setRevision(state().snapshot.notes[path]?.text)
@@ -470,9 +491,9 @@ function Action({ item }: { item: Dialog }) {
       }}
     >
       <Heading text={t(names[kind])} />
-      {['add', 'branch', 'rename'].includes(kind) && (
+      {['add', 'addFolder', 'branch', 'rename'].includes(kind) && (
         <label>
-          {t(kind === 'branch' ? 'Name' : 'Title')}
+          {t(kind === 'addFolder' || kind === 'branch' ? 'Name' : 'Title')}
           <input
             data-initial
             required
@@ -482,6 +503,7 @@ function Action({ item }: { item: Dialog }) {
           />
         </label>
       )}
+      {kind === 'addFolder' && <p>{join(directory, value.trim()) || t('Library root')}</p>}
       {kind === 'move' && <p>{path}</p>}
       {['add', 'move'].includes(kind) && (
         <label>
@@ -611,7 +633,7 @@ function Action({ item }: { item: Dialog }) {
         </>
       )}
       <div role="alert">{error}</div>
-      <div className="buttons">
+      <div className="buttons" onMouseDown={adding ? (event) => event.preventDefault() : undefined}>
         <button
           data-initial={danger ? 'yes' : undefined}
           type="button"
@@ -668,7 +690,7 @@ function Modal({ item }: { item: Dialog }) {
   }, [])
   return (
     <dialog
-      aria-label={label(kind)}
+      aria-label={kind === 'addFolder' ? t('Add folder') : label(kind)}
       className={menu ? 'popup' : ''}
       id={ids[kind]}
       ref={ref}

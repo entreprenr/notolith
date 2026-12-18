@@ -46,6 +46,7 @@ pub enum Change {
         parents: bool,
     },
     Directory,
+    CreateFolder,
     Move {
         before: String,
         destination: String,
@@ -306,12 +307,14 @@ fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
 pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<Info>> {
     let path = match change {
         Change::Directory
+        | Change::CreateFolder
         | Change::RemoveEmpty
         | Change::DeleteDirectory { .. }
         | Change::MoveDirectory { .. } => resolve_folder(root, relative)?,
         _ => resolve(root, relative, false)?,
     };
     match change {
+        Change::CreateFolder => fs::create_dir(path)?,
         Change::Directory => {
             if path.try_exists()? {
                 return Err(io::ErrorKind::AlreadyExists.into());
@@ -454,6 +457,17 @@ mod tests {
         )
         .is_err());
         assert!(hidden.exists());
+    }
+
+    #[test]
+    fn adding_a_folder_requires_an_existing_parent() {
+        let library = tempdir().unwrap();
+        let root = library.path().canonicalize().unwrap();
+        assert!(change(&root, "KB/Guides", Change::CreateFolder).is_err());
+        assert!(!root.join("KB").exists());
+        change(&root, "KB", Change::CreateFolder).unwrap();
+        change(&root, "KB/Guides", Change::CreateFolder).unwrap();
+        assert!(root.join("KB/Guides").is_dir());
     }
 
     #[test]

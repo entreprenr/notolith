@@ -76,6 +76,7 @@ function validateSettings(value: Settings) {
   const fallback = defaults()
   for (const [root, preferences] of Object.entries(value.preferences)) {
     if (!isRecord(preferences)) throw Error('Invalid preferences: ' + root)
+    if ('savedTags' in preferences) delete preferences.savedTags
     const merged = { ...defaults(), ...preferences }
     for (const key of Object.keys(fallback) as (keyof Preferences)[]) {
       if (!matchesDefault(merged[key], fallback[key])) throw Error('Invalid preference: ' + key)

@@ -78,6 +78,10 @@ Notolith skips folders whose names start with a dot, such as `.obsidian` or `Pro
 
 In the sidebar, **All notes** lists only notes in the library root. Each folder or tag lists notes directly in that folder or explicitly tagged with its full path. For example, a note tagged only `Projects/Alpha` appears under **Alpha** and contributes to the counts for **Alpha**, **Projects** and **All notes**. Each count includes a note only once.
 
+Right-click a note and choose **Add tag**, or use the tag button on the note. Enter the full path, such as `KB/Guides`, to show **Guides** under **KB**. Notolith stores tags in each note’s YAML front matter. Removing the last use of a tag removes it from the sidebar and tag suggestions. Existing folders and parents of other tags remain visible.
+
+Right-click **All notes** or an existing folder and choose **Add folder** to create a directory on disk. Virtual tags cannot contain folders.
+
 Page through the entire library in **All notes**. In a folder or tag, page turns stay within its direct matches. If there are none, Notolith opens the first child in sidebar order and repeats until it finds direct notes or reaches an empty leaf.
 
 On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` directories override `~/.config`, `~/.local/share` and `~/.cache` respectively.

@@ -39,6 +39,7 @@ test.beforeEach(async ({ page }) => {
       'Team Work': { notes: 1, others: 0, folders: 0, revision: 'a' },
       Empty: { notes: 0, others: 0, folders: 0, revision: 'b' },
     }
+    if (sessionStorage.getItem('duplicateFolder')) folders.TeamWork = folders.Empty
     if (sessionStorage.getItem('nestedBranches')) {
       libraries['/Notes']['Team Work/Alpha/Brief.md'] = '---\ntags: [Strategy/Research]\n---\n'
       libraries['/Notes']['Team Work/Summary.md'] = '---\ntags: [Strategy]\n---\n'
@@ -86,6 +87,13 @@ test.beforeEach(async ({ page }) => {
             errors: [],
           }
         case 'change':
+          if (change.kind === 'createFolder') {
+            const parent = path.split('/').slice(0, -1).join('/')
+            if (parent && !Object.hasOwn(folders, parent)) throw Error('Missing parent')
+            if (Object.hasOwn(folders, path)) throw Error('Already exists')
+            folders[path] = { notes: 0, others: 0, folders: 0, revision: path }
+            return null
+          }
           if (change.kind === 'create' && notes[path] !== undefined) throw Error('Collision')
           if (change.kind === 'save' && change.before !== notes[path])
             throw Error('File changed on disk')
@@ -121,6 +129,117 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+async function createFolder(parent: Locator, name: string) {
+  const page = parent.page()
+  await parent.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: /Add tag/ })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Add folder' }).click()
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+}
+
+test('folders can be created at the root and inside physical folders only', async ({ page }) => {
+  await page.locator('nav [data-tag="Strategy"]').click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: /Add note/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /Add folder|Add tag/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await createFolder(page.locator('[data-section="all"]'), 'KB')
+  const folder = page.locator('nav [data-tag="KB"]')
+  await expect(folder).toHaveAccessibleName('Folder KB · KB')
+  await expect(folder).toBeFocused()
+  await pressShortcut(page, 'add')
+  await expect(page.getByRole('combobox', { name: 'Folder' })).toHaveValue('KB')
+  await page.keyboard.press('Escape')
+  await createFolder(page.locator('nav [data-tag="TeamWork"]'), 'Other')
+  await expect(page.locator('nav [data-tag="TeamWork/Other"]')).toHaveAccessibleName(
+    'Folder TeamWork/Other · Team Work/Other',
+  )
+})
+
+test('standalone tags in old settings never appear or persist after a save', async ({ page }) => {
+  await page.evaluate(() => {
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.preferences['/Notes'].savedTags = ['Unused']
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+  })
+  await page.reload()
+  await expect(page.locator('nav [data-tag="Strategy"]')).toBeVisible()
+  await expect(page.locator('nav [data-tag="Unused"]')).toHaveCount(0)
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  expect(
+    await page.evaluate(
+      () => JSON.parse(sessionStorage.getItem('settings')!).value.preferences['/Notes'],
+    ),
+  ).not.toHaveProperty('savedTags')
+})
+
+test('a note context menu adds a tag to that note until the last use is removed', async ({ page }) => {
+  const strategy = page.locator('nav [data-tag="Strategy"]')
+  await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Add tag/ }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await page.getByRole('textbox', { name: 'Add tag' }).fill('Strategy')
+  await page.keyboard.press('Enter')
+  await expect(strategy.locator('.count')).toHaveText('2')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
+    .toContain('Strategy')
+  await page.locator('.tagChip').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await expect(strategy.locator('.count')).toHaveText('1')
+  await strategy.click()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.locator('.tagChip').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await expect(strategy).toHaveCount(0)
+  await page.locator('.addTag').click()
+  await expect(page.locator('#tagChoices')).not.toContainText('Strategy')
+  await expect
+    .poll(() => page.evaluate(() => Object.values((window as any).libraries['/Notes']).join('')))
+    .not.toContain('Strategy')
+})
+
+test('removing the last nested tag leaves its physical parent folder intact', async ({ page }) => {
+  await createFolder(page.locator('[data-section="all"]'), 'KB')
+  await pressShortcut(page, 'add')
+  await page.getByLabel('Title').fill('Getting started')
+  await page.getByLabel('Tags', { exact: true }).focus()
+  await page.getByRole('textbox', { name: 'Add tag' }).fill('KB/Guides')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Create note' }).click()
+  const guides = page.locator('nav [data-tag="KB/Guides"]')
+  await expect(guides.locator('.count')).toHaveText('1')
+  await page.locator('.tagChip[data-tag="KB/Guides"]').click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await expect(guides).toHaveCount(0)
+  await expect(page.locator('nav [data-tag="KB"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.tagChip')).toHaveText('KB')
+})
+
+test('folder creation resolves ambiguous parents and rejects invalid or duplicate names', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('duplicateFolder', 'yes'))
+  await page.reload()
+  await page.locator('nav [data-tag="TeamWork"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Add folder' }).click()
+  await page.getByRole('button', { name: 'Team Work', exact: true }).click()
+  const input = page.getByLabel('Name', { exact: true })
+  for (const value of ['../Other', '.hidden', '  ']) {
+    await input.fill(value)
+    await input.press('Enter')
+    await expect(page.locator('#noteForm [role="alert"]')).toContainText('Invalid')
+  }
+  await input.fill('Library')
+  await input.press('Enter')
+  await expect(page.locator('nav [data-tag="TeamWork/Library"]')).toHaveAccessibleName(
+    'Folder TeamWork/Library · Team Work/Library',
+  )
+  await createFolder(page.locator('[data-section="all"]'), 'teamwork')
+  await expect(page.locator('#noteForm [role="alert"]')).toContainText('Already exists')
 })
 
 test('folder deletion previews hidden contents without listing them in All notes', async ({ page }) => {

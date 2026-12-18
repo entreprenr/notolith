@@ -217,6 +217,7 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       'recent',
       prefs.recent.filter((value) => value !== path),
     )
+  if (id === 'addFolder' && options.section === 'all') return dialog(id)
   if (id === 'add') {
     const selected =
       tag ?? (options.section === 'all' || files ? '' : section.startsWith('#') ? section.slice(1) : '')
@@ -232,9 +233,10 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       options.directory ?? (!options.chip && folders.length === 1 ? folders[0] : undefined)
     if (id === 'remove') return tagNote(path, tag, true)
     if (id === 'move') return dialog('move', { path })
-    if (['convert', 'deleteFolder', 'rename'].includes(id)) {
+    if (['addFolder', 'convert', 'deleteFolder', 'rename'].includes(id)) {
       if (!options.chip && !directory && folders.length > 1)
         return dialog('choose', { paths: folders, tag, tab: id })
+      if (id === 'addFolder' && (!directory || !folders.includes(directory))) return
       if (id === 'deleteFolder' && !directory) return
       if (id === 'convert' && directory && !emptyFolder(directory)) return
       if (id === 'deleteFolder' && directory && emptyFolder(directory))

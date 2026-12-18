@@ -3,7 +3,7 @@ name: notolith-library
 description: Implement or review Notolith library discovery, Linux storage and cache paths, JSON settings, draft recovery, metadata, moves, search, sync and conflict handling across Rust and TypeScript.
 ---
 
-Read the relevant file and collaboration sections of `.agents/specs/initial-development/spec.md`. Trace the change from `src/store.ts` through the Tauri command in `src-tauri/src/main.rs` and the path checks in `src-tauri/src/library.rs`.
+Read the relevant file and collaboration sections of the corresponding specification in `.agents/specs/` when available. Trace the change from `src/store.ts` through the Tauri command in `src-tauri/src/main.rs` and the path checks in `src-tauri/src/library.rs`.
 
 - Use exact relative paths for identity. Normalized folder tags can identify several physical directories. Resolve a specific path before writing.
 - Keep scans read-only. Skip dot folders at every depth, including in Attachments. Include hidden contents in deletion previews and rechecks. Classify the root Attachments tree before matching Markdown extensions. Test symlinks and hidden entries in a temporary directory.
