@@ -10,7 +10,7 @@ export function Search() {
   const { root, notes } = useDesk()
   const [query, setQuery] = useState(''),
     [mode, setMode] = useState(0),
-    [index, setIndex] = useState(0)
+    [selectedPath, setSelectedPath] = useState('')
   const [hits, setHits] = useState<string[]>([])
   useEffect(() => {
     let cancelled = false
@@ -19,7 +19,9 @@ export function Search() {
         .then((paths) => {
           if (!cancelled) setHits(paths)
         })
-        .catch(() => setHits([]))
+        .catch(() => {
+          if (!cancelled) setHits([])
+        })
     else setHits([])
     return () => {
       cancelled = true
@@ -33,6 +35,14 @@ export function Search() {
         (mode !== 1 && note.text.toLowerCase().includes(needle)),
     )
     .sort((a, b) => Number(hits.includes(b.path)) - Number(hits.includes(a.path)))
+  const index = Math.max(
+    0,
+    results.findIndex((note) => note.path === selectedPath),
+  )
+  function changeMode(option: number) {
+    setMode(option)
+    setSelectedPath('')
+  }
   function choose(path: string) {
     dismiss()
     openNote(path)
@@ -40,23 +50,34 @@ export function Search() {
   return (
     <div
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          return dismiss()
+        }
+        const inSearchBox = event.target instanceof HTMLInputElement
+        if (event.key === 'Enter' && inSearchBox) {
+          event.preventDefault()
+          if (results[index]) choose(results[index].path)
+          return
+        }
         const position = [0, 1, 2].find((index) => binding('mode' + index) === chord(event.nativeEvent))
         if (position !== undefined) {
           event.preventDefault()
-          setMode(position)
-          setIndex(0)
+          return changeMode(position)
         }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
           event.preventDefault()
+          if (!results.length) return
           const next = Math.max(
             0,
             Math.min(results.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)),
           )
-          setIndex(next)
-          document.querySelectorAll('#results button')[next]?.scrollIntoView({ block: 'nearest' })
+          setSelectedPath(results[next].path)
+          const button = event.currentTarget.querySelectorAll<HTMLButtonElement>('#results button')[next]
+          if (!inSearchBox) button.focus({ preventScroll: true })
+          button.scrollIntoView({ block: 'nearest' })
         }
-        if (event.key === 'Enter' && results[index] && event.target instanceof HTMLInputElement)
-          choose(results[index].path)
       }}
     >
       <Heading text={t('Search')} />
@@ -67,7 +88,7 @@ export function Search() {
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
-          setIndex(0)
+          setSelectedPath('')
         }}
       />
       <div id="modes">
@@ -75,10 +96,7 @@ export function Search() {
           <button
             key={option}
             className={mode === option ? 'on' : ''}
-            onClick={() => {
-              setMode(option)
-              setIndex(0)
-            }}
+            onClick={() => changeMode(option)}
           >
             {label('mode' + option)}
           </button>
@@ -91,6 +109,7 @@ export function Search() {
             <button
               key={note.path}
               className={'result ' + (position === index ? 'on' : '')}
+              onFocus={() => setSelectedPath(note.path)}
               onClick={() => choose(note.path)}
             >
               {note.path}

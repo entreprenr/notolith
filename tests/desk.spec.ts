@@ -142,6 +142,63 @@ test('add empty file, type first character, save and reopen', async ({ page }) =
   await page.keyboard.press('Enter')
   await expect(page.locator('.tagChip')).toHaveText('New/Tag')
 })
+test('Enter opens only the selected search result after Settings and repeated searches', async ({
+  page,
+}) => {
+  await page.locator('#settings').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#settings')).toBeFocused()
+  const search = page.getByRole('searchbox')
+  await pressShortcut(page, 'search')
+  await search.fill('Plan')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+
+  await page.locator('#search').click()
+  await search.fill('Decisions')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+
+  await pressShortcut(page, 'search')
+  await search.fill('.md')
+  await page.locator('#results button').first().focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#results .on')).toContainText('Z.md')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+
+  await pressShortcut(page, 'search')
+  await search.fill('Decisions')
+  await page.locator('#results button').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+test('Enter in Search does not reactivate the previously focused sidebar note', async ({ page }) => {
+  await page.locator('nav [data-path="A.md"]').click()
+  await pressShortcut(page, 'search')
+  await page.getByRole('searchbox').fill('Agenda')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('one Escape dismisses a populated search and restores focus without opening a result', async ({
+  page,
+}) => {
+  await page.locator('#search').click()
+  await page.getByRole('searchbox').fill('Agenda')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('#search')).toBeFocused()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
 test('replace review, undo, search and attachments', async ({ page }) => {
   await pressShortcut(page, 'replace')
   await page.locator('#find').fill('short')
