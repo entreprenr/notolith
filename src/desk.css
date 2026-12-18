@@ -4504,10 +4504,41 @@ html .sideSheet .paper.clipText {
 .reply .link:hover {
   text-decoration: underline;
 }
+.mcpReceipt {
+  font: 13px/1.5 system-ui;
+  color: var(--subtle, #616d5e);
+  padding: 6px 0;
+  border-top: 1px solid var(--line, #e0e3d9);
+}
+.mcpReceipt summary {
+  cursor: pointer;
+}
+.mcpReceipt pre {
+  white-space: pre-wrap;
+  max-height: 34vh;
+  overflow: auto;
+  background: var(--soft, #eef1e9);
+  padding: 10px;
+  border-radius: 8px;
+  -webkit-user-select: text;
+  user-select: text;
+}
 .sourceOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  overflow-wrap: anywhere;
+  max-height: 20vh;
+  overflow: auto;
   font: 12px/1.45 system-ui;
   color: var(--subtle, #616d5e);
   margin: 0 var(--sheet-edge) 8px;
+}
+.sourceOptions label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .composer {
   margin: 0 calc(var(--sheet-edge) * 0.65) calc(var(--sheet-edge) * 0.65);

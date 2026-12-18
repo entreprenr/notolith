@@ -16,37 +16,47 @@ import {
   t,
   useDesk,
 } from './store'
-import { name, webAddress, type Server } from './model'
+import { name, serverAddress, type McpCall, type Server } from './model'
 import { libraryTools, type ToolCall } from './libraryTools'
 import { openFile } from './markdown'
+
+type ChatResult = { answer: string; calls: (Omit<McpCall, 'server'> & { url: string })[] }
 
 let generation = 0
 function permission() {
   generation++
-  void invoke('permission', { root: state().connected && state().prefs.ai ? state().root : '' }).catch(
-    notice,
-  )
+  const { root, connected, prefs } = state()
+  const enabled = connected && prefs.ai
+  const servers = enabled
+    ? prefs.servers.filter((server) => server.enabled).map((server) => server.url)
+    : []
+  void invoke('permission', { root: enabled ? root : '', servers }).catch(notice)
 }
-async function request(
+
+async function request<T = string>(
   action: string,
-  servers: string[] = [],
-  prompt = '',
+  servers: Pick<Server, 'name' | 'url'>[] = [],
+  prompt?: object,
   library?: ReturnType<typeof libraryTools>,
 ) {
   const scoped = ['connect', 'ask'].includes(action)
-  if (scoped && !state().prefs.ai) throw Error('AI disabled')
-  if (state().assistantAction) throw Error('Request already in progress')
+  if (scoped && (!state().prefs.ai || !state().connected)) throw Error(t('AI disabled'))
+  if (state().assistantAction) throw Error(t('Request already in progress'))
   const token = generation
   const root = scoped ? state().root : ''
-  const tools = new Channel<ToolCall>(async (call) => {
-    if (!library || token !== generation || !eligible() || root !== state().root) return
+  const current = () => token === generation && eligible() && root === state().root
+  const tools = new Channel<ToolCall | { kind: 'mcpUnavailable'; url: string }>(async (call) => {
+    if (!library || !current()) return
+    if ('kind' in call) {
+      const server = state().prefs.servers.find((item) => item.url === call.url)
+      return notice((server?.name ?? call.url) + ' · ' + t('MCP server unavailable'))
+    }
     const result = await library.execute(call)
-    if (token === generation && eligible() && root === state().root)
-      await invoke('tool_result', { callId: call.callId, result }).catch(notice)
+    if (current()) await invoke('tool_result', { callId: call.callId, result }).catch(notice)
   })
   patch({ assistantAction: action })
   try {
-    return await invoke<string>('provider', { action, servers, prompt, root, tools })
+    return await invoke<T>('provider', { action, servers, prompt, root, tools })
   } finally {
     patch({ assistantAction: '' })
   }
@@ -141,59 +151,103 @@ export function Integration() {
     </>
   )
 }
+const example = { name: 'Frankfurter', url: 'https://mcp.frankfurter.dev/', enabled: false }
+
 export function Servers({ root }: { root: string }) {
   const { servers, ai } = preferences(root)
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('')
+  const { assistantAction, connected, root: active } = useDesk()
+  const [error, setError] = useState('')
+  const [connecting, setConnecting] = useState('')
+  const available = root === active && ai && connected
+  const busy = assistantAction === 'connect'
   function update(items: Server[]) {
+    setError('')
     preference({ servers: items }, root)
   }
-  async function toggle(server: Server) {
-    setBusy(true)
+  async function connect(server: Server) {
+    const token = generation
+    setConnecting(server.url)
+    setError('')
     try {
-      if (!server.enabled && !server.url.startsWith('stdio:')) await request('connect', [server.url])
-      if (root === state().root && preferences(root).ai)
-        update(servers.map((item) => (item === server ? { ...item, enabled: !server.enabled } : item)))
-      setError('')
+      const tools = await request<string[]>('connect', [server])
+      if (token === generation && root === state().root)
+        update(
+          preferences(root).servers.map((item) =>
+            item.url === server.url ? { ...item, enabled: true, tools } : item,
+          ),
+        )
     } catch (error) {
-      setError(String(error))
+      if (token === generation) setError(t(String(error)))
     } finally {
-      setBusy(false)
+      setConnecting('')
     }
   }
   return (
     <>
-      <p>{t('Connect only trusted, read-only sources. Open the library and enable AI first.')}</p>
+      <p>
+        {t(
+          'Codex can automatically call tools that connected servers mark as read-only. Servers receive the tool arguments. Results go to OpenAI. Connect only servers you trust.',
+        )}
+      </p>
+      {!available && <p>{t('Open this library, enable AI and sign in to ChatGPT to connect.')}</p>}
       {servers.map((server) => (
         <div key={server.url} className="prefRow">
           <div className="detail">
-            {server.name}
+            <strong>{server.name}</strong>
             <p className="copyable">{server.url}</p>
+            {server.enabled && (
+              <p>
+                {t('Connected')}
+                {server.tools?.length ? ' · ' + server.tools.join(', ') : ''}
+              </p>
+            )}
+            {connecting === server.url && (
+              <p role="status">{t('Checking tools… Complete sign-in in your browser if prompted.')}</p>
+            )}
           </div>
-          <button disabled={busy || root !== state().root || !ai} onClick={() => void toggle(server)}>
-            {t(server.enabled ? 'Disconnect' : 'Connect')}
-          </button>
+          {server.enabled ? (
+            <button
+              disabled={busy}
+              onClick={() =>
+                update(servers.map((item) => (item === server ? { ...item, enabled: false } : item)))
+              }
+            >
+              {t('Disconnect')}
+            </button>
+          ) : (
+            <button disabled={!!assistantAction || !available} onClick={() => void connect(server)}>
+              {t('Connect')}
+            </button>
+          )}
           <button disabled={busy} onClick={() => update(servers.filter((item) => item !== server))}>
             {t('Remove')}
           </button>
         </div>
       ))}
       {busy && <button onClick={permission}>{t('Cancel')}</button>}
+      {!servers.some((server) => serverAddress(server.url) === example.url) && (
+        <div className="prefRow">
+          <div className="detail">
+            {t('Try public exchange rates without an API key.')}
+            <p className="copyable">{example.url}</p>
+          </div>
+          <button disabled={busy} onClick={() => update([...servers, example])}>
+            {t('Add Frankfurter')}
+          </button>
+        </div>
+      )}
+      <div role="alert">{error}</div>
       <form
         className="prefForm"
         onSubmit={(event) => {
           event.preventDefault()
           const data = new FormData(event.currentTarget)
           const name = String(data.get('name')).trim(),
-            url = String(data.get('url')).trim()
-          if (
-            !name ||
-            !((webAddress(url) && url.startsWith('https://')) || /^stdio:[a-zA-Z0-9-]+$/.test(url)) ||
-            servers.some((item) => item.url === url)
-          )
-            return setError(t('Invalid URL'))
+            url = serverAddress(String(data.get('url')).trim())
+          if (!name || !url) return setError(t('Invalid URL'))
+          if (servers.some((item) => serverAddress(item.url) === url))
+            return setError(t('Server already added'))
           update([...servers, { name, url, enabled: false }])
-          setError('')
           event.currentTarget.reset()
         }}
       >
@@ -203,10 +257,11 @@ export function Servers({ root }: { root: string }) {
         </label>
         <label>
           URL
-          <input name="url" required />
+          <input name="url" placeholder="https://…/mcp" required />
         </label>
-        <button className="primary">{t('Add server')}</button>
-        <div role="alert">{error}</div>
+        <button disabled={busy} className="primary">
+          {t('Add server')}
+        </button>
       </form>
     </>
   )
@@ -233,6 +288,9 @@ export function Chat() {
   const { prefs, root, active, assistantAction } = useDesk()
   const busy = assistantAction === 'ask'
   const [all, setAll] = useState(true)
+  const [excluded, setExcluded] = useState<string[]>([])
+  const servers = prefs.servers.filter((server) => server.enabled)
+  const selected = servers.filter((server) => !excluded.includes(server.url))
   const thread = useRef<HTMLDivElement>(null)
   useEffect(() => {
     thread.current?.scrollTo(0, thread.current.scrollHeight)
@@ -244,17 +302,23 @@ export function Chat() {
     const { notes, snapshot } = state()
     const library = libraryTools(root, notes, snapshot, all ? undefined : active)
     try {
-      const history = all ? prefs.history.slice(-4) : []
-      const prompt = JSON.stringify({
+      const history = all
+        ? prefs.history.slice(-4).map(({ question, answer, sources }) => ({ question, answer, sources }))
+        : []
+      const prompt = {
         question,
         currentNote: active,
         scope: all ? 'library' : 'current note',
         history,
-      })
-      const answer = await request('ask', [], prompt, library)
+      }
+      const { answer, calls: results } = await request<ChatResult>('ask', selected, prompt, library)
+      const calls = results.map(({ url, ...result }) => ({
+        ...result,
+        server: selected.find((server) => server.url === url)?.name ?? 'MCP',
+      }))
       const sources = [...library.sources]
       if (token === generation && root === state().root && eligible())
-        preference({ history: [...prefs.history, { question, answer, sources }], question: '' })
+        preference({ history: [...prefs.history, { question, answer, sources, calls }], question: '' })
     } catch (error) {
       if (token === generation) notice(error)
     }
@@ -282,6 +346,14 @@ export function Chat() {
                   </button>
                 ))}
               </p>
+              {message.calls?.map((call, index) => (
+                <details className="mcpReceipt" key={index}>
+                  <summary>
+                    MCP · {call.server} · {call.tool} · {t(call.success ? 'Succeeded' : 'Failed')}
+                  </summary>
+                  {call.preview && <pre>{call.preview}</pre>}
+                </details>
+              ))}
             </div>
           </div>
         ))}
@@ -290,7 +362,24 @@ export function Chat() {
         <button disabled={busy || !active} onClick={() => setAll(!all)}>
           {t(all ? 'Entire library' : 'Current note')}
         </button>
-        {busy && <span role="status"> {t('Searching your library…')}</span>}
+        {servers.map(({ name, url }) => (
+          <label key={url} title={url}>
+            <input
+              type="checkbox"
+              checked={!excluded.includes(url)}
+              disabled={busy}
+              onChange={(event) =>
+                setExcluded(
+                  event.target.checked ? excluded.filter((item) => item !== url) : [...excluded, url],
+                )
+              }
+            />
+            {name}
+          </label>
+        ))}
+        {busy && (
+          <span role="status">{t(selected.length ? 'Asking Codex…' : 'Searching your library…')}</span>
+        )}
       </div>
       <div className="composer">
         <textarea

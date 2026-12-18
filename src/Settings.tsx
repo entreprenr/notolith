@@ -491,7 +491,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
               {tab === 'Themes' ? (
                 <Themes root={scope} />
               ) : tab === 'MCP servers' ? (
-                <Servers root={scope} />
+                <Servers key={scope} root={scope} />
               ) : (
                 <Fields key={scope + tab} root={scope} links={tab === 'Links'} />
               )}

@@ -91,7 +91,9 @@ export const eligible = () =>
     state().connected &&
     state().prefs.ai &&
     (state().prefs.provider || state().general.provider) === 'Codex' &&
-    (state().notes.length || Object.keys(state().snapshot.attachments).length)
+    (state().notes.length ||
+      Object.keys(state().snapshot.attachments).length ||
+      state().prefs.servers.some((server) => server.enabled))
   )
 export const focus = (selector: string) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())

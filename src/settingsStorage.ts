@@ -81,6 +81,17 @@ function validateSettings(value: Settings) {
     for (const key of Object.keys(fallback) as (keyof Preferences)[]) {
       if (!matchesDefault(merged[key], fallback[key])) throw Error('Invalid preference: ' + key)
     }
+    for (const server of merged.servers) {
+      if (
+        !isRecord(server) ||
+        typeof server.name !== 'string' ||
+        typeof server.url !== 'string' ||
+        typeof server.enabled !== 'boolean' ||
+        (server.tools !== undefined &&
+          (!Array.isArray(server.tools) || server.tools.some((tool) => typeof tool !== 'string')))
+      )
+        throw Error('Invalid preference: servers')
+    }
     value.preferences[root] = merged
   }
 }

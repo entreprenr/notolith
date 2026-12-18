@@ -65,6 +65,7 @@ test.beforeEach(async ({ page }) => {
       folders['Empty/Leaf'] = { notes: 0, others: 0, folders: 0, revision: 'h' }
     }
     let permitted = ''
+    let permittedServers: string[] = []
     let cancel: (() => void) | undefined
     const invoke = async (command: string, parameters: any = {}) => {
       const { root, path, change, text, action, prompt, document, value, expected } = parameters
@@ -123,6 +124,7 @@ test.beforeEach(async ({ page }) => {
           return info
         case 'permission':
           permitted = root
+          permittedServers = parameters.servers
           cancel?.()
           return
         case 'tool_result':
@@ -132,17 +134,30 @@ test.beforeEach(async ({ page }) => {
           if (sessionStorage.getItem('pause') === action)
             return new Promise((resolve, reject) => {
               cancel = () => {
-                if (sessionStorage.getItem('lateReply')) resolve('Late reply')
+                if (sessionStorage.getItem('lateReply')) resolve({ answer: 'Late reply', calls: [] })
                 else reject(Error('Codex stopped'))
               }
             })
           if (action === 'login' || action === 'account') return 'test@example.org'
+          if (action === 'connect') {
+            if (!root || root !== permitted || parameters.servers.length !== 1)
+              throw Error('Invalid scope')
+            if (parameters.servers[0].url === 'stdio:empty') throw 'No tools marked read-only'
+            return ['convert', 'get_rates']
+          }
           if (action === 'ask') {
-            if (!root || root !== permitted || parameters.servers.length) throw Error('Invalid scope')
-            sessionStorage.setItem('prompt', prompt)
+            const servers: string[] = parameters.servers.map((server: { url: string }) => server.url)
+            if (!root || root !== permitted || servers.some((url) => !permittedServers.includes(url)))
+              throw Error('Invalid scope')
+            sessionStorage.setItem('prompt', JSON.stringify(prompt))
+            sessionStorage.setItem('selectedServers', JSON.stringify(servers))
             const calls = JSON.parse(sessionStorage.getItem('toolCalls') ?? '[]')
             for (const call of calls) await parameters.tools.onmessage(call)
-            return 'A test response'
+            const receipts = JSON.parse(sessionStorage.getItem('mcpResults') ?? '[]')
+            return {
+              answer: 'A test response',
+              calls: receipts.filter((call: { url: string }) => servers.includes(call.url)),
+            }
           }
           return ''
         case 'recover':
@@ -1747,6 +1762,110 @@ async function openSavedChat(page: Page) {
   await page.getByRole('button', { name: 'Ask your library' }).click()
   await expect(page.getByRole('log')).toContainText('Answer for /Notes')
 }
+
+async function openServerSettings(page: Page) {
+  await page.getByRole('button', { name: 'Close chat' }).click()
+  await page.locator('#settings').click()
+  await page.getByRole('tab', { name: 'MCP servers' }).click()
+}
+
+test('MCP tools run automatically, keep receipts and respect the selected library and servers', async ({
+  page,
+}) => {
+  await openSavedChat(page)
+  await openServerSettings(page)
+  await page.getByRole('button', { name: 'Add Frankfurter' }).click()
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(page.getByText('Connected · convert, get_rates')).toBeVisible()
+  await page.keyboard.press('Escape')
+  const ask = page.getByRole('button', { name: 'Ask your library' })
+  await ask.click()
+  await page.evaluate(() => {
+    sessionStorage.setItem(
+      'toolCalls',
+      JSON.stringify([{ callId: 'note', tool: 'library_read', arguments: { path: 'A.md' } }]),
+    )
+    sessionStorage.setItem(
+      'mcpResults',
+      JSON.stringify([
+        { url: 'https://mcp.frankfurter.dev/', tool: 'convert', success: true, preview: '94 CHF' },
+      ]),
+    )
+  })
+  const message = page.getByLabel('Message', { exact: true })
+  async function send() {
+    await message.fill('Convert this')
+    await message.press('Enter')
+  }
+  await send()
+  await expect(page.locator('.mcpReceipt')).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await send()
+  await expect(page.locator('.mcpReceipt')).toHaveCount(2)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.reply').last()).toContainText('A.md')
+  const receipt = page.locator('.mcpReceipt').last()
+  await expect(receipt).toContainText('MCP · Frankfurter · convert · Succeeded')
+  await receipt.locator('summary').click()
+  await expect(receipt.locator('pre')).toHaveText('94 CHF')
+  const frankfurter = page.getByRole('checkbox', { name: 'Frankfurter' })
+  await frankfurter.uncheck()
+  await send()
+  await expect(page.locator('.reply')).toHaveCount(4)
+  const selection = () => page.evaluate(() => sessionStorage.getItem('selectedServers'))
+  expect(await selection()).toEqual('[]')
+  expect(await page.evaluate(() => sessionStorage.getItem('prompt'))).not.toContain('94 CHF')
+  await pressShortcut(page, 'nextLibrary')
+  await ask.click()
+  await expect(frankfurter).toHaveCount(0)
+  await send()
+  await expect(page.locator('.reply')).toHaveCount(2)
+  expect(await selection()).toEqual('[]')
+  await pressShortcut(page, 'nextLibrary')
+  await page.reload()
+  await ask.click()
+  await expect(frankfurter).toBeChecked()
+  await expect(page.locator('.mcpReceipt')).toHaveCount(2)
+  await openServerSettings(page)
+  await page.getByRole('button', { name: 'Disconnect' }).click()
+  await page.keyboard.press('Escape')
+  await ask.click()
+  await expect(frankfurter).toHaveCount(0)
+  await send()
+  await expect(page.locator('.reply')).toHaveCount(5)
+  expect(await selection()).toEqual('[]')
+  await expect(page.locator('.mcpReceipt')).toHaveCount(2)
+})
+
+test('MCP connections validate endpoints, reject empty discovery and support cancellation', async ({
+  page,
+}) => {
+  await openSavedChat(page)
+  await openServerSettings(page)
+  const settings = page.locator('#preferences')
+  async function add(url: string) {
+    await settings.getByLabel('Name', { exact: true }).fill('Example')
+    await settings.getByLabel('URL', { exact: true }).fill(url)
+    await settings.getByRole('button', { name: 'Add server' }).click()
+  }
+  for (const url of ['http://example.com', 'https://user:secret@example.org', 'stdio:../test']) {
+    await add(url)
+    await expect(settings.getByRole('alert')).toContainText('Invalid URL')
+  }
+  await add('stdio:empty')
+  const connect = settings.getByRole('button', { name: 'Connect', exact: true })
+  await connect.click()
+  await expect(settings.getByRole('alert')).toContainText('No tools marked read-only')
+  await settings.getByRole('button', { name: 'Remove' }).click()
+  await add('https://example.com')
+  await add('https://example.com/')
+  await expect(settings.getByRole('alert')).toContainText('Server already added')
+  await page.evaluate(() => sessionStorage.setItem('pause', 'connect'))
+  await connect.click()
+  await settings.getByRole('button', { name: 'Cancel' }).click()
+  await expect(connect).toBeEnabled()
+  await expect(settings.getByRole('button', { name: 'Disconnect' })).toHaveCount(0)
+})
 
 test('clearing chat removes only this library’s history and keeps unsent text', async ({ page }) => {
   await openSavedChat(page)

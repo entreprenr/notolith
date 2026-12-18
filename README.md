@@ -10,26 +10,7 @@ Notolith is a desktop Markdown editor for local folders, built with Tauri.
 - Library-wide search and replace
 - Image and PDF viewing, plus PDF export for notes
 - Optional Codex assistant with per-library access controls
-
-Press **Ctrl+N** (**Cmd+N** on macOS) to add a note. With a dropdown focused, press **↓** to open its list without changing the selection. Use the arrow keys to preview choices, **Enter** to confirm, or **Esc** to keep the previous value.
-
-Click a horizontal rule in a note or the space just above or below it to edit its Markdown source, such as `---`.
-
-The preview uses em dashes for unordered lists at every level. Numbered lists and task checkboxes keep their own markers. Editing a list reveals the original Markdown.
-
-Modern uses the sidebar’s system font for paragraphs, lists and H3 through H6. Titles, H1 and H2 keep their serif typeface. In landscape, each table of contents entry matches the typeface, size, weight, style and color of its heading in the note.
-
-Drag any sidebar note onto a folder to move it or onto a tag to apply it. The note title follows the pointer in the same preview used in Settings. Hover over **All notes** to reveal folders and tags while dragging.
-
-In **Earmarked notes**, drag one note onto another to change their reading order. Each library remembers its own order. Reordering keeps the current note open and leaves the home pin in place.
-
-In **Settings → Libraries**, drag the handle on the left or use the up and down buttons on the right to reorder libraries. The sidebar switcher, library dropdowns and next-library shortcut follow this order. Reordering keeps the current library and note open.
-
-Use the same controls in **Settings → Links** and **Settings → Properties** to set the order for the selected library. While dragging, the item name follows the pointer and a line marks the drop position. Press **Esc** to cancel the drag. Links appear in that order in the sidebar. Notes and PDF exports show configured properties in that order, followed by any unlisted properties in their original order. Reordering leaves the Markdown front matter unchanged.
-
-When Notolith saves front matter, it writes a blank line between the closing delimiter and the note text. The editor hides this separator and keeps any additional blank lines editable. Older notes without a separator still start with the first line of text.
-
-Drag across a property value to select it for copying. A click edits a plain value or opens a link. You can also select version numbers in **Settings → General**. Interface labels and navigation controls stay unselected.
+- Optional read-only access to MCP servers for the Codex assistant
 
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Folder deletion includes ignored and hidden files. Keep backups.
 
@@ -82,7 +63,7 @@ pnpm exec playwright install chromium
 pnpm e2e
 ```
 
-Set `CHROME_PATH` to an existing Chrome executable to use that instead of downloading Chromium. Playwright supplies a test IPC bridge and two in-memory libraries. Rust tests operate on temporary directories. Verify native file dialogs, permissions and window behavior on each shipping platform.
+Set `CHROME_PATH` to an existing Chrome executable to use that instead of downloading Chromium. Playwright supplies a test IPC bridge and two in-memory libraries. Rust tests operate on temporary directories. On Linux and macOS, the MCP test uses Python 3 to run [a local test server](tests/mcp-example.py). It checks the random code against the server log and verifies that writable and unmarked tools are blocked. Verify native file dialogs, permissions and window behavior on each shipping platform.
 
 ## Local data
 
@@ -119,11 +100,22 @@ Desktop builds include Codex. No separate client, server, API key or Node.js ins
 2. Check **Enable AI** for each library you want to share. Libraries start with AI disabled.
 3. Open a library and choose **Ask your library** or press **Ctrl+K** (**Cmd+K** on macOS). Press **Enter** to send or **Shift+Enter** for a new line. Select a source below an answer to open it.
 
-**Entire library** lets Codex list folders, search note text and paths, and read files on demand. This includes nested Markdown notes with front matter and current edits, plus files under the root `Attachments` folder. Codex can read UTF-8 text, common images and PDF pages. Other binary formats are listed by path. The usual library exclusions for dot folders and symlinks apply. Access is read-only. Chat does not use MCP servers.
+**Entire library** lets Codex list folders, search note text and paths, and read files on demand. This includes nested Markdown notes with front matter and current edits, plus files under the root `Attachments` folder. Codex can read UTF-8 text, common images and PDF pages. Other binary formats are listed by path. The usual library exclusions for dot folders and symlinks apply. Access is read-only.
 
 Questions, the active note path, up to four recent exchanges from the same library and requested search results or file contents go to OpenAI. Switch **Entire library** to **Current note** before sending to restrict reads to that note and omit prior chat. Switching libraries or disabling AI stops a pending question. **Sign out** disconnects all libraries. Chat history stays in local settings.
 
 Each library has one chat. Closing it keeps the conversation. Choose **Clear chat** (the trash icon beside the close button) and confirm to delete that library’s local history and stop any pending reply. Unsent text and other libraries’ chats stay intact. The next question starts without prior chat context.
+
+### MCP servers
+
+1. With the library open and AI enabled, go to **Settings → MCP servers**. Choose **Add Frankfurter** to try [public exchange rates](https://frankfurter.dev/mcp/) without an API key, or enter a name and an HTTPS MCP endpoint.
+2. Select **Connect**. Complete browser sign-in if prompted. Notolith lists the tools the server marks [read-only](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations). It excludes writable and unmarked tools and checks the list again for each question. Before each call, Notolith verifies that the tool is still marked read-only.
+3. Open **Ask your library**. Leave Frankfurter checked and ask “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” Codex can call the selected servers automatically while answering.
+4. Expand **MCP · Frankfurter · convert · Succeeded** under the answer to inspect the result. This entry comes from Codex’s tool completion event. An answer alone does not confirm a lookup.
+
+Connect only servers you trust. The server supplies the read-only label. Codex sends tool arguments automatically, which may share details from your question or library with that server. Tool results go to OpenAI. Notolith saves server URLs in settings and keeps result previews in local chat history. Keep secrets out of URLs. Codex uses the OS credential store for OAuth.
+
+Uncheck a server in chat to leave it out of a question. **Disconnect** disables it for this library and **Remove** also deletes the saved entry. Revoke OAuth grants with the provider if needed. For local testing, use an HTTP endpoint on `localhost` or `stdio:NAME` for a trusted executable in the app data folder’s `servers` directory. A local executable runs with your user permissions.
 
 ## Direct distribution
 

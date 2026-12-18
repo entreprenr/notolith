@@ -45,8 +45,24 @@ export const german: Record<string, string> = {
   'Collapse sidebar': 'Seitenleiste einklappen',
   'Confirm removal': 'Entfernen bestätigen',
   Connect: 'Verbinden',
-  'Connect only trusted, read-only sources. Open the library and enable AI first.':
-    'Verbinde nur vertrauenswürdige Quellen mit Lesezugriff. Öffne zuerst die Bibliothek und aktiviere die KI.',
+  'Codex can automatically call tools that connected servers mark as read-only. Servers receive the tool arguments. Results go to OpenAI. Connect only servers you trust.':
+    'Codex kann Werkzeuge automatisch aufrufen, die verbundene Server als schreibgeschützt kennzeichnen. Die Server erhalten die Argumente, OpenAI die Ergebnisse. Verbinde nur Server, denen du vertraust.',
+  'Open this library, enable AI and sign in to ChatGPT to connect.':
+    'Öffne diese Bibliothek, aktiviere die KI und melde dich bei ChatGPT an, um eine Verbindung herzustellen.',
+  'Checking tools… Complete sign-in in your browser if prompted.':
+    'Werkzeuge werden geprüft… Melde dich bei Bedarf im Browser an.',
+  'Try public exchange rates without an API key.':
+    'Öffentliche Wechselkurse ohne API-Schlüssel ausprobieren.',
+  'Add Frankfurter': 'Frankfurter hinzufügen',
+  'Asking Codex…': 'Codex wird gefragt…',
+  Connected: 'Verbunden',
+  Failed: 'Fehlgeschlagen',
+  'MCP server unavailable': 'MCP-Server nicht erreichbar',
+  'No tools marked read-only': 'Keine Werkzeuge als schreibgeschützt gekennzeichnet',
+  'MCP tool permissions changed': 'Die Berechtigungen der MCP-Werkzeuge haben sich geändert',
+  'Server already added': 'Server bereits hinzugefügt',
+  'Trusted server missing': 'Vertrauenswürdiger Server fehlt',
+  Succeeded: 'Erfolgreich',
   Contents: 'Inhalte',
   Conversation: 'Unterhaltung',
   'Convert to folder': 'In Ordner umwandeln',

@@ -9,6 +9,7 @@ import {
   parseNote,
   searchNotes,
   recent,
+  serverAddress,
   validPath,
   webAddress,
 } from './model'
@@ -166,6 +167,19 @@ describe('discovery and metadata', () => {
     expect(webAddress('https://intranet/x?y=1#anchor')).toBe(true)
     for (const url of ['javascript:alert(1)', 'https://', 'http://user@host', '//example.org'])
       expect(webAddress(url)).toBe(false)
+  })
+  it('normalizes MCP addresses and limits local transports', () => {
+    expect(serverAddress('https://EXAMPLE.org')).toBe('https://example.org/')
+    expect(serverAddress('http://localhost:5000/mcp')).toBe('http://localhost:5000/mcp')
+    expect(serverAddress('stdio:rates-local')).toBe('stdio:rates-local')
+    for (const address of [
+      'http://localhost.example',
+      'https://example.org/#tool',
+      'stdio:../file',
+      'stdio:',
+      'https://user@example.org',
+    ])
+      expect(serverAddress(address)).toBeUndefined()
   })
 })
 describe('links', () => {

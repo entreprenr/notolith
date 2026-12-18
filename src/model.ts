@@ -24,8 +24,9 @@ export type Preferences = {
   history: Message[]
   question: string
 }
-export type Server = { name: string; url: string; enabled: boolean }
-export type Message = { question: string; answer: string; sources: string[] }
+export type Server = { name: string; url: string; enabled: boolean; tools?: string[] }
+export type McpCall = { server: string; tool: string; success: boolean; preview: string }
+export type Message = { question: string; answer: string; sources: string[]; calls?: McpCall[] }
 export function defaults(): Preferences {
   return {
     theme: 'modern',
@@ -295,4 +296,11 @@ export function webAddress(value: string) {
   } catch {
     return false
   }
+}
+
+export function serverAddress(value: string) {
+  if (/^stdio:[a-zA-Z0-9-]+$/.test(value)) return value
+  if (!webAddress(value) || value.includes('#')) return
+  const url = new URL(value)
+  if (url.protocol === 'https:' || url.hostname === 'localhost') return url.href
 }
