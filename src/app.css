@@ -484,6 +484,9 @@ footer .ask {
 .rendered pre {
   padding: 12px;
 }
+.rendered pre code {
+  padding: 0;
+}
 [data-theme='medieval'] .noteBody .rendered pre {
   background: color-mix(in srgb, var(--soft) 75%, transparent);
 }

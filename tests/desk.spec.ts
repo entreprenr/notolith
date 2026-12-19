@@ -3810,6 +3810,118 @@ test('table of contents fonts and colors match headings even when the note skips
   }
 })
 
+async function clickPreviewText(container: Locator, word: string) {
+  await container.scrollIntoViewIfNeeded()
+  const position = await container.evaluate((element, word) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const offset = node.textContent!.indexOf(word)
+      if (offset < 0) continue
+      const range = document.createRange()
+      range.setStart(node, offset)
+      range.setEnd(node, offset + 1)
+      const rectangle = range.getBoundingClientRect()
+      return { x: rectangle.left + 1, y: rectangle.top + rectangle.height / 2 }
+    }
+    throw new Error('Missing word ' + word)
+  }, word)
+  await container.page().mouse.click(position.x, position.y)
+}
+
+test('clicks in list items and code lines place the caret at the clicked word', async ({ page }) => {
+  const list = ['- **first**', '  - nested item', '- [ ] third task', '- fourth', '  continued here']
+  const code = ['```ts', 'first', '  second line', '', 'third line', '```']
+  await replaceNoteBody(page, [...list, '', ...code])
+  for (const [selector, word, line] of [
+    ['ul', 'item', list[1]],
+    ['ul', 'third', list[2]],
+    ['ul', 'fourth', list[3]],
+    ['ul', 'here', list[4]],
+    ['pre', 'first', code[1]],
+    ['pre', 'second', code[2]],
+    ['pre', 'third', code[4]],
+  ]) {
+    await clickPreviewText(page.locator('.cm-content .rendered > ' + selector), word)
+    await page.keyboard.type('X')
+    await expect(page.locator('.cm-line').filter({ hasText: 'X' }), word).toHaveText(
+      line.replace(word, 'X' + word),
+    )
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Tab')
+  }
+})
+
+test('clicking repeated list text or a blank code line preserves the row', async ({ page }) => {
+  await replaceNoteBody(page, ['1. same', '2. same', '3. same', '', '```', 'above', '', 'below', '```'])
+  await clickPreviewText(page.locator('.cm-content ol li').nth(1), 'same')
+  await page.keyboard.type('X')
+  await expect(page.locator('.cm-line').filter({ hasText: 'X' })).toHaveText('2. Xsame')
+  await page.keyboard.press('Tab')
+  const code = page.locator('.cm-content pre')
+  const height = await code.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))
+  await code.click({ position: { x: 22, y: 12 + height * 1.5 } })
+  await page.keyboard.type('X')
+  await expect(page.locator('.cm-line')).toHaveText(['', '```', 'above', 'X', 'below', '```'])
+})
+
+test('Home and End span the full source line when it wraps', async ({ page }) => {
+  const line = 'A long line of text with several words. '.repeat(8).trim()
+  await replaceNoteBody(page, ['Before', line, 'After'])
+  await expect(page.locator('.cm-content p')).toContainText('After')
+  await clickPreviewText(page.locator('.cm-content p'), 'several')
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+End')
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(line)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Home')
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(line)
+})
+
+test('rendered code lines have the same left edge', async ({ page }) => {
+  await replaceNoteBody(page, ['```', 'abc', 'abc', '```'])
+  const positions = await page.locator('.cm-content pre code').evaluate((code) =>
+    [0, 4].map((offset) => {
+      const range = document.createRange()
+      range.setStart(code.firstChild!, offset)
+      range.setEnd(code.firstChild!, offset + 1)
+      return range.getBoundingClientRect().left
+    }),
+  )
+  expect(positions[0]).toBeCloseTo(positions[1], 1)
+})
+
+test('Home and End move and extend selections within the current source line', async ({ page }) => {
+  await replaceNoteBody(page, [
+    'Start',
+    'ordinary text',
+    'Next',
+    '',
+    '```',
+    '  code line',
+    'last',
+    '```',
+  ])
+  const selected = () => page.evaluate(() => window.getSelection()?.toString())
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('ControlOrMeta+Home')
+  for (const [steps, line] of [
+    [1, 'ordinary text'],
+    [4, '  code line'],
+  ] as const) {
+    for (let index = 0; index < steps; index++) await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Shift+Home')
+    expect(await selected()).toBe(line.slice(0, -1))
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Shift+End')
+    expect(await selected()).toBe(line.slice(1))
+    await page.keyboard.press('Home')
+  }
+})
+
 test('Enter pairs code fences and keeps the whole block editable until the caret leaves', async ({
   page,
 }) => {

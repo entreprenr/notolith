@@ -45,7 +45,9 @@ In a dropdown, use arrow keys or type a prefix to highlight an option. Enter, Sp
 
 **Add note** uses the selected physical folder or prefills a selected virtual tag. Choose a folder explicitly when multiple directories match. Enter a title without the extension. Notolith appends `.md`, creates an empty file unless tags require a header, opens it and focuses the editor. Existing paths cannot be overwritten. Click a title to rename the file. Enter or leaving the field commits the change, and Escape cancels.
 
-Click rendered Markdown to edit its source. A paragraph shows the current line as source. Lists and code blocks show their full source until you move the caret outside the block or leave the editor. Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
+Click rendered Markdown to edit its source at the line you clicked. A paragraph shows the current line as source. Lists and code blocks show their full source until you move the caret outside the block or leave the editor. Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
+
+**Home** and **End** move to the start and end of the current Markdown line, even when it wraps across several rows. Hold **Shift** to select from the caret to that boundary. **Shift+Home** includes any leading spaces.
 
 Start a line with three backticks, optionally followed by a language name, and press **Enter**. Notolith adds a matching closing fence if needed and places the caret on a blank line inside. To continue writing below the block, press **Enter** at the end of the closing fence. You can erase the block from the bottom up with **Backspace** without the closing fence reappearing.
 

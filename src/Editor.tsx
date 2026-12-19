@@ -13,11 +13,20 @@ import {
   EditorState,
   StateEffect,
   StateField,
-  type Range,
+  Text as EditorText,
+  type Range as DecorationRange,
   type Transaction,
 } from '@codemirror/state'
-import { markdown } from '@codemirror/lang-markdown'
-import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import {
+  cursorLineEnd,
+  cursorLineStart,
+  defaultKeymap,
+  history,
+  historyKeymap,
+  selectLineEnd,
+  selectLineStart,
+} from '@codemirror/commands'
 import {
   autocompletion,
   completionKeymap,
@@ -204,6 +213,63 @@ function moveSourceLine(direction: -1 | 1, extend = false) {
   }
 }
 
+function sourceBlockStart(source: string, block: HTMLElement, target: Element) {
+  if (target.parentElement === block) return 0
+  const elements = Array.from(block.querySelectorAll(target.tagName)).filter(
+    (element) => element.closest('.rendered') === block,
+  )
+  const names = target.matches('li') ? ['ListItem'] : ['FencedCode', 'CodeBlock']
+  const starts: number[] = []
+  markdownLanguage.parser.parse(source).iterate({
+    enter(node) {
+      if (names.includes(node.name)) starts.push(node.from)
+    },
+  })
+  return starts[elements.indexOf(target)] ?? 0
+}
+
+function codeOffset(source: string, block: HTMLElement, code: HTMLElement, prefix: string) {
+  const doc = EditorText.of(source.split('\n'))
+  const opening = doc.lineAt(sourceBlockStart(source, block, code))
+  const fenced = /^(?:`{3,}|~{3,})/.test(opening.text.trimStart())
+  const rows = prefix.split('\n')
+  const number = opening.number + Number(fenced) + rows.length - 1
+  if (number > doc.lines) return doc.length
+  const line = doc.line(number)
+  const rendered = code.textContent.split('\n')[rows.length - 1] ?? ''
+  const indentation = Math.max(0, line.text.length - rendered.length)
+  return Math.min(line.to, line.from + indentation + rows.at(-1)!.length)
+}
+
+function textOffset(source: string, start: number, prefix: Range) {
+  const doc = EditorText.of(source.split('\n'))
+  let number = doc.lineAt(start).number
+  for (const separator of prefix.cloneContents().querySelectorAll('br, p + p')) {
+    number++
+    if (separator.matches('p')) while (number < doc.lines && !doc.line(number).text.trim()) number++
+  }
+  const line = doc.line(Math.min(number, doc.lines))
+  const node = prefix.endContainer
+  const column = node instanceof Text ? line.text.indexOf(node.data) : -1
+  if (column >= 0) return line.from + column + prefix.endOffset
+  return Math.min(line.to, line.from + prefix.toString().length)
+}
+
+function previewOffset(source: string, block: HTMLElement, range: Range) {
+  const node = range.startContainer
+  const element = node instanceof Element ? node : node.parentElement
+  const code = element?.closest('pre')
+  const item = element?.closest('li')
+  const prefix = document.createRange()
+  prefix.selectNodeContents(code ?? item ?? block)
+  prefix.setEnd(node, range.startOffset)
+  if (code) return codeOffset(source, block, code, prefix.toString())
+  if (item) return textOffset(source, sourceBlockStart(source, block, item), prefix)
+  if (block.firstElementChild?.matches('p')) return textOffset(source, 0, prefix)
+  const first = source.indexOf(block.textContent.trim().slice(0, 5))
+  return prefix.toString().length + Math.max(0, first)
+}
+
 class Preview extends WidgetType {
   constructor(
     readonly source: string,
@@ -230,24 +296,14 @@ class Preview extends WidgetType {
       if ((event.target as Element).closest('button,a,input') || event.button !== 0) return
       event.preventDefault()
       const range = document.caretRangeFromPoint?.(event.clientX, event.clientY)
-      let offset = 0
-      if (range && block.contains(range.startContainer)) {
-        const prefix = document.createRange()
-        prefix.selectNodeContents(block)
-        prefix.setEnd(range.startContainer, range.startOffset)
-        offset = prefix.toString().length
-        const first = this.source.indexOf(block.textContent?.trim().slice(0, 5) ?? '')
-        offset += Math.max(0, first)
-      }
-      view.dispatch({
-        selection: {
-          anchor: Math.min(
-            view.state.doc.length,
-            view.posAtDOM(block) + Math.min(offset, this.source.length),
-          ),
-        },
-      })
+      const offset =
+        range && block.contains(range.startContainer) ? previewOffset(this.source, block, range) : 0
+      const anchor = view.posAtDOM(block) + Math.min(offset, this.source.length)
       view.focus()
+      view.dispatch({
+        effects: focusChange.of(true),
+        selection: { anchor: Math.min(view.state.doc.length, anchor) },
+      })
     }
     return block
   }
@@ -271,7 +327,7 @@ function previews(path: string) {
   let focused = false,
     revision = 0
   function build(state: EditorState) {
-    const decorations: Range<Decoration>[] = []
+    const decorations: DecorationRange<Decoration>[] = []
     const source = state.doc.toString(),
       line = state.doc.lineAt(state.selection.main.head)
     let offset = 0
@@ -352,6 +408,8 @@ export function Editor({ note }: { note: Note }) {
         keymap.of([
           ...completionKeymap,
           { key: 'Enter', run: closeCodeFence },
+          { key: 'Home', run: cursorLineStart, shift: selectLineStart, preventDefault: true },
+          { key: 'End', run: cursorLineEnd, shift: selectLineEnd, preventDefault: true },
           { key: 'ArrowUp', run: moveSourceLine(-1), shift: moveSourceLine(-1, true) },
           { key: 'ArrowDown', run: moveSourceLine(1), shift: moveSourceLine(1, true) },
           ...defaultKeymap,
