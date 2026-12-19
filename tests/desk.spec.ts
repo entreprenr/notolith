@@ -3918,6 +3918,120 @@ test('the caret line fills the editor width in both themes and modes', async ({ 
   await expect(page.locator('.cm-content p')).toBeVisible()
 })
 
+test('small mouse movements keep the clicked code or checkbox text position', async ({ page }) => {
+  await replaceNoteBody(page, [
+    'Intro',
+    '',
+    '- [ ] Buy fruit',
+    '- [x] Find apples',
+    '- [ ] More',
+    '',
+    '```js',
+    'const one = 1',
+    'const two = 2',
+    '```',
+  ])
+  await page.locator('.cm-content p').click()
+  for (const [selector, word, expected] of [
+    ['ul', 'apples', '- [x] Find Xapples'],
+    ['pre', 'two', 'const Xtwo = 2'],
+  ]) {
+    const { x, y } = await textPosition(page.locator('.cm-content ' + selector), word)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 1, y + 1)
+    await page.mouse.up()
+    await page.keyboard.type('X')
+    await expect(page.locator('.cm-activeLine')).toHaveText(expected)
+  }
+})
+
+for (const count of [2, 3]) {
+  test(count + ' clicks select the original word or line after preview reflows', async ({ page }) => {
+    await replaceNoteBody(page, [
+      '- [ ] Buy fruit',
+      '- [x] Find apples',
+      '- [ ] More',
+      '',
+      '```js',
+      'const one = 1',
+      'const two = 2',
+      '```',
+      '',
+      'Plain text',
+    ])
+    for (const [selector, word, line] of [
+      ['ul', 'apples', '- [x] Find apples'],
+      ['pre', 'two', 'const two = 2'],
+      ['p', 'text', 'Plain text'],
+    ]) {
+      const { x, y } = await textPosition(page.locator('.cm-content ' + selector), word)
+      await page.mouse.click(x, y, { clickCount: count })
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+        count === 2 ? word : line,
+      )
+      await page.keyboard.press('Tab')
+    }
+  })
+}
+
+test('Shift arrows from column zero select whole source lines in both directions', async ({ page }) => {
+  const lines = [
+    'Top',
+    'long wrapped text '.repeat(12).trim(),
+    'Last',
+    '```',
+    'first',
+    'second',
+    '```',
+    'End',
+  ]
+  await replaceNoteBody(page, lines)
+  await page.locator('.cm-content p').filter({ hasText: 'End' }).click()
+  await page.keyboard.press('Home')
+  for (const direction of ['Up', 'Down']) {
+    if (direction === 'Down') await page.keyboard.press('ArrowLeft')
+    for (let step = 1; step < lines.length; step++) {
+      await page.keyboard.press('Shift+Arrow' + direction)
+      const index = direction === 'Up' ? lines.length - 1 - step : step
+      await expect(page.locator('.cm-activeLine')).toHaveText(lines[index])
+      const selected = direction === 'Up' ? lines.slice(index, -1) : lines.slice(0, index)
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+        selected.join('\n') + '\n',
+      )
+    }
+  }
+})
+
+test('Shift arrows preserve the initial horizontal position across short lines and fences', async ({
+  page,
+}) => {
+  const lines = [
+    'prefix first',
+    'x',
+    'prefix third',
+    '```',
+    'prefix code',
+    '',
+    'prefix more',
+    '```',
+    'prefix last',
+  ]
+  await replaceNoteBody(page, lines)
+  await clickPreviewText(page.locator('.cm-content p').first(), 'third')
+  let index = 2
+  for (const target of [1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2]) {
+    await page.keyboard.press(target < index ? 'Shift+ArrowUp' : 'Shift+ArrowDown')
+    index = target
+    await expect(page.locator('.cm-activeLine')).toHaveText(lines[index])
+    const offset = await page.evaluate(() => {
+      const selection = window.getSelection()!
+      return selection.focusOffset
+    })
+    expect(offset, lines[index]).toBe(Math.min(lines[index].length, 7))
+  }
+})
+
 test('clicks in list items and code lines place the caret at the clicked word', async ({ page }) => {
   const list = ['- **first**', '  - nested item', '- [ ] third task', '- fourth', '  continued here']
   const code = ['```ts', 'first', '  second line', '', 'third line', '```']

@@ -179,13 +179,22 @@ function moveSourceLine(direction: -1 | 1, extend = false) {
     const targetNumber = line.number + direction
     if (targetNumber < 1 || targetNumber > doc.lines) return false
 
+    const target = doc.line(targetNumber)
+    if (extend && cursor.head === line.from && cursor.anchor === doc.lineAt(cursor.anchor).from) {
+      view.dispatch({
+        selection: { anchor: cursor.anchor, head: target.from },
+        scrollIntoView: true,
+        userEvent: 'select',
+      })
+      return true
+    }
+
     const moved = view.moveVertically(cursor, direction === 1)
     const movedLine = doc.lineAt(moved.head)
     if (movedLine.number === line.number && moved.head !== cursor.head) return false
     if (movedLine.number === targetNumber && view.lineBlockAt(moved.head).type === BlockType.Text)
       return false
 
-    const target = doc.line(targetNumber)
     const edge = direction === 1 ? target.from : target.to
     const left = view.contentDOM.getBoundingClientRect().left
     const column =
@@ -317,16 +326,34 @@ function pointerPosition(view: EditorView, event: MouseEvent) {
   return view.posAtCoords({ x, y }, false)
 }
 
+function clickRange(state: EditorState, position: number, count: number) {
+  if (count >= 3) {
+    const line = state.doc.lineAt(position)
+    return EditorSelection.range(line.from, line.to)
+  }
+  if (count === 2) return state.wordAt(position) ?? EditorSelection.cursor(position)
+  return EditorSelection.cursor(position)
+}
+
 const previewSelection = EditorView.mouseSelectionStyle.of((view, event) => {
-  if (event.button !== 0 || event.detail > 1) return null
-  let start = pointerPosition(view, event)
-  let anchor = event.shiftKey ? view.state.selection.main.anchor : start
+  if (event.button !== 0) return null
+  const selection = view.state.selection.main
+  const position = event.detail > 1 ? selection.from : pointerPosition(view, event)
+  let start = clickRange(view.state, position, event.detail)
+  let anchor = selection.anchor
+  let dragging = false
   return {
-    get(current) {
-      return EditorSelection.single(anchor, current === event ? start : pointerPosition(view, current))
+    get(current, extend) {
+      if (Math.hypot(current.clientX - event.clientX, current.clientY - event.clientY) >= 4)
+        dragging = true
+      const end = dragging ? clickRange(view.state, pointerPosition(view, current), event.detail) : start
+      if (extend) return EditorSelection.single(anchor, end.head)
+      return end.from < start.from
+        ? EditorSelection.single(start.to, end.from)
+        : EditorSelection.single(start.from, end.to)
     },
     update(update) {
-      start = update.changes.mapPos(start)
+      start = start.map(update.changes)
       anchor = update.changes.mapPos(anchor)
     },
   }
