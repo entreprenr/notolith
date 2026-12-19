@@ -2,7 +2,9 @@ import { withBody } from './noteText'
 import { describe, it, expect } from 'vitest'
 import {
   branches,
-  folderTag,
+  canonicalTag,
+  renameTags,
+  tagChoices,
   key,
   metadata,
   orderedProperties,
@@ -51,7 +53,7 @@ describe('discovery and metadata', () => {
       reference,
     ])
     expect(searchNotes(notes, 'my library/collections/', [])).toEqual([nested])
-    expect(searchNotes(notes, '#MyLibrary/Collections/', [])).toEqual([nested])
+    expect(searchNotes(notes, '#MyLibrary/Collections/', [])).toEqual([])
     expect(searchNotes(notes, '#work/collections/', [])).toEqual([tagged])
   })
   it('ranks exact titles, title prefixes, other title matches and content in that order', () => {
@@ -70,52 +72,54 @@ describe('discovery and metadata', () => {
     expect(searchNotes(matches, 'roasted', [])).toEqual([recipe, menu])
     expect(searchNotes(matches, 'roasted', [menu.path])).toEqual([recipe, menu])
   })
-  it('derives a full path without changing folder spelling', () => {
-    expect(folderTag('Product   Design/Q2 reviews/client')).toBe('ProductDesign/Q2reviews/client')
+  it('preserves internal spaces and uses the casing of existing folders and tags', () => {
     expect(key('#Café')).toBe(key('cafe\u0301'))
     const note = parseNote(
-      'Team Work/Plan.md',
-      '---\ntags: [Extra, TeamWork, TeamWork/Alpha]\n---\nplain',
+      'Sales & Marketing/Plan.md',
+      '---\ntags: [sales & marketing/Knowledge Base, Sales & Marketing]\n---\n',
     )
-    const tree = branches([note], ['Team Work', 'Empty'])
-    expect(tree.tagsFor(note)).toEqual(['Team Work', 'Extra', 'TeamWork/Alpha'])
-    expect(note.manual).toEqual(['Extra', 'TeamWork', 'TeamWork/Alpha'])
-    expect(tree.get('team work')?.directNotes).toEqual([note.path])
-    expect(tree.get('team work/alpha')?.tag).toBe('TeamWork/Alpha')
+    const tree = branches([note], ['Sales & Marketing', 'Empty'])
+    expect(note.tags).toEqual(['Sales & Marketing', 'sales & marketing/Knowledge Base'])
+    expect(tree.get('sales & marketing')?.directNotes).toEqual([note.path])
+    expect(tree.get('sales & marketing/knowledge base')?.path).toBe('Sales & Marketing/Knowledge Base')
     expect(tree.get('empty')?.notes).toEqual([])
+    expect(canonicalTag(tree, ' #sales & MARKETING / knowledge base / Test  case ')).toBe(
+      'Sales & Marketing/Knowledge Base/Test  case',
+    )
+    expect(canonicalTag(tree, 'Sales&Marketing/Some Tag')).toBe('Sales&Marketing/Some Tag')
+    expect(canonicalTag(tree, 'My Topic')).toBe('My Topic')
+    expect(canonicalTag(tree, '/Invalid')).toBe('/Invalid')
   })
-  it('resolves compact tags to exact siblings at each depth, independently of scan order', () => {
-    const spaced = parseNote('Sales & Marketing/Plan.md', '---\ntags: [Sales&Marketing/KB]\n---\n')
-    const compact = parseNote('Sales&Marketing/Other.md', '')
-    const folders = ['Sales & Marketing', 'Sales&Marketing', 'Sales & Marketing/KB']
-    for (const order of [folders, [...folders].reverse()]) {
-      const tree = branches([spaced, compact], order)
-      expect(tree.get('sales & marketing')?.directNotes).toEqual([spaced.path])
-      expect(tree.get('sales & marketing/kb')?.notes).toEqual([])
-      expect(tree.get('sales&marketing')?.directNotes).toEqual([compact.path])
-      expect(tree.get('sales&marketing/kb')?.directNotes).toEqual([spaced.path])
-      expect(tree.renameTags(spaced, 'Sales & Marketing', 'New')).toBe(spaced.text)
-      expect(tree.renameTags(spaced, 'Sales&Marketing', 'New')).toContain('New/KB')
+  it('keeps compact names separate even without a matching folder', () => {
+    const note = parseNote('Team Work/A.md', '---\ntags: [Team Work/KB, TeamWork/KB]\n---\n')
+    for (const folders of [['Team Work'], ['TeamWork', 'Team Work']]) {
+      const tree = branches([note], folders)
+      expect(tree.get('team work/kb')?.directNotes).toEqual([note.path])
+      expect(tree.get('teamwork/kb')?.directNotes).toEqual([note.path])
+      expect(tree.get('teamwork')?.directNotes).toEqual([])
     }
-    const nested = branches([], ['X', 'X/Team Work', 'X/TeamWork'])
-    expect(nested.pathForTag('X/TeamWork/KB')).toBe('X/TeamWork/KB')
+    expect(renameTags(note, 'Team Work', 'New Team')).toBe(
+      '---\ntags: [New Team/KB, TeamWork/KB]\n---\n',
+    )
+    expect(renameTags(note, 'TeamWork', 'New')).toBe('---\ntags: [Team Work/KB, New/KB]\n---\n')
   })
-  it('keeps existing literal tags separate when both folder spellings exist', () => {
-    const note = parseNote('A.md', '---\ntags: [Team Work/KB, TeamWork/KB]\n---\n')
+  it('offers assigned folders and tags as prefixes alongside unassigned choices', () => {
+    const note = parseNote(
+      'Team Work/Plan.md',
+      '---\ntags: [Project Ideas, Project Ideas/Next Steps]\n---\n',
+    )
     const tree = branches([note], ['Team Work', 'TeamWork'])
-    expect(tree.get('team work/kb')?.tag).toBe('Team Work/KB')
-    expect(tree.renameTags(note, 'Team Work/KB', 'New')).toBe('---\ntags: [New, TeamWork/KB]\n---\n')
-  })
-  it('compacts newly entered tags under a folder and keeps standalone tags literal', () => {
-    const tree = branches([], ['Sales & Marketing', 'Sales & Marketing/Knowledge Base'])
-    expect(tree.canonicalTag(' #sales & marketing / Knowledge Base / Test case ')).toBe(
-      'Sales&Marketing/KnowledgeBase/Testcase',
-    )
-    expect(tree.canonicalTag('Sales&Marketing/knowledgebase/Some Tag')).toBe(
-      'Sales&Marketing/KnowledgeBase/SomeTag',
-    )
-    expect(tree.canonicalTag('My Topic')).toBe('My Topic')
-    expect(tree.canonicalTag('/Invalid')).toBe('/Invalid')
+    const existing = ['#project ideas', 'New Topic']
+    expect(tagChoices(tree, existing, note.folder, '')).toEqual([
+      { value: 'Team Work/', folder: true },
+      { value: 'TeamWork', folder: true },
+      { value: 'Project Ideas/', folder: false },
+      { value: 'Project Ideas/Next Steps', folder: false },
+      { value: 'New Topic/', folder: false },
+    ])
+    expect(tagChoices(tree, existing, note.folder, 'project ideas/')).toEqual([
+      { value: 'Project Ideas/Next Steps', folder: false },
+    ])
   })
   it('renames the matching tag prefix and preserves suffixes, hashes, comments and body', () => {
     const folder = 'Sales & Marketing/Knowledge Base'
@@ -124,33 +128,31 @@ describe('discovery and metadata', () => {
       [
         '\uFEFF---',
         'tags:',
-        '  - "#Sales&Marketing/KnowledgeBase/Test/Deeper" # retain',
-        '  - Sales&Marketing/KnowledgeBase',
-        '  - Sales&Marketing/KnowledgeBase2/Test',
+        '  - "#Sales & Marketing/Knowledge Base/Test/Deeper" # retain',
+        '  - Sales & Marketing/Knowledge Base',
+        '  - Sales & Marketing/Knowledge Base2/Test',
         'aliases: [one, two]',
         '---',
-        'Sales&Marketing/KnowledgeBase/Test',
+        'Sales & Marketing/Knowledge Base/Test',
       ].join('\r\n'),
     )
-    const tree = branches([note], ['Sales & Marketing', folder])
-    const text = tree.renameTags(note, folder, 'Sales&Marketing/KB')
+    const text = renameTags(note, folder, 'Sales & Marketing/KB')
     const updated = parseNote(note.path, text)
     expect(updated.manual).toEqual([
-      '#Sales&Marketing/KB/Test/Deeper',
-      'Sales&Marketing/KB',
-      'Sales&Marketing/KnowledgeBase2/Test',
+      '#Sales & Marketing/KB/Test/Deeper',
+      'Sales & Marketing/KB',
+      'Sales & Marketing/Knowledge Base2/Test',
     ])
-    expect(text).toBe(note.text.replace(/KnowledgeBase(?=\/Test\/Deeper|\r)/g, 'KB'))
+    expect(text).toBe(note.text.replace(/Knowledge Base(?=\/Test\/Deeper|\r)/g, 'KB'))
     expect(updated.aliases).toEqual(note.aliases)
     expect(updated.body).toBe(note.body)
     expect(text).toContain('# retain\r\n')
     expect(text.startsWith('\uFEFF---\r\n')).toBe(true)
   })
   it('keeps a single YAML tag scalar and quotes ambiguous new names', () => {
-    const note = parseNote('A.md', '---\ntags: TeamWork # keep\n---\nText')
-    const tree = branches([note], ['Team Work'])
-    expect(tree.renameTags(note, 'Team Work', 'true')).toBe('---\ntags: "true" # keep\n---\nText')
-    expect(tree.renameTags(note, 'Team Work', 'TeamWork')).toBe(note.text)
+    const note = parseNote('A.md', '---\ntags: Team Work # keep\n---\nText')
+    expect(renameTags(note, 'Team Work', 'true')).toBe('---\ntags: "true" # keep\n---\nText')
+    expect(renameTags(note, 'Team Work', 'Team Work')).toBe(note.text)
   })
   it('lists exact folder and tag matches while counting each descendant note once', () => {
     const nested = parseNote('Projects/Alpha/Plan.md', '---\ntags: [Projects/Beta]\n---\n')

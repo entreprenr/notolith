@@ -1,6 +1,23 @@
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 
+export function positionDropdown(
+  trigger: HTMLElement,
+  list: HTMLElement,
+  maxHeight: number,
+  avoid?: Element | null,
+) {
+  const bounds = trigger.getBoundingClientRect()
+  const below = innerHeight - bounds.bottom
+  const above = bounds.top
+  const left = Math.min(bounds.left, innerWidth - list.offsetWidth - 8)
+  const overlaps = avoid && left + list.offsetWidth > avoid.getBoundingClientRect().left
+  list.style.maxHeight = Math.min(maxHeight, Math.max(above, below) - 12) + 'px'
+  list.style.left = left + 'px'
+  const openAbove = above > below && (overlaps || list.offsetHeight + 8 > below)
+  list.style.top = (openAbove ? above - list.offsetHeight - 4 : bounds.bottom + 4) + 'px'
+}
+
 export function Dropdown(props: ComponentProps<'select'>) {
   const trigger = useRef<HTMLSelectElement>(null)
   const menu = useRef<HTMLSpanElement>(null)
@@ -13,13 +30,8 @@ export function Dropdown(props: ComponentProps<'select'>) {
     if (!open) return
     const select = trigger.current!
     const list = menu.current!
-    const bounds = select.getBoundingClientRect()
-    const below = innerHeight - bounds.bottom
-    list.style.minWidth = bounds.width + 'px'
-    list.style.maxHeight = Math.min(320, Math.max(bounds.top, below) - 12) + 'px'
-    list.style.left = Math.min(bounds.left, innerWidth - list.offsetWidth - 8) + 'px'
-    if (list.offsetHeight + 8 <= below) list.style.top = bounds.bottom + 4 + 'px'
-    else list.style.bottom = innerHeight - bounds.top + 4 + 'px'
+    list.style.minWidth = select.getBoundingClientRect().width + 'px'
+    positionDropdown(select, list, 320)
 
     const close = () => setActive(null)
     function onScroll(event: Event) {

@@ -77,11 +77,11 @@ Right-click a note and choose **Add tag**, or use the tag button on the note. En
 
 Right-click **All notes** or an existing folder and choose **Add folder** to create a directory on disk. Virtual tags cannot contain folders.
 
-Folder names keep their spaces. When you create a tag under a folder, Notolith removes whitespace from the tag path. For example, entering `Sales & Marketing/Knowledge Base/Test` saves `Sales&Marketing/KnowledgeBase/Test`.
+Folders and tags preserve spaces within each name. Notolith trims spaces around each `/` and matches names case-insensitively. `Sales & Marketing` and `Sales&Marketing` are separate branches. Existing tags keep their spelling, even if only one of those folders exists.
 
-Renaming a folder in Notolith updates its tags throughout the library, including notes stored elsewhere. For example, renaming the `Knowledge Base` subfolder to `KB` changes the tag above to `Sales&Marketing/KB/Test`.
+In **Add tag** and **Add note**, the current folder and tags already on the note appear with a trailing slash. Choose `Sales & Marketing/` to fill in the prefix, then type `Knowledge Base` and press Enter. Suggestions without a trailing slash add the tag immediately. The **Add note** dialog reserves three rows for tags and floats suggestions beside the input.
 
-If both `Sales & Marketing` and `Sales&Marketing` exist, each folder lists its own files. The tag `Sales&Marketing/KB` appears under `Sales&Marketing` and stays there if you rename `Sales & Marketing`.
+Renaming a folder in Notolith updates matching tags throughout the library, including notes stored elsewhere. For example, renaming the `Knowledge Base` subfolder to `KB` changes `Sales & Marketing/Knowledge Base/Test` to `Sales & Marketing/KB/Test`.
 
 Page through the entire library in **All notes**. In a folder or tag, page turns stay within its direct matches. If there are none, Notolith opens the first child in sidebar order and repeats until it finds direct notes or reaches an empty leaf.
 

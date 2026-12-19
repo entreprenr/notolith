@@ -11,6 +11,7 @@ import {
   key,
   parseNote,
   recent,
+  renameTags,
   reordered,
   title,
   type Snapshot,
@@ -454,9 +455,7 @@ export async function relocate(
   const updates = notes
     .map((note) => {
       const linked = rewrite(note, before, mapping)
-      const text = folderRename
-        ? tree().renameTags(note, folderRename.from, folderRename.to, linked)
-        : linked
+      const text = folderRename ? renameTags(note, folderRename.from, folderRename.to, linked) : linked
       return { note, text }
     })
     .filter(({ note, text }) => note.text !== text)

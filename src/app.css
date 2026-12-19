@@ -130,16 +130,33 @@ dialog :is(input:not([type='radio'], [type='checkbox']), textarea, select),
 #noteForm label {
   margin: 15px 0;
 }
-#noteForm .tagItems {
-  position: relative;
+dialog#addNote {
+  width: min(650px, 94vw);
 }
-#noteForm .tagEditor {
-  position: relative;
+#noteForm .tagItems {
+  --chip-height: 32px;
+  --input-height: 42px;
+  --row-gap: 6px;
+  align-content: flex-start;
+  row-gap: var(--row-gap);
+  margin-top: 7px;
+  min-height: calc(2 * (var(--chip-height) + var(--row-gap)) + var(--input-height));
+}
+#noteForm .tagChip {
+  min-height: var(--chip-height);
+  white-space: pre-wrap;
+}
+#noteForm .tagItems > input {
+  flex: 1 1 140px;
+}
+#noteForm .tagItems input {
+  margin-top: 0;
+  min-height: var(--input-height);
+  max-width: 100%;
 }
 #noteForm #tagChoices {
-  position: static;
-  max-height: 16vh;
-  box-shadow: none;
+  position: fixed;
+  width: min(260px, 100vw - 16px);
 }
 #noteForm .buttons {
   margin-top: 20px;

@@ -6,14 +6,16 @@ import { arrow } from './Sidebar'
 import { TagInput } from './Book'
 import { emptyFolder, focus, label, moveNote, renameNote, run, shortcut } from './commands'
 import {
+  canonicalTag,
+  clean,
   distinct,
-  folderTag,
   join,
   key,
   metadata,
   name,
   parent,
   parseNote,
+  renameTags,
   title,
   under,
   validPath,
@@ -247,8 +249,7 @@ function eligibleRoots(tag: string) {
 async function createFolder(directory: string, value: string) {
   const child = value.trim()
   const path = join(directory, child)
-  const tag = folderTag(path)
-  if (!child || child.includes('/') || child.startsWith('.') || !validPath(path) || !validTag(tag))
+  if (!child || child.includes('/') || child.startsWith('.') || !validPath(path) || !validTag(path))
     throw Error(t('Invalid name'))
   if (tree().has(key(path))) throw Error(t('Already exists'))
   await perform(async () => {
@@ -260,7 +261,7 @@ async function createFolder(directory: string, value: string) {
 function destination(tag: string) {
   let directory = ''
   let prefix = ''
-  for (const part of tree().pathForTag(tag).split('/')) {
+  for (const part of tag.split('/')) {
     prefix = join(prefix, part)
     const folders = tree().get(key(prefix))?.folders ?? []
     if (folders.length > 1) return ''
@@ -270,9 +271,6 @@ function destination(tag: string) {
 }
 async function convert(tag: string, directory: string, move: boolean, eligible: string[]) {
   if (!validPath(directory)) throw Error(t('Invalid path'))
-  const normalized = folderTag(directory)
-  if (key(normalized) !== key(tag) && tree().has(key(tree().pathForTag(normalized))))
-    throw Error(t('Already exists'))
   await perform(async () => {
     const snapshot = await invoke<Snapshot>('scan', { root: state().root, activate: false })
     if (move) {
@@ -300,16 +298,13 @@ async function convert(tag: string, directory: string, move: boolean, eligible: 
         )
       }
   })
-  if (key(normalized) !== key(tag)) await renameTag(tag, normalized)
 }
 async function renameTag(tag: string, value: string) {
-  const branches = tree()
-  const from = branches.pathForTag(tag)
   const changes = state()
     .notes.map((note) => ({
       path: note.path,
       before: note.text,
-      after: branches.renameTags(note, from, value),
+      after: renameTags(note, tag, value),
     }))
     .filter(({ before, after }) => before !== after)
   const result = await batch(changes)
@@ -383,7 +378,7 @@ function Action({ item }: { item: Dialog }) {
   const directories =
     item.paths ??
     ['', ...Object.keys(snapshot.folders)].filter((value) => kind !== 'move' || value !== parent(path))
-  const branchPath = directory || tree().pathForTag(tag)
+  const branchPath = directory || tag
   const count = tree().get(key(branchPath))?.notes.length ?? 0
   async function apply() {
     if (kind === 'clearChat') return clearChat()
@@ -391,8 +386,10 @@ function Action({ item }: { item: Dialog }) {
     if (kind === 'add') {
       if (!value.trim() || value.includes('/') || !validPath(value.trim() + '.md') || folder === '?')
         throw Error(t('Invalid name'))
-      const final = distinct([...tags, ...(input.trim() ? [tree().canonicalTag(input)] : [])]).filter(
-        (value) => key(tree().pathForTag(value)) !== key(folder),
+      const pending = canonicalTag(tree(), input)
+      const prefixOnly = [folder, ...tags].some((tag) => tag && key(tag + '/') === key(pending))
+      const final = distinct(prefixOnly ? tags : [...tags, pending]).filter(
+        (value) => key(value) !== key(folder),
       )
       if (final.some((tag) => !validTag(tag))) throw Error(t('Invalid tag'))
       const path = join(folder, value.trim() + '.md')
@@ -403,7 +400,7 @@ function Action({ item }: { item: Dialog }) {
           parents: false,
         })
       })
-      const branch = folder || (tag && final.includes(tag) ? tree().pathForTag(tag) : '')
+      const branch = folder || (tag && final.includes(tag) ? tag : '')
       select(branch ? '#' + branch : 'all', path)
       openNote(path)
       requestAnimationFrame(() => focus('.cm-content'))
@@ -431,14 +428,13 @@ function Action({ item }: { item: Dialog }) {
       })
     if (kind === 'convert' && !directory) await convert(tag, target, move, eligible)
     if (kind === 'branch') {
-      const next = directory ? value : tree().normalizeTag(value)
-      const nextPath = directory ? next : tree().pathForTag(next)
+      const next = directory ? value : clean(value)
       if (
         !validPath(next) ||
         !validTag(next) ||
-        next === (directory || tag) ||
-        key(nextPath).startsWith(key(branchPath) + '/') ||
-        (key(nextPath) !== key(branchPath) && tree().has(key(nextPath)))
+        next === branchPath ||
+        key(next).startsWith(key(branchPath) + '/') ||
+        (key(next) !== key(branchPath) && tree().has(key(next)))
       )
         throw Error(t('Invalid path'))
       if (directory) {
@@ -457,13 +453,12 @@ function Action({ item }: { item: Dialog }) {
                 revision: inventory.revision,
                 destination: next,
               }),
-            { from: directory, to: folderTag(next) },
+            { from: directory, to: next },
           ),
         )
       } else await renameTag(tag, next)
       if (section.startsWith('#') && under(section.slice(1), branchPath)) {
-        const renamed = directory ? next : tree().pathForTag(next)
-        select('#' + renamed + section.slice(branchPath.length + 1), state().active)
+        select('#' + next + section.slice(branchPath.length + 1), state().active)
       }
     }
   }
@@ -547,6 +542,7 @@ function Action({ item }: { item: Dialog }) {
                 value={input}
                 setValue={setInput}
                 existing={tags}
+                folder={folder === '?' ? '' : folder}
                 commit={(tag) => setTags([...tags, tag])}
                 cancel={() => setAdding(false)}
               />
@@ -574,7 +570,7 @@ function Action({ item }: { item: Dialog }) {
         ) : (
           <>
             <p>
-              {target} → #{folderTag(target)}
+              {target} → #{tag}
             </p>
             <label>
               <input
@@ -681,6 +677,7 @@ function Modal({ item }: { item: Dialog }) {
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
   const titles: Record<string, string> = { addFolder: 'Add folder', clearChat: 'Clear chat' }
   const ids: Record<string, string> = {
+    add: 'addNote',
     settings: 'preferences',
     viewer: 'fileViewer',
     replace: 'replaceDesk',

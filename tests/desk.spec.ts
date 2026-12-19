@@ -54,9 +54,9 @@ test.beforeEach(async ({ page }) => {
       folders['Sales & Marketing'] = { notes: 1, others: 0, folders: 1, revision: 'sales' }
       folders['Sales & Marketing/Knowledge Base'] = { notes: 1, others: 0, folders: 0, revision: 'kb' }
       libraries['/Notes']['Sales & Marketing/Knowledge Base/Guide.md'] =
-        '---\ntags: [Sales&Marketing/KnowledgeBase/Intro]\n---\n## Help'
+        '---\ntags: [Sales & Marketing/Knowledge Base/Intro]\n---\n## Help'
       libraries['/Notes']['A.md'] =
-        '---\ntags: [Sales&Marketing/KnowledgeBase/Test, Keep]\n---\n[Guide](Sales%20%26%20Marketing/Knowledge%20Base/Guide.md#Help)'
+        '---\ntags: [Sales & Marketing/Knowledge Base/Test, Keep]\n---\n[Guide](Sales%20%26%20Marketing/Knowledge%20Base/Guide.md#Help)'
     }
     if (sessionStorage.getItem('nestedBranches')) {
       libraries['/Notes']['Team Work/Alpha/Brief.md'] = '---\ntags: [Strategy/Research]\n---\n'
@@ -333,51 +333,154 @@ test('folder creation uses the selected parent and rejects invalid or duplicate 
   await expect(page.locator('#noteForm [role="alert"]')).toContainText('Already exists')
 })
 
-test('compact tags follow the exact folder while spaced names stay visible', async ({ page }) => {
-  const all = page.locator('[data-section="all"]')
+test('the current folder prefills a child path and leaves compact siblings distinct', async ({
+  page,
+}) => {
+  await createFolder(page.locator('[data-section="all"]'), 'TeamWork')
   const spaced = page.locator('nav [data-tag="Team Work"]')
   await spaced.click()
   await expect(page.locator('#heading')).toHaveText('Team Work')
-  await expect(page.locator('.tagChip')).toHaveText('Team Work')
   await page.locator('.addTag').click()
   const input = page.getByRole('textbox', { name: 'Add tag' })
-  await input.fill('Team Work/Knowledge Base')
-  await expect(page.locator('#tagChoices')).toContainText('TeamWork/KnowledgeBase')
+  const choices = page.locator('#tagChoices')
+  await expect(choices.getByRole('option', { name: 'TeamWork', exact: true })).toBeVisible()
+  await choices.getByRole('option', { name: 'Team Work/', exact: true }).click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('Team Work/')
+  await expect(page.locator('.tagChip')).toHaveText('Team Work')
+  await input.pressSequentially('Knowledge Base')
+  await expect(choices).toContainText('Team Work/Knowledge Base')
   await input.press('Enter')
-  await expect(page.locator('nav [data-tag="Team Work/KnowledgeBase"]')).toBeVisible()
-  await createFolder(all, 'TeamWork')
-  await expect(page.locator('nav [data-tag="TeamWork/KnowledgeBase"]')).toBeVisible()
-  await expect(spaced.locator('.treeLabel')).toHaveText('Team Work')
-  await expect(page.locator('.tagChip')).toHaveText(['Team Work', 'TeamWork/KnowledgeBase'])
-  await spaced.click({ button: 'right' })
-  await page.locator('[data-action="rename"]').click()
-  await page.getByLabel('Name', { exact: true }).fill('Project Work')
-  await page.keyboard.press('Enter')
-  await expect(page.locator('nav [data-tag="Project Work"]')).toBeVisible()
-  const library = await page.evaluate(() => (window as any).libraries['/Notes'])
-  expect(library['Project Work/Plan.md']).toContain('TeamWork/KnowledgeBase')
+  await expect(page.locator('nav [data-tag="Team Work/Knowledge Base"]')).toBeVisible()
+  await expect(page.locator('nav [data-tag="TeamWork"] .count')).toHaveText('0')
+  await expect(page.locator('.tagChip')).toHaveText(['Team Work', 'Team Work/Knowledge Base'])
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Team Work/Plan.md']))
+    .toContain('Team Work/Knowledge Base')
 })
 
-test('creating a note and renaming its nested tag use compact paths', async ({ page }) => {
+test('an assigned tag prefills with the keyboard and can be cancelled or extended', async ({ page }) => {
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  await page.locator('.addTag').click()
+  await input.fill('strat')
+  await input.press('ArrowDown')
+  await expect(page.locator('#tagChoices [aria-selected="true"]')).toHaveText('Strategy/')
+  await input.press('Enter')
+  await expect(input).toHaveValue('Strategy/')
+  await input.press('Escape')
+  await expect(page.locator('.tagChip')).toHaveText('Strategy')
+  await page.locator('.addTag').click()
+  await page.getByRole('option', { name: 'Strategy/', exact: true }).click()
+  await input.pressSequentially('Research Notes')
+  await input.press('Enter')
+  await expect(page.locator('.tagChip')).toHaveText(['Strategy', 'Strategy/Research Notes'])
+  await page.locator('.addTag').click()
+  await page.getByRole('option', { name: 'Strategy/Research Notes/', exact: true }).click()
+  await expect(input).toHaveValue('Strategy/Research Notes/')
+  await expect(input).toBeFocused()
+})
+
+test('Add note floats tag choices without moving or resizing the dialog', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('emptyParents', 'yes'))
+  await page.reload()
+  await pressShortcut(page, 'add')
+  const dialog = page.getByRole('dialog')
+  const before = await dialog.boundingBox()
+  const field = page.getByLabel('Tags', { exact: true })
+  const initial = await field.boundingBox()
+  await field.focus()
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  const choices = dialog.getByRole('listbox')
+  await expect(choices).toBeVisible()
+  await expect(choices).toHaveCSS('position', 'fixed')
+  expect(await dialog.boundingBox()).toEqual(before)
+  expect(await input.boundingBox()).toEqual(initial)
+  const popup = await choices.boundingBox()
+  expect(popup!.x).toBeCloseTo(initial!.x, 0)
+  expect(popup!.y).toBeCloseTo(initial!.y + initial!.height + 4, 0)
+  expect(popup!.y + popup!.height).toBeGreaterThan(before!.y + before!.height)
+  await input.fill('strat')
+  expect(await dialog.boundingBox()).toEqual(before)
+  await choices.getByRole('option', { name: 'Strategy', exact: true }).click()
+  await expect(dialog.locator('.tagChip')).toHaveText('Strategy')
+  await expect(choices.getByRole('option', { name: 'Strategy/', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 480, height: 390 })
+  const resized = await input.boundingBox()
+  const flipped = await choices.boundingBox()
+  expect(flipped!.y).toBeGreaterThanOrEqual(0)
+  expect(flipped!.y + flipped!.height).toBeCloseTo(resized!.y - 4, 0)
+  await input.press('Escape')
+  await expect(choices).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+})
+
+test('Add note reserves three tag rows before growing', async ({ page }) => {
+  await pressShortcut(page, 'add')
+  const dialog = page.getByRole('dialog')
+  const create = page.getByRole('button', { name: 'Create note' })
+  const before = await dialog.boundingBox()
+  const button = await create.boundingBox()
+  expect(before!.width).toBeGreaterThan(530)
+  await page.getByLabel('Tags', { exact: true }).focus()
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  const rows = []
+  for (let index = 0; index < 3; index++) {
+    await input.fill('Project documentation for sales and marketing ' + index)
+    await input.press('Enter')
+    rows.push((await dialog.locator('.tagChip').nth(index).boundingBox())!.y)
+    expect(await dialog.boundingBox()).toEqual(before)
+    expect(await create.boundingBox()).toEqual(button)
+  }
+  expect(new Set(rows).size).toBe(3)
+  await input.fill('Project documentation for sales and marketing 3')
+  await input.press('Enter')
+  expect((await dialog.boundingBox())!.height).toBeGreaterThan(before!.height)
+})
+
+test('the new note form offers both its folder and pending tags as prefixes', async ({ page }) => {
+  await page.locator('nav [data-tag="Team Work"]').click()
+  await pressShortcut(page, 'add')
+  await page.getByLabel('Title').fill('Meeting')
+  await page.getByLabel('Tags', { exact: true }).focus()
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  await page.getByRole('option', { name: 'Team Work/', exact: true }).click()
+  await input.pressSequentially('Sales & Marketing')
+  await input.press('Enter')
+  await page.getByRole('option', { name: 'Team Work/Sales & Marketing/', exact: true }).click()
+  await expect(page.locator('#noteForm .tagChip')).toHaveText('Team Work/Sales & Marketing')
+  await input.pressSequentially('Next Steps')
+  await page.getByRole('button', { name: 'Create note' }).click()
+  await expect(page.locator('.tagChip')).toHaveText([
+    'Team Work',
+    'Team Work/Sales & Marketing',
+    'Team Work/Sales & Marketing/Next Steps',
+  ])
+  const saved = await page.evaluate(() => (window as any).libraries['/Notes']['Team Work/Meeting.md'])
+  expect(saved).toBe(
+    '---\ntags:\n  - Team Work/Sales & Marketing\n  - Team Work/Sales & Marketing/Next Steps\n---\n\n',
+  )
+})
+
+test('creating a note and renaming its nested tag preserve spaces', async ({ page }) => {
   await pressShortcut(page, 'add')
   await page.getByLabel('Title').fill('Guide')
   await page.getByLabel('Tags', { exact: true }).focus()
   await page.getByRole('textbox', { name: 'Add tag' }).fill('Team Work/Knowledge Base')
   await page.getByRole('button', { name: 'Create note' }).click()
-  await expect(page.locator('.tagChip')).toHaveText('TeamWork/KnowledgeBase')
+  await expect(page.locator('.tagChip')).toHaveText('Team Work/Knowledge Base')
   await page.locator('nav [data-tag="Team Work"]').click()
-  const branch = page.locator('nav [data-tag="Team Work/KnowledgeBase"]')
+  const branch = page.locator('nav [data-tag="Team Work/Knowledge Base"]')
   await branch.click()
   await branch.click({ button: 'right' })
   await page.locator('[data-action="rename"]').click()
   const input = page.getByLabel('Name', { exact: true })
-  await expect(input).toHaveValue('TeamWork/KnowledgeBase')
+  await expect(input).toHaveValue('Team Work/Knowledge Base')
   await input.fill('Team Work/KB')
   await input.press('Enter')
   await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', 'Team Work/KB')
-  await expect(page.locator('.tagChip')).toHaveText('TeamWork/KB')
+  await expect(page.locator('.tagChip')).toHaveText('Team Work/KB')
   await pressShortcut(page, 'add')
-  await expect(page.locator('#noteForm .tagChip')).toHaveText('TeamWork/KB')
+  await expect(page.locator('#noteForm .tagChip')).toHaveText('Team Work/KB')
 })
 
 test('folder rename updates inside and outside tags together with links', async ({ page }) => {
@@ -398,10 +501,10 @@ test('folder rename updates inside and outside tags together with links', async 
   )
   await expect(page.locator('.noteTitle')).toHaveText('A')
   const library = await page.evaluate(() => (window as any).libraries['/Notes'])
-  expect(library['A.md']).toContain('Sales&Marketing/KB/Test')
+  expect(library['A.md']).toContain('Sales & Marketing/KB/Test')
   expect(library['A.md']).toContain('Keep')
   expect(library['A.md']).toContain('[Guide](Sales%20&%20Marketing/KB/Guide.md#Help)')
-  expect(library['Sales & Marketing/KB/Guide.md']).toContain('Sales&Marketing/KB/Intro')
+  expect(library['Sales & Marketing/KB/Guide.md']).toContain('Sales & Marketing/KB/Intro')
   expect(library['Sales & Marketing/Knowledge Base/Guide.md']).toBeUndefined()
 })
 
@@ -879,7 +982,9 @@ test('search opens notes by folder path, folder tag or manual tag', async ({ pag
   await pressShortcut(page, 'search')
   const search = page.getByRole('searchbox')
   const results = page.locator('#results button')
-  for (const query of ['Team W', 'Team Work/', 'TeamWork/']) {
+  await search.fill('TeamWork/')
+  await expect(results).toHaveCount(0)
+  for (const query of ['Team W', 'Team Work/']) {
     await search.fill(query)
     await expect(results).toHaveText([/^Team Work\/Plan/])
   }

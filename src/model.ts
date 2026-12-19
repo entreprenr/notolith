@@ -81,9 +81,6 @@ export const validPath = (path: string) =>
   !/^attachments(\/|$)/i.test(path)
 export const validTag = (tag: string) =>
   !!tag && tag.split('/').every(Boolean) && !/[#,\[\]\n]/.test(tag)
-export function folderTag(path: string) {
-  return path.replace(/\s+/gu, '')
-}
 export function reordered<Item>(items: Item[], from: number, to: number) {
   const result = [...items]
   result.splice(from, 1)
@@ -216,7 +213,7 @@ function matchesBranch(note: Note, query: string) {
     if (query.endsWith('/')) return ('/' + normalized + '/').includes('/' + query)
     return normalized.includes(query)
   }
-  return matches(folderTag(note.folder)) || note.tags.some(matches)
+  return note.tags.some(matches)
 }
 
 export function searchNotes(
@@ -270,94 +267,82 @@ function rankSearchResults(matches: Note[], query: string, indexedPaths: string[
 }
 type Branch = {
   path: string
-  tag: string
   folders: string[]
   notes: string[]
   directNotes: string[]
 }
 
-class BranchTree extends Map<string, Branch> {
-  private compactFolders = new Map<string, string>()
-
-  addFolder(directory: string) {
-    const branch = this.register(directory)
-    branch.folders.push(directory)
-    const compact = key(join(parent(directory), folderTag(name(directory))))
-    if (!this.compactFolders.has(compact)) this.compactFolders.set(compact, directory)
+export function renameTags(note: Note, sourcePath: string, destinationTag: string, text = note.text) {
+  const depth = sourcePath.split('/').length
+  const changes = new Map<string, string>()
+  for (const tag of note.manual) {
+    if (!under(tag, sourcePath)) continue
+    const suffix = clean(tag).split('/').slice(depth)
+    const next = (tag.startsWith('#') ? '#' : '') + [destinationTag, ...suffix].join('/')
+    if (next !== tag) changes.set(tag, next)
   }
+  return changes.size ? replaceTagValues(text, changes) : text
+}
 
-  pathForTag(tag: string) {
-    let path = ''
-    for (const part of clean(tag).split('/')) {
-      const next = join(path, part)
-      path = this.get(key(next))?.path ?? this.compactFolders.get(key(next)) ?? next
-    }
-    return path
+export function canonicalTag(tree: Map<string, Branch>, value: string) {
+  const tag = clean(value)
+  if (!validTag(tag)) return tag
+  let path = ''
+  for (const part of tag.split('/')) {
+    const next = join(path, part)
+    path = tree.get(key(next))?.path ?? next
   }
+  return path
+}
 
-  tagsFor(note: Note) {
-    return note.tags.filter(
-      (tag) => tag === note.folder || key(this.pathForTag(tag)) !== key(note.folder),
-    )
+export function tagChoices(
+  tree: Map<string, Branch>,
+  existing: string[],
+  folder: string,
+  input: string,
+) {
+  const assigned = distinct([folder, ...existing.map(clean)])
+  const assignedKeys = new Set(assigned.map(key))
+  const query = key(input)
+  const choices: { value: string; folder: boolean }[] = []
+  for (const [id, branch] of tree) {
+    if (!id.includes(query)) continue
+    const value = assignedKeys.has(id) ? branch.path + '/' : branch.path
+    choices.push({ value, folder: !!branch.folders.length })
   }
-
-  normalizeTag(value: string) {
-    const input = clean(value)
-    const compact = folderTag(input)
-    const first = this.get(key(this.pathForTag(compact.split('/')[0])))
-    return first?.folders.length ? compact : input
+  for (const tag of assigned) {
+    if (!tree.has(key(tag)) && key(tag).includes(query))
+      choices.push({ value: tag + '/', folder: tag === folder })
   }
-
-  canonicalTag(value: string) {
-    const tag = this.normalizeTag(value)
-    return validTag(tag) ? this.normalizeTag(this.pathForTag(tag)) : tag
-  }
-
-  renameTags(note: Note, sourcePath: string, destinationTag: string, text = note.text) {
-    const depth = sourcePath.split('/').length
-    const changes = new Map<string, string>()
-    for (const tag of note.manual) {
-      if (!under(this.pathForTag(tag), sourcePath)) continue
-      const suffix = clean(tag).split('/').slice(depth)
-      const next = (tag.startsWith('#') ? '#' : '') + [destinationTag, ...suffix].join('/')
-      if (next !== tag) changes.set(tag, next)
-    }
-    return changes.size ? replaceTagValues(text, changes) : text
-  }
-
-  register(path: string, note?: string, tag = folderTag(path)) {
-    const tagParts = tag.split('/')
-    let prefix = ''
-    let tagPrefix = ''
-    for (const [index, part] of path.split('/').entries()) {
-      prefix = join(prefix, part)
-      tagPrefix = join(tagPrefix, tagParts[index])
-      const id = key(prefix)
-      let branch = this.get(id)
-      if (!branch) {
-        branch = { path: prefix, tag: tagPrefix, folders: [], notes: [], directNotes: [] }
-        this.set(id, branch)
-      }
-      if (note && branch.notes.at(-1) !== note) branch.notes.push(note)
-    }
-    const branch = this.get(key(path))!
-    if (note && branch.directNotes.at(-1) !== note) branch.directNotes.push(note)
-    return branch
-  }
+  return choices
 }
 
 export function branches(notes: Note[], directories: string[]) {
-  const tree = new BranchTree()
-  for (const directory of [...directories].sort()) tree.addFolder(directory)
-  for (const note of notes) {
-    if (note.folder) tree.register(note.folder, note.path)
-    for (const tag of note.manual) {
-      const path = tree.pathForTag(tag)
-      if (path) tree.register(path, note.path, clean(tag))
+  const tree = new Map<string, Branch>()
+  function register(path: string, note?: string) {
+    let prefix = ''
+    for (const part of path.split('/')) {
+      prefix = join(prefix, part)
+      const id = key(prefix)
+      let branch = tree.get(id)
+      if (!branch) {
+        branch = { path: prefix, folders: [], notes: [], directNotes: [] }
+        tree.set(id, branch)
+      }
+      prefix = branch.path
+      if (note && branch.notes.at(-1) !== note) branch.notes.push(note)
     }
+    const branch = tree.get(key(path))!
+    if (note && branch.directNotes.at(-1) !== note) branch.directNotes.push(note)
+    return branch
+  }
+  for (const directory of directories) register(directory).folders.push(directory)
+  for (const note of notes) {
+    for (const tag of note.tags) register(tag, note.path)
   }
   return tree
 }
+
 export function childBranches(tree: Map<string, Branch>, prefix: string) {
   const parentKey = key(prefix)
   return [...tree.values()]

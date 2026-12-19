@@ -2,8 +2,19 @@ import { useShallow } from 'zustand/react/shallow'
 import { memo, useEffect, useLayoutEffect, useRef, useState, Fragment, useMemo } from 'react'
 import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, Trash2, X } from 'lucide-react'
 import { Editor } from './Editor'
+import { positionDropdown } from './Dropdown'
 import { headings, label, references } from './links'
-import { key, metadata, orderedProperties, parent, title, validTag, type Note } from './model'
+import {
+  canonicalTag,
+  key,
+  metadata,
+  orderedProperties,
+  parent,
+  tagChoices,
+  title,
+  validTag,
+  type Note,
+} from './model'
 import { selectableButton, context, drag, external, hint, renameNote, run, tagNote } from './commands'
 import {
   current,
@@ -43,29 +54,45 @@ export function TagInput({
 }) {
   const [index, setIndex] = useState(-1)
   const branches = tree()
-  const candidate = branches.canonicalTag(value)
-  const existingKeys = new Set(existing.map(key))
-  const folderKey = key(folder)
-  function alreadyAdded(tag: string, path = branches.pathForTag(tag)) {
-    return key(path) === folderKey || existingKeys.has(key(tag))
-  }
-  const options = [...branches.values()].filter(
-    (item) =>
-      !alreadyAdded(item.tag, item.path) &&
-      (key(item.tag).includes(key(candidate)) || key(item.path).includes(key(value))) &&
-      key(branches.pathForTag(item.tag)) === key(item.path),
-  )
-  const add =
-    validTag(candidate) && !alreadyAdded(candidate) && !branches.has(key(branches.pathForTag(candidate)))
-  function accept(tag: string) {
-    if (!validTag(tag) || alreadyAdded(tag)) return
-    commit(tag)
+  const candidate = canonicalTag(branches, value)
+  const options = tagChoices(branches, existing, folder, value)
+  const assigned = key(candidate) === key(folder) || existing.some((tag) => key(tag) === key(candidate))
+  const add = validTag(candidate) && !assigned && !branches.has(key(candidate))
+  const input = useRef<HTMLInputElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const field = input.current!
+    const list = menu.current
+    const dialog = field.closest('dialog')
+    if (!dialog || !list) return
+    const buttons = dialog.querySelector('.buttons button')
+    const position = () => positionDropdown(field, list, 230, buttons)
+    position()
+    dialog.addEventListener('scroll', position)
+    window.addEventListener('resize', position)
+    return () => {
+      dialog.removeEventListener('scroll', position)
+      window.removeEventListener('resize', position)
+    }
+  }, [value, options.length, add, existing, folder])
+  useLayoutEffect(() => {
+    menu.current?.children[index]?.scrollIntoView({ block: 'nearest' })
+  }, [index])
+
+  function accept(selection: string) {
     setIndex(-1)
+    if (selection.endsWith('/')) {
+      setValue(selection)
+      return
+    }
+    if (!validTag(selection)) return
+    commit(selection)
     setValue('')
   }
   return (
     <div className="tagEditor">
       <input
+        ref={input}
         autoFocus
         aria-label={t('Add tag')}
         placeholder={t('Add tag')}
@@ -79,11 +106,12 @@ export function TagInput({
           if (event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()
+            setValue('')
             cancel()
           }
           if (event.key === 'Enter' || event.key === ',') {
             event.preventDefault()
-            accept(options[index]?.tag ?? candidate)
+            accept(options[index]?.value ?? (assigned && candidate ? candidate + '/' : candidate))
           }
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault()
@@ -95,6 +123,7 @@ export function TagInput({
       />
       {(!!options.length || add) && (
         <div
+          ref={menu}
           id="tagChoices"
           className="dropdownOptions"
           role="listbox"
@@ -103,12 +132,12 @@ export function TagInput({
           {options.map((item, position) => (
             <div
               role="option"
-              key={item.tag}
+              key={item.value}
               aria-selected={position === index}
-              onClick={() => accept(item.tag)}
+              onClick={() => accept(item.value)}
             >
-              {item.folders.length ? <Folder /> : <Tag />}
-              {item.tag}
+              {item.folder ? <Folder /> : <Tag />}
+              {item.value}
             </div>
           ))}
           {add && (
@@ -125,11 +154,10 @@ export function TagInput({
 function Tags({ note }: { note: Note }) {
   const [adding, setAdding] = useState(false),
     [value, setValue] = useState('')
-  const tags = tree().tagsFor(note)
   return (
     <div className="tags">
       <div className="tagItems">
-        {tags.map((tag) => {
+        {note.tags.map((tag) => {
           const folder = tag === note.folder
           const description = t(folder ? 'Folder' : 'Tag') + ' ' + tag
           return (

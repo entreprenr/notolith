@@ -134,7 +134,7 @@ export function Sidebar() {
       const revealed = revealedTags.includes(item.path)
       const opened = under(tag, item.path) || revealed
       const description =
-        t(folder ? 'Folder' : 'Tag') + ' ' + (folder ? item.folders.join(', ') : item.tag)
+        t(folder ? 'Folder' : 'Tag') + ' ' + (folder ? item.folders.join(', ') : item.path)
       return (
         <div key={item.path}>
           <button

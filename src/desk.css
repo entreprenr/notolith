@@ -2144,6 +2144,7 @@ html[data-fullscreen] #fileViewer {
   max-height: min(230px, 34dvh);
 }
 #tagChoices [role='option'] {
+  white-space: pre-wrap;
   display: flex;
   gap: 8px;
 }
