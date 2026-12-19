@@ -11,4 +11,13 @@
 - Built the Linux AppImage and checked browser handoff to Mistral in a disposable desktop profile. Verified cancellation and the saved default and per-library override.
 - Tested Vibe with a local OAuth issuer and isolated keyring, including callback state, PKCE, restoration, workspace headers and sign-out. Used a loopback Responses API to check tool calls, images and text.
 - Tested provider switching, permissions, history isolation, current-note scope and migration with native, frontend and browser tests.
-- Live Mistral account sign-in and chat and the Windows and macOS packages remain unverified.
+- Live sign-in and chat were subsequently confirmed with API credits. Windows and macOS packaging remain unverified.
+
+## Account model selection and API access
+
+- [x] Verify Mistral's plan, error and model API documentation and inspect Codex model selection.
+- [x] Fetch and validate the signed-in workspace's model list, use the chosen model for the whole request and distinguish billing and permission errors.
+- [x] Add independent model settings, retry and status messages for both accounts and preserve older settings.
+- [x] Verify requests, failure cases, restart and account switching. Update the documentation and desk skill.
+
+The loopback API verified model discovery with workspace credentials and the selected model across both requests in a tool exchange. The desktop fixture verified both accounts, retries, restart, retired choices, cancellation and English and German settings. The Linux AppImage built successfully. Live model discovery and model switching still need verification against Mistral Cloud.

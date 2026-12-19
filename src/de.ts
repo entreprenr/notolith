@@ -96,6 +96,9 @@ export const german: Record<string, string> = {
   'Reasoning effort': 'Denkaufwand',
   'Loading models…': 'Modelle werden geladen…',
   'Could not load models': 'Modelle konnten nicht geladen werden',
+  'Choose a model': 'Modell auswählen',
+  'This model cannot read images or scanned PDF pages.':
+    'Dieses Modell kann keine Bilder oder gescannten PDF-Seiten lesen.',
   Low: 'Niedrig',
   Medium: 'Mittel',
   High: 'Hoch',
@@ -208,8 +211,8 @@ export const german: Record<string, string> = {
   Properties: 'Eigenschaften',
   'The selected provider can search and read notes and attachments in enabled libraries. It receives your question, recent chat with that provider and requested content. Signing out affects all libraries using that account.':
     'Der gewählte Anbieter kann Notizen und Anhänge in aktivierten Bibliotheken durchsuchen und lesen. Er erhält deine Frage, den letzten Chatverlauf mit diesem Anbieter und angeforderte Inhalte. Eine Abmeldung betrifft alle Bibliotheken, die dieses Konto nutzen.',
-  'Mistral uses Vibe browser sign-in. Mistral Cloud usage charges may apply. Signing in or out can also affect Vibe on this device.':
-    'Mistral nutzt die Browser-Anmeldung von Vibe. Für die Nutzung der Mistral Cloud können Kosten anfallen. An- und Abmeldung können sich auch auf Vibe auf diesem Gerät auswirken.',
+  'Chat uses the Mistral API and may incur charges. Free mode requires pay-as-you-go credits. Signing in or out can also affect Vibe on this device.':
+    'Der Chat nutzt die Mistral-API und kann Kosten verursachen. Im kostenlosen Tarif ist dafür Prepaid-Guthaben erforderlich. Die An- und Abmeldung kann sich auch auf Vibe auf diesem Gerät auswirken.',
   'Sign in to Mistral': 'Bei Mistral anmelden',
   'Asking Mistral…': 'Mistral wird gefragt…',
   'Mistral returned no answer': 'Mistral hat keine Antwort geliefert',
@@ -222,8 +225,23 @@ export const german: Record<string, string> = {
   'Invalid response from Mistral': 'Ungültige Antwort von Mistral',
   'Could not reach Mistral Cloud': 'Mistral Cloud ist nicht erreichbar',
   'Sign in to Mistral again': 'Melde dich erneut bei Mistral an',
-  'Check your Mistral Cloud access and billing':
-    'Prüfe deinen Zugang zur Mistral Cloud und die Abrechnung',
+  'No Mistral models support chat and tools in this workspace.':
+    'In diesem Arbeitsbereich unterstützt kein Mistral-Modell sowohl Chat als auch Werkzeuge.',
+  'Choose a Mistral model in AI integration.': 'Wähle unter KI-Integration ein Mistral-Modell aus.',
+  'This Mistral model is unavailable. Choose a model in AI integration.':
+    'Dieses Mistral-Modell ist nicht verfügbar. Wähle unter KI-Integration ein anderes Modell aus.',
+  'Your Mistral plan has no API usage. Enable pay-as-you-go with credits or choose a plan with API access.':
+    'Dein Mistral-Tarif enthält keine API-Nutzung. Aktiviere die nutzungsbasierte Abrechnung mit Guthaben oder wähle einen Tarif mit API-Zugang.',
+  'Your Mistral API budget is exhausted.': 'Dein Budget für die Mistral-API ist aufgebraucht.',
+  'Your Mistral prepaid credits have run out.': 'Dein Mistral-Guthaben ist aufgebraucht.',
+  'Mistral spending limit reached.': 'Das Ausgabenlimit bei Mistral ist erreicht.',
+  'Mistral blocked this request for billing reasons. Check your plan and credits.':
+    'Mistral hat diese Anfrage aus Abrechnungsgründen blockiert. Prüfe deinen Tarif und dein Guthaben.',
+  'Mistral API access is pending activation.': 'Dein Zugang zur Mistral-API wird noch freigeschaltet.',
+  'Mistral denied access. Check your workspace and model permissions.':
+    'Mistral hat den Zugriff verweigert. Prüfe deine Berechtigungen für den Arbeitsbereich und das Modell.',
+  'Mistral allows no requests for this model. Check your API plan.':
+    'Mistral lässt für dieses Modell keine Anfragen zu. Prüfe deinen API-Tarif.',
   'Mistral rate limit reached. Try again later.':
     'Mistral-Anfragelimit erreicht. Versuche es später erneut.',
   'Sign-in required': 'Anmeldung erforderlich',

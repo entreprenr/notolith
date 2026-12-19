@@ -546,12 +546,16 @@ fn run(
                 cancellation,
                 channel: tools,
             };
+            let selection = selection.unwrap_or_default();
             return match provider {
-                Provider::Codex => session.ask(prompt, tools, selection.unwrap_or_default()),
-                Provider::Mistral => mistral::ask(&mut session, prompt, tools),
+                Provider::Codex => session.ask(prompt, tools, selection),
+                Provider::Mistral => mistral::ask(&mut session, prompt, tools, &selection.model),
             };
         }
         if provider == Provider::Mistral {
+            if action == "models" {
+                return Ok(json!(mistral::models(&mut session, &cancellation)?));
+            }
             return vibe::account(&mut session, &action, |url| {
                 app.opener()
                     .open_url(url, None::<&str>)
@@ -599,12 +603,17 @@ mod tests {
             chat: Some(Provider::Mistral),
             ..Default::default()
         };
-        let mut question = Question {
-            root: "Notes".into(),
-            servers: vec![],
-            prompt: json!({"question":"Hello"}),
-            selection: None,
-        };
+        let mut question: Question = serde_json::from_value(json!({
+            "root":"Notes",
+            "servers":[],
+            "prompt":{"question":"Hello"},
+            "selection":{"model":"workspace-model"}
+        }))
+        .unwrap();
+        assert_eq!(
+            question.selection.as_ref().unwrap().model,
+            "workspace-model"
+        );
         assert!(question.validate(&access, Provider::Mistral).is_ok());
         assert!(question.validate(&access, Provider::Codex).is_err());
         question.root = "Archive".into();

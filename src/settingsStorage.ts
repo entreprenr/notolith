@@ -9,6 +9,7 @@ export type General = {
   bindings: Record<string, string>
   model: string
   effort: string
+  mistralModel: string
   provider: Provider
   zoom: number
 }
@@ -31,6 +32,7 @@ function defaultSettings(): Settings {
       bindings: {},
       model: '',
       effort: '',
+      mistralModel: '',
       provider: 'Codex',
       zoom: pageZoom.initial,
     },
@@ -65,6 +67,7 @@ function validateSettings(value: Settings) {
     Object.values(bindings).some((binding) => typeof binding !== 'string') ||
     typeof value.general.model !== 'string' ||
     typeof value.general.effort !== 'string' ||
+    typeof value.general.mistralModel !== 'string' ||
     !providers.includes(provider) ||
     !Number.isInteger(zoom) ||
     zoom < pageZoom.minimum ||

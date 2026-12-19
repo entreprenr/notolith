@@ -161,7 +161,7 @@ Place files under the library’s top-level `Attachments` folder using the files
 
 ## Settings and updates
 
-Language, shortcut overrides, page zoom, automatic updates, AI accounts, the default provider and Codex model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
+Language, shortcut overrides, page zoom, automatic updates, AI accounts, the default provider and each provider’s model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
 
 Themes, appearance, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts are library-specific and stored on this device. New libraries start in Modern light mode with AI disabled. Changing the library selector in a settings panel lets you edit another library’s preferences without switching the desk.
 
@@ -173,11 +173,17 @@ Desktop packages include Codex and the Mistral Vibe sign-in client. You need int
 
 1. Open **Settings → AI integration**. Choose **Sign in to ChatGPT** for Codex or **Sign in to Mistral** for Mistral Cloud. Complete sign-in in your browser. You can connect both accounts.
 2. Choose a **Default provider** for all libraries. Codex is the initial default. Each library can follow **Default** or select **Codex** or **Mistral** explicitly. Turn on **Enable AI** for each library you want to use. A signed-out provider makes chat unavailable for its libraries. Notolith never switches providers automatically.
-3. For Codex, optionally choose **Model** and **Reasoning effort**. **Default** follows the account’s recommended model and prefers low effort when supported. Unavailable choices fall back to the recommended model or a supported effort.
+3. Choose **Model** under each signed-in account. The two choices are independent. Use **Retry** if the list fails to load.
 4. Open **Ask your library** from the notes desk with Ctrl+K or Cmd+K. The active library needs at least one note, attachment or enabled server. Check the provider in the conversation header, the scope and the checked servers before sending.
 5. Press Enter to send or Shift+Enter for a newline. Follow source paths below an answer to open files that the assistant read.
 
-**Mistral Cloud** uses `mistral-small-latest` in the workspace resolved by Vibe. Check your workspace’s API access and usage charges. The [Vibe browser flow](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles) opens Mistral’s site and uses a temporary local callback. Signing in or out may also change the Vibe session on this device because Vibe can share system credentials across installations.
+**Codex** also offers **Reasoning effort**. **Default** follows the account’s recommended model and prefers low effort when supported. Unavailable choices fall back to the recommended model or a supported effort.
+
+**Mistral** lists models in the signed-in workspace that support chat and tool calls. **Default** uses `mistral-small-latest` when available. If your selected model or the default is unavailable, choose another model before sending. Models without vision can read text, including text extracted from PDFs, but skip images and scanned pages.
+
+**Mistral API access** is required for chat. Signing in and seeing the model list do not establish that API usage is funded. [Mistral Free mode](https://docs.mistral.ai/admin/billing-usage/usage-limits/) requires pay-as-you-go with prepaid credits for API calls. Plans that include API usage also work. Usage charges vary by model. If a request fails, check the [billing or permission error](https://docs.mistral.ai/resources/error-glossary) and retry your saved question.
+
+The [Vibe browser flow](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles) opens Mistral’s site and uses a temporary local callback. Signing in or out may also change the Vibe session on this device because Vibe can share system credentials across installations.
 
 **Entire library** is the initial scope. The selected provider (OpenAI or Mistral) receives the question, active note path, up to four recent exchanges with that provider in this library and requested tool results. Older unlabelled exchanges belong to Codex. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
 

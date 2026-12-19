@@ -14,7 +14,8 @@ pub struct Model {
 
 #[derive(Default, Deserialize)]
 pub struct Selection {
-    model: String,
+    pub(super) model: String,
+    #[serde(default)]
     effort: String,
 }
 

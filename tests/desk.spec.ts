@@ -231,6 +231,19 @@ test.beforeEach(async ({ page }) => {
           if (action === 'login' || action === 'account')
             return parameters.provider === 'Mistral' ? 'cloud@example.org' : 'test@example.org'
           if (action === 'models') {
+            const requested = JSON.parse(sessionStorage.getItem('modelProviders') ?? '[]')
+            sessionStorage.setItem('modelProviders', JSON.stringify([...requested, parameters.provider]))
+            if (parameters.provider === 'Mistral') {
+              const error = sessionStorage.getItem('mistralModelsError')
+              if (error) throw error
+              const catalog = sessionStorage.getItem('mistralModels')
+              return catalog
+                ? JSON.parse(catalog)
+                : [
+                    { id: 'mistral-small-latest', default: true, vision: true },
+                    { id: 'workspace-model', default: false, vision: false },
+                  ]
+            }
             if (sessionStorage.getItem('modelsFail')) throw Error('Unavailable')
             return [
               { id: 'main', name: 'Main', default: true, efforts: ['low', 'high'], fallback: 'low' },
@@ -262,6 +275,8 @@ test.beforeEach(async ({ page }) => {
             sessionStorage.setItem('selection', JSON.stringify(selection ?? null))
             sessionStorage.setItem('prompt', JSON.stringify(prompt))
             sessionStorage.setItem('selectedServers', JSON.stringify(servers))
+            const error = sessionStorage.getItem('mistralChatError')
+            if (parameters.provider === 'Mistral' && error) throw error
             const calls = JSON.parse(sessionStorage.getItem('toolCalls') ?? '[]')
             for (const call of calls) await parameters.tools.onmessage(call)
             const receipts = JSON.parse(sessionStorage.getItem('mcpResults') ?? '[]')
@@ -534,9 +549,10 @@ test('Add note floats tag choices without moving or resizing the dialog', async 
   await expect(choices.getByRole('option', { name: 'Strategy/', exact: true })).toBeVisible()
   await page.setViewportSize({ width: 480, height: 390 })
   const resized = await input.boundingBox()
-  const flipped = await choices.boundingBox()
-  expect(flipped!.y).toBeGreaterThanOrEqual(0)
-  expect(flipped!.y + flipped!.height).toBeCloseTo(resized!.y - 4, 0)
+  await expect
+    .poll(() => choices.evaluate((menu) => menu.getBoundingClientRect().bottom))
+    .toBeCloseTo(resized!.y - 4, 0)
+  expect((await choices.boundingBox())!.y).toBeGreaterThanOrEqual(0)
   await input.press('Escape')
   await expect(choices).toHaveCount(0)
   await expect(dialog).toBeVisible()
@@ -2187,10 +2203,17 @@ test('Mistral and Codex restore independent accounts, default and library routin
   await ask.click()
   await expect(page.locator('.sheetBar')).toContainText('Mistral')
   await send('Private Mistral context', 'Mistral')
-  expect(await page.evaluate(() => sessionStorage.getItem('selection'))).toBe('null')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('selection')!))).toEqual({
+    model: '',
+  })
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.mistral))
-    .toBe(true)
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value))
+    .toMatchObject({
+      mistral: true,
+      preferences: {
+        '/Notes': { history: [{ provider: 'Mistral', question: 'Private Mistral context' }] },
+      },
+    })
   await page.reload()
   await ask.click()
   expect((await send('Mistral follow-up', 'Mistral')).history[0].question).toBe(
@@ -2211,6 +2234,149 @@ test('Mistral and Codex restore independent accounts, default and library routin
   await pressShortcut(page, 'nextLibrary')
   await ask.click()
   expect((await send('Other library', 'Codex')).history).toEqual([])
+})
+
+test('Mistral uses its workspace models and keeps the Codex choice separate after restart', async ({
+  page,
+}) => {
+  const openIntegration = async () => {
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'AI integration' }).click()
+  }
+  const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
+  const codex = page.getByRole('group', { name: 'Codex', exact: true })
+  const model = mistral.getByRole('combobox', { name: 'Model' })
+  const codexModel = codex.getByRole('combobox', { name: 'Model' })
+  const effort = codex.getByRole('combobox', { name: 'Reasoning effort' })
+  await openIntegration()
+  await expect(model).toHaveCount(0)
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.getByRole('combobox', { name: 'Default provider' }).selectOption('Mistral')
+  await codex.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  await codexModel.selectOption('other')
+  await effort.selectOption('high')
+  await mistral.getByRole('button', { name: 'Sign in to Mistral' }).click()
+  await expect(model.locator('option')).toHaveText([
+    'Default · mistral-small-latest',
+    'mistral-small-latest',
+    'workspace-model',
+  ])
+  await expect(mistral.getByRole('combobox')).toHaveCount(1)
+  await model.click()
+  await page.locator('#prefContent').dispatchEvent('scroll')
+  await page.getByRole('listbox').getByRole('option', { name: 'workspace-model' }).click()
+  await expect(mistral).toContainText('cannot read images')
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.general.mistralModel),
+    )
+    .toBe('workspace-model')
+  await page.reload()
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Check this note')
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('selection')!))).toEqual({
+    model: 'workspace-model',
+  })
+  expect(await page.evaluate(() => sessionStorage.getItem('prompt'))).not.toContain('workspace-model')
+  await openIntegration()
+  await expect(codexModel).toHaveValue('other')
+  await expect(effort).toHaveValue('high')
+  await expect(model).toHaveValue('workspace-model')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('modelProviders')!))).toEqual([
+    'Codex',
+    'Mistral',
+    'Codex',
+    'Mistral',
+  ])
+  await model.click()
+  await page.locator('#prefContent').evaluate((panel) => panel.scrollTo(0, panel.scrollHeight))
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await model.selectOption('')
+  await expect(mistral).not.toContainText('cannot read images')
+  await mistral.getByRole('button', { name: 'Sign out' }).click()
+  await expect(model).toHaveCount(0)
+  await expect(codexModel).toHaveValue('other')
+  await expect(effort).toHaveValue('high')
+})
+
+test('Mistral retries discovery and prompts for a replacement when the workspace catalog changes', async ({
+  page,
+}) => {
+  const error = 'Mistral denied access. Check your workspace and model permissions.'
+  await page.evaluate((error) => sessionStorage.setItem('mistralModelsError', error), error)
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
+  const model = mistral.getByRole('combobox', { name: 'Model' })
+  await mistral.getByRole('button', { name: 'Sign in to Mistral' }).click()
+  await expect(mistral.getByRole('alert')).toContainText(error)
+  await expect(model).toHaveCount(0)
+  await page.evaluate(() => sessionStorage.removeItem('mistralModelsError'))
+  await mistral.getByRole('button', { name: 'Retry' }).click()
+  await model.selectOption('workspace-model')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      'mistralModels',
+      JSON.stringify([{ id: 'another-workspace-model', default: false, vision: true }]),
+    ),
+  )
+  await page.setViewportSize({ width: 390, height: 760 })
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await expect(model.locator('option')).toHaveText([
+    'Choose a model',
+    'Unavailable · workspace-model',
+    'another-workspace-model',
+  ])
+  await expect(model.locator('option:checked')).toBeDisabled()
+  await model.press('Space')
+  await model.press('Enter')
+  await expect(model).toHaveValue('another-workspace-model')
+  await expect
+    .poll(() =>
+      page.locator('#prefContent').evaluate((element) => element.scrollWidth <= element.clientWidth),
+    )
+    .toBe(true)
+})
+
+test('Mistral API budget errors leave the draft available without saving a reply', async ({ page }) => {
+  const error =
+    'Your Mistral plan has no API usage. Enable pay-as-you-go with credits or choose a plan with API access.'
+  await page.evaluate((error) => sessionStorage.setItem('mistralChatError', error), error)
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.getByRole('combobox', { name: 'Default provider' }).selectOption('Mistral')
+  await page.getByRole('button', { name: 'Sign in to Mistral' }).click()
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('My question')
+  await message.press('Enter')
+  await expect(page.getByText(error)).toBeVisible()
+  await expect(message).toHaveValue('My question')
+  await expect(page.locator('.reply')).toHaveCount(0)
+})
+
+test('leaving AI settings stops pending model discovery so chat is available', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('pause', 'models'))
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.getByRole('combobox', { name: 'Default provider' }).selectOption('Mistral')
+  await page.getByRole('button', { name: 'Sign in to Mistral' }).click()
+  await expect(page.getByText('Loading models…')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Send now')
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toBeVisible()
 })
 
 test('changing providers stops pending Mistral requests and ignores late answers', async ({ page }) => {
@@ -2254,6 +2420,9 @@ test('AI settings retry model discovery and fit narrow windows', async ({ page }
     )
     .toBe(true)
   await page.keyboard.press('Escape')
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.codex))
+    .toBe(true)
   await page.evaluate(() => {
     const saved = JSON.parse(sessionStorage.getItem('settings')!)
     saved.value.general.language = 'de'
@@ -2271,6 +2440,10 @@ test('AI settings retry model discovery and fit narrow windows', async ({ page }
   await expect(page.getByRole('button', { name: 'Bei Mistral anmelden' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Modell' })).toHaveValue('')
   await expect(page.getByRole('combobox', { name: 'Denkaufwand' })).toHaveValue('')
+  await page.getByRole('button', { name: 'Bei Mistral anmelden' }).click()
+  const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
+  await mistral.getByRole('combobox', { name: 'Modell' }).selectOption('workspace-model')
+  await expect(mistral).toContainText('keine Bilder')
 })
 
 test('model dropdowns support type-ahead, Tab and outside clicks', async ({ page }) => {

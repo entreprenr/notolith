@@ -63,8 +63,8 @@ async function request<T = string>(
   })
   patch({ assistantAction: action === 'login' ? 'login:' + provider : action })
   try {
-    const { model, effort } = state().general
-    const selection = scoped && provider === 'Codex' ? { model, effort } : undefined
+    const { model, effort, mistralModel } = state().general
+    const selection = provider === 'Codex' ? { model, effort } : { model: mistralModel }
     const question = scoped ? { servers, prompt, root, selection } : undefined
     return await invoke<T>('provider', { provider, action, question, tools })
   } finally {
@@ -103,77 +103,109 @@ async function restoreAccounts() {
   }
 }
 
-type CodexModel = { id: string; name: string; default: boolean; efforts: string[]; fallback: string }
+type AccountModel = {
+  id: string
+  name?: string
+  default: boolean
+  efforts?: string[]
+  fallback?: string
+  vision?: boolean
+}
+
+type Catalog = 'waiting' | 'loading' | { error: string } | { models: AccountModel[] }
 
 function effortLabel(level: string) {
   if (level === 'xhigh') return t('Extra high')
   return t(level.charAt(0).toUpperCase() + level.slice(1))
 }
 
-function ModelSettings() {
+function ModelSettings({ provider }: { provider: Provider }) {
   const { general: settings, assistantAction } = useDesk()
-  const [models, setModels] = useState<CodexModel[]>()
-  const [failed, setFailed] = useState(false)
+  const [catalog, setCatalog] = useState<Catalog>('waiting')
   useEffect(() => {
-    if (assistantAction || models || failed) return
-    void request<CodexModel[]>('Codex', 'models')
-      .then(setModels)
-      .catch(() => setFailed(true))
-  }, [assistantAction, models, failed])
+    if (assistantAction || state().assistantAction || catalog !== 'waiting') return
+    setCatalog('loading')
+    const token = generation
+    void request<AccountModel[]>(provider, 'models')
+      .then((models) => setCatalog({ models }))
+      .catch((reason) => {
+        if (token !== generation) return setCatalog('waiting')
+        const error =
+          provider === 'Mistral' && typeof reason === 'string' ? reason : 'Could not load models'
+        setCatalog({ error })
+      })
+  }, [provider, assistantAction, catalog])
 
-  if (failed)
+  if (typeof catalog === 'string') return <p role="status">{t('Loading models…')}</p>
+  if ('error' in catalog)
     return (
       <div role="alert">
-        {t('Could not load models')} <button onClick={() => setFailed(false)}>{t('Retry')}</button>
+        {t(catalog.error)} <button onClick={() => setCatalog('waiting')}>{t('Retry')}</button>
       </div>
     )
-  if (!models) return <p role="status">{t('Loading models…')}</p>
+  const { models } = catalog
+  const isCodex = provider === 'Codex'
+  const selected = isCodex ? settings.model : settings.mistralModel
   const recommended = models.find((model) => model.default)
-  const chosen = models.find((model) => model.id === settings.model)
-  const active = chosen ?? recommended
+  const chosen = models.find((model) => model.id === selected)
+  const unavailable = !isCodex && selected !== '' && !chosen
+  const active = unavailable ? undefined : (chosen ?? recommended)
   const effort =
-    (!settings.model || chosen) && active?.efforts.includes(settings.effort) ? settings.effort : ''
+    (!selected || chosen) && active?.efforts?.includes(settings.effort) ? settings.effort : ''
+
+  function choose(model: string) {
+    if (!isCodex) return general({ mistralModel: model })
+    const next = models.find((item) => item.id === model) ?? recommended
+    general({ model, effort: next?.efforts?.includes(effort) ? effort : '' })
+  }
+
   return (
     <>
       <label className="aiChoice">
         {t('Model')}
         <Dropdown
-          value={chosen?.id ?? ''}
-          onChange={(event) => {
-            const model = event.target.value
-            const next = models.find((item) => item.id === model) ?? recommended
-            general({ model, effort: next?.efforts.includes(effort) ? effort : '' })
-          }}
+          value={unavailable ? selected : (chosen?.id ?? '')}
+          onChange={(event) => choose(event.target.value)}
         >
-          <option value="">
-            {t('Default')}
-            {recommended && ' · ' + recommended.name}
+          <option value="" disabled={!isCodex && !recommended}>
+            {!isCodex && !recommended ? t('Choose a model') : t('Default')}
+            {recommended && ' · ' + (recommended.name ?? recommended.id)}
           </option>
+          {unavailable && (
+            <option value={selected} disabled>
+              {t('Unavailable')} · {selected}
+            </option>
+          )}
           {models.map((model) => (
             <option key={model.id} value={model.id}>
-              {model.name}
+              {model.name ?? model.id}
             </option>
           ))}
         </Dropdown>
       </label>
-      <label className="aiChoice">
-        {t('Reasoning effort')}
-        <Dropdown
-          disabled={!active?.efforts.length}
-          value={effort}
-          onChange={(event) => general({ effort: event.target.value })}
-        >
-          <option value="">
-            {t('Default')}
-            {active?.fallback && ' · ' + effortLabel(active.fallback)}
-          </option>
-          {active?.efforts.map((level) => (
-            <option key={level} value={level}>
-              {effortLabel(level)}
+      {active?.vision === false && (
+        <p className="subtext">{t('This model cannot read images or scanned PDF pages.')}</p>
+      )}
+      {isCodex && (
+        <label className="aiChoice">
+          {t('Reasoning effort')}
+          <Dropdown
+            disabled={!active?.efforts?.length}
+            value={effort}
+            onChange={(event) => general({ effort: event.target.value })}
+          >
+            <option value="">
+              {t('Default')}
+              {active?.fallback && ' · ' + effortLabel(active.fallback)}
             </option>
-          ))}
-        </Dropdown>
-      </label>
+            {active?.efforts?.map((level) => (
+              <option key={level} value={level}>
+                {effortLabel(level)}
+              </option>
+            ))}
+          </Dropdown>
+        </label>
+      )}
     </>
   )
 }
@@ -214,11 +246,11 @@ function Account({ provider }: { provider: Provider }) {
         </button>
       </div>
       {error && <div role="alert">{error}</div>}
-      {provider === 'Codex' && connected && <ModelSettings key={connected} />}
+      {connected && <ModelSettings key={connected} provider={provider} />}
       {provider === 'Mistral' && (
         <p className="subtext">
           {t(
-            'Mistral uses Vibe browser sign-in. Mistral Cloud usage charges may apply. Signing in or out can also affect Vibe on this device.',
+            'Chat uses the Mistral API and may incur charges. Free mode requires pay-as-you-go credits. Signing in or out can also affect Vibe on this device.',
           )}
         </p>
       )}
@@ -228,6 +260,11 @@ function Account({ provider }: { provider: Provider }) {
 
 export function Integration() {
   const { roots, root, general: settings } = useDesk()
+  useEffect(() => {
+    return () => {
+      if (state().assistantAction === 'models') permission()
+    }
+  }, [])
   return (
     <div className="aiSettings">
       {roots.length > 0 && <small>{t('Libraries')}</small>}

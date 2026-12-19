@@ -172,13 +172,14 @@ it('loads Codex-only settings without enabling Mistral or overriding a library',
   expect(settings.value).toMatchObject({
     codex: true,
     mistral: false,
-    general: { provider: 'Codex', model: 'main', effort: 'high' },
+    general: { provider: 'Codex', model: 'main', effort: 'high', mistralModel: '' },
     preferences: { '/Archive': { ai: true, provider: '' }, '/Other': { ai: false, provider: 'Codex' } },
   })
 })
 
 it.each([
   { mistral: 'true' },
+  { general: { mistralModel: false } },
   { general: { provider: 'unknown' } },
   { preferences: { '/Notes': { provider: 'unknown' } } },
 ])(

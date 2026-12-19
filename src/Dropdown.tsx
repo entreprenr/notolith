@@ -30,12 +30,15 @@ export function Dropdown(props: ComponentProps<'select'>) {
     if (!open) return
     const select = trigger.current!
     const list = menu.current!
-    list.style.minWidth = select.getBoundingClientRect().width + 'px'
+    const bounds = select.getBoundingClientRect()
+    list.style.minWidth = bounds.width + 'px'
     positionDropdown(select, list, 320)
 
     const close = () => setActive(null)
     function onScroll(event: Event) {
-      if (event.target instanceof Node && event.target.contains(select)) close()
+      if (!(event.target instanceof Node) || !event.target.contains(select)) return
+      const current = select.getBoundingClientRect()
+      if (current.top !== bounds.top || current.left !== bounds.left) close()
     }
     document.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', close)

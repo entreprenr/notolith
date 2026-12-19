@@ -103,6 +103,8 @@ Playwright simulates the native boundary. Check these flows in a desktop build o
 
 Test each provider with a disposable account and keyring. Select Mistral as default and override one library with Codex. Verify sign-in, cancellation, restart, source links, current-note scope and sign-out. Switch providers during a pending request. Check that the draft survives and previous exchanges stay with their original provider. For Mistral, check that a fresh cache extracts Vibe, the browser opens `auth.mistral.ai`, and a real chat can read a disposable note. Vibe sign-in and sign-out can affect an existing CLI login.
 
+Open AI integration with both accounts connected. Verify that each model list loads once and that the two selections survive a restart. The native Mistral tests use a local server to check the workspace headers on model discovery and the selected ID on every chat request. Cover retired models, text-only results and separate billing and permission failures without spending credits.
+
 The default Rust suite uses [a random-code stdio server](../tests/mcp-example.py) and [a loopback OAuth fixture](../tests/mcp-oauth.py) on Unix. These cover tool filtering, callback state, credential refresh, revocation and changing permissions without a real account. The separate opt-in test contacts public Frankfurter and Notion endpoints for a conversion and sign-in metadata.
 
 ```sh
@@ -133,6 +135,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 | A note is missing or autosave pauses | Check the registered root, extension, hidden ancestors, symlinks, UTF-8, YAML and file permissions. Compare disk contents with the saved base and draft before [resolving a conflict](behavior.md#autosave-and-conflicts). |
 | Search appears stale | Check the active root and scan errors. Reopen the library. With the app closed, move the affected SQLite cache aside to test a clean rebuild. |
 | Chat or a server is unavailable | Verify the active library’s AI permission, account, model discovery, unlocked credential store and tool annotations. Inspect the MCP receipt and reconnect if requested. |
+| Mistral signs in but chat fails | Check [Mistral API access](behavior.md#ask-your-library). HTTP 402 with code 2314 indicates no API budget. HTTP 403 indicates a permission or activation issue. Changing models cannot add API credits. |
 
 Use the terminal running Tauri for native build errors and launcher diagnostics. For UI problems, inspect the development webview console and follow the command through the [component map](architecture.md#ui-map). A Rust failure can be narrowed with `RUST_BACKTRACE=1 cargo test --locked --manifest-path src-tauri/Cargo.toml -- --nocapture` in a POSIX shell.
 
