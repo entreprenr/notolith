@@ -415,6 +415,10 @@ footer .ask {
   margin: 0;
   padding: 0;
 }
+/* Keep Markdown margins inside the block height CodeMirror measures for hit testing. */
+.cm-content > .rendered {
+  display: flow-root;
+}
 .noteBody .cm-editor:not(.cm-focused) .cm-activeLine {
   background: transparent;
 }

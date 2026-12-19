@@ -3918,6 +3918,90 @@ test('the caret line fills the editor width in both themes and modes', async ({ 
   await expect(page.locator('.cm-content p')).toBeVisible()
 })
 
+test('clicking a preview after leaving a selection keeps keyboard focus', async ({ page }) => {
+  await replaceNoteBody(page, ['First line', 'Second line', '', '- [ ] Check item', '- [ ] Next item'])
+  await selectTheme(page, 'Medieval')
+  await clickPreviewText(page.locator('.cm-content p'), 'Second')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content')).not.toBeFocused()
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await clickPreviewText(page.locator('.cm-content ul'), 'Next')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('Shift+ArrowUp')
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Check item\n- [ ] ')
+})
+
+test('Medieval clicks stay on each source row below a heading', async ({ page }) => {
+  const tasks = Array.from({ length: 7 }, (_, index) => '- [ ] Testing checkbox item' + (index + 1))
+  const code = Array.from({ length: 7 }, (_, index) => 'Testing example code' + (index + 1))
+  await replaceNoteBody(page, ['## Header', '', ...tasks, '', '```', ...code, '```'])
+  await selectTheme(page, 'Medieval')
+  await page.evaluate(() => document.fonts.ready)
+  for (const [selector, lines] of [
+    ['ul', tasks],
+    ['pre', code],
+  ] as const) {
+    await clickPreviewText(page.locator('.cm-content ' + selector), 'Testing')
+    await expect(page.locator('.cm-activeLine')).toHaveText(lines[0])
+    for (const [index, line] of lines.entries()) {
+      const word = line.split(' ').at(-1)!
+      await clickPreviewText(page.locator('.cm-line').filter({ hasText: word }), word)
+      await expect(page.locator('.cm-activeLine')).toHaveText(line)
+      const column = line.indexOf(word)
+      expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(column)
+      if (index > 0) {
+        await page.keyboard.press('Shift+ArrowUp')
+        expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+          lines[index - 1].slice(column) + '\n' + line.slice(0, column),
+        )
+        await page.keyboard.press('Shift+ArrowDown')
+        expect(await page.evaluate(() => window.getSelection()?.isCollapsed)).toBe(true)
+      }
+    }
+  }
+})
+
+test('repeated clicks change columns within the same paragraph line', async ({ page }) => {
+  const line = 'First middle last'
+  await replaceNoteBody(page, ['## Header', '', 'Before', line, 'After'])
+  for (const theme of ['Medieval', 'Modern']) {
+    await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
+    await clickPreviewText(page.locator('.cm-content p'), 'middle')
+    const active = page.locator('.cm-activeLine')
+    for (const word of ['last', 'First', 'middle', 'last']) {
+      await clickPreviewText(active, word)
+      await expect(active).toHaveText(line)
+      expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(line.indexOf(word))
+    }
+    await page.keyboard.press('Tab')
+  }
+})
+
+test('Medieval Shift arrows select at the same column below a heading', async ({ page }) => {
+  await replaceNoteBody(page, [
+    '## Header',
+    '',
+    'prefix first',
+    'prefix second',
+    'prefix third',
+    '',
+    'After',
+  ])
+  await selectTheme(page, 'Medieval')
+  await page.evaluate(() => document.fonts.ready)
+  await clickPreviewText(page.locator('.cm-content p').first(), 'second')
+  for (const [direction, expected] of [
+    ['Up', 'first\nprefix '],
+    ['Down', ''],
+    ['Down', 'second\nprefix '],
+  ]) {
+    await page.keyboard.press('Shift+Arrow' + direction)
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(expected)
+  }
+})
+
 test('small mouse movements keep the clicked code or checkbox text position', async ({ page }) => {
   await replaceNoteBody(page, [
     'Intro',

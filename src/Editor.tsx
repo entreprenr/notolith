@@ -337,6 +337,7 @@ function clickRange(state: EditorState, position: number, count: number) {
 
 const previewSelection = EditorView.mouseSelectionStyle.of((view, event) => {
   if (event.button !== 0) return null
+  if ((event.target as Element).closest('.rendered')) event.preventDefault()
   const selection = view.state.selection.main
   const position = event.detail > 1 ? selection.from : pointerPosition(view, event)
   let start = clickRange(view.state, position, event.detail)
