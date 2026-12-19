@@ -77,6 +77,12 @@ Right-click a note and choose **Add tag**, or use the tag button on the note. En
 
 Right-click **All notes** or an existing folder and choose **Add folder** to create a directory on disk. Virtual tags cannot contain folders.
 
+Folder names keep their spaces. When you create a tag under a folder, Notolith removes whitespace from the tag path. For example, entering `Sales & Marketing/Knowledge Base/Test` saves `Sales&Marketing/KnowledgeBase/Test`.
+
+Renaming a folder in Notolith updates its tags throughout the library, including notes stored elsewhere. For example, renaming the `Knowledge Base` subfolder to `KB` changes the tag above to `Sales&Marketing/KB/Test`.
+
+If both `Sales & Marketing` and `Sales&Marketing` exist, each folder lists its own files. The tag `Sales&Marketing/KB` appears under `Sales&Marketing` and stays there if you rename `Sales & Marketing`.
+
 Page through the entire library in **All notes**. In a folder or tag, page turns stay within its direct matches. If there are none, Notolith opens the first child in sidebar order and repeats until it finds direct notes or reaches an empty leaf.
 
 On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` directories override `~/.config`, `~/.local/share` and `~/.cache` respectively.

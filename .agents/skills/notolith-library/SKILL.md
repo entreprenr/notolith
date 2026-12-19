@@ -5,7 +5,7 @@ description: Implement or review Notolith library discovery, Linux storage and c
 
 Read the relevant file and collaboration sections of the corresponding specification in `.agents/specs/` when available. Trace the change from `src/store.ts` through the Tauri command in `src-tauri/src/main.rs` and the path checks in `src-tauri/src/library.rs`.
 
-- Use exact relative paths for identity. Normalized folder tags can identify several physical directories. Resolve a specific path before writing.
+- Use exact relative paths for identity. Keep spaces in folder labels. Use the branch tree in `src/model.ts` to match compact tags to folders, giving exact siblings priority. When renaming a folder, update only tags that resolve under it, including tags on notes stored elsewhere.
 - Keep scans read-only. Skip dot folders at every depth, including in Attachments. Include hidden contents in deletion previews and rechecks. Classify the root Attachments tree before matching Markdown extensions. Test symlinks and hidden entries in a temporary directory.
 - Change manual YAML through `src/model.ts`. Compare bytes, comments, types, BOM and line endings in round-trip tests. For moves, include duplicate names, anchors, aliases and backlinks from `src/links.ts`.
 - Test a disk change between preview and write. Check the saved base, draft and actual bytes independently. Keep private drafts, recovery and search data outside the library.

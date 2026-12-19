@@ -131,40 +131,40 @@ export function Sidebar() {
   function children(prefix: string): React.ReactNode {
     return childBranches(branches, prefix).map((item) => {
       const folder = item.folders.length > 0
-      const revealed = revealedTags.includes(item.tag)
-      const opened = under(tag, item.tag) || revealed
+      const revealed = revealedTags.includes(item.path)
+      const opened = under(tag, item.path) || revealed
       const description =
-        t(folder ? 'Folder' : 'Tag') + ' ' + item.tag + (folder ? ' · ' + item.folders.join(', ') : '')
+        t(folder ? 'Folder' : 'Tag') + ' ' + (folder ? item.folders.join(', ') : item.tag)
       return (
-        <div key={item.tag}>
+        <div key={item.path}>
           <button
             tabIndex={-1}
-            data-tag={item.tag}
+            data-tag={item.path}
             className={
               'treeRow ' +
-              (selected === '#' + item.tag ? 'on ' : '') +
-              (hoveredTag === item.tag || hover === '#' + item.tag ? 'dropTarget' : '')
+              (selected === '#' + item.path ? 'on ' : '') +
+              (hoveredTag === item.path || hover === '#' + item.path ? 'dropTarget' : '')
             }
             aria-label={description}
             title={description}
             aria-expanded={opened}
-            onDragEnter={(event) => preview(event, '#' + item.tag)}
-            onDragOver={(event) => preview(event, '#' + item.tag)}
+            onDragEnter={(event) => preview(event, '#' + item.path)}
+            onDragOver={(event) => preview(event, '#' + item.path)}
             onDrop={(event) => {
               reset()
-              void drop(event, item.tag)
+              void drop(event, item.path)
             }}
-            onClick={() => select('#' + item.tag)}
+            onClick={() => select('#' + item.path)}
           >
             <span className="treeArrow">{opened ? <ChevronDown /> : <ChevronRight />}</span>
             {folder ? <Folder /> : <Tag />}
-            <span className="treeLabel">{name(item.tag)}</span>
+            <span className="treeLabel">{name(item.path)}</span>
             <span className="count">{item.notes.length}</span>
           </button>
           {opened && (
             <div className="treeChildren">
-              {children(item.tag)}
-              {(revealed || key(tag) === key(item.tag)) &&
+              {children(item.path)}
+              {(revealed || key(tag) === key(item.path)) &&
                 rows(item.directNotes, item.notes.length ? '' : 'No notes')}
             </div>
           )}

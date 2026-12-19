@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { jsPDF } from 'jspdf'
+import type { Inventory } from '../src/model'
 
 async function pressShortcut(
   page: Page,
@@ -43,11 +44,20 @@ test.beforeEach(async ({ page }) => {
         libraries['/Notes']['Folder/Item' + index + '.md'] = 'Notes for [[Z]] and [[Plan]]'
       libraries['/Notes']['A.md'] += '\n\n' + 'Here is **more** text.\n\n'.repeat(120)
     }
-    const folders: Record<string, unknown> = {
+    const folders: Record<string, Inventory> = {
       'Team Work': { notes: 1, others: 0, folders: 0, revision: 'a' },
       Empty: { notes: 0, others: 0, folders: 0, revision: 'b' },
     }
     if (sessionStorage.getItem('duplicateFolder')) folders.TeamWork = folders.Empty
+    if (sessionStorage.getItem('caseVariant')) folders['team work'] = folders.Empty
+    if (sessionStorage.getItem('folderRename')) {
+      folders['Sales & Marketing'] = { notes: 1, others: 0, folders: 1, revision: 'sales' }
+      folders['Sales & Marketing/Knowledge Base'] = { notes: 1, others: 0, folders: 0, revision: 'kb' }
+      libraries['/Notes']['Sales & Marketing/Knowledge Base/Guide.md'] =
+        '---\ntags: [Sales&Marketing/KnowledgeBase/Intro]\n---\n## Help'
+      libraries['/Notes']['A.md'] =
+        '---\ntags: [Sales&Marketing/KnowledgeBase/Test, Keep]\n---\n[Guide](Sales%20%26%20Marketing/Knowledge%20Base/Guide.md#Help)'
+    }
     if (sessionStorage.getItem('nestedBranches')) {
       libraries['/Notes']['Team Work/Alpha/Brief.md'] = '---\ntags: [Strategy/Research]\n---\n'
       libraries['/Notes']['Team Work/Summary.md'] = '---\ntags: [Strategy]\n---\n'
@@ -104,6 +114,17 @@ test.beforeEach(async ({ page }) => {
             errors: [],
           }
         case 'change':
+          if (change.kind === 'moveDirectory') {
+            if (folders[path]?.revision !== change.revision) throw Error('File changed on disk')
+            for (const entries of [folders, notes]) {
+              for (const source of Object.keys(entries)) {
+                if (source !== path && !source.startsWith(path + '/')) continue
+                entries[change.destination + source.slice(path.length)] = entries[source]
+                delete entries[source]
+              }
+            }
+            return null
+          }
           if (change.kind === 'createFolder') {
             const parent = path.split('/').slice(0, -1).join('/')
             if (parent && !Object.hasOwn(folders, parent)) throw Error('Missing parent')
@@ -191,7 +212,11 @@ test.beforeEach(async ({ page }) => {
           throw Error(command)
       }
     }
-    Object.assign(window, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 1 }, libraries })
+    Object.assign(window, {
+      __TAURI_INTERNALS__: { invoke, transformCallback: () => 1 },
+      libraries,
+      folders,
+    })
   })
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
@@ -213,14 +238,14 @@ test('folders can be created at the root and inside physical folders only', asyn
   await page.keyboard.press('Escape')
   await createFolder(page.locator('[data-section="all"]'), 'KB')
   const folder = page.locator('nav [data-tag="KB"]')
-  await expect(folder).toHaveAccessibleName('Folder KB · KB')
+  await expect(folder).toHaveAccessibleName('Folder KB')
   await expect(folder).toBeFocused()
   await pressShortcut(page, 'add')
   await expect(page.getByRole('combobox', { name: 'Folder' })).toHaveValue('KB')
   await page.keyboard.press('Escape')
-  await createFolder(page.locator('nav [data-tag="TeamWork"]'), 'Other')
-  await expect(page.locator('nav [data-tag="TeamWork/Other"]')).toHaveAccessibleName(
-    'Folder TeamWork/Other · Team Work/Other',
+  await createFolder(page.locator('nav [data-tag="Team Work"]'), 'Other')
+  await expect(page.locator('nav [data-tag="Team Work/Other"]')).toHaveAccessibleName(
+    'Folder Team Work/Other',
   )
 })
 
@@ -286,14 +311,13 @@ test('removing the last nested tag leaves its physical parent folder intact', as
   await expect(page.locator('.tagChip')).toHaveText('KB')
 })
 
-test('folder creation resolves ambiguous parents and rejects invalid or duplicate names', async ({
+test('folder creation uses the selected parent and rejects invalid or duplicate names', async ({
   page,
 }) => {
   await page.evaluate(() => sessionStorage.setItem('duplicateFolder', 'yes'))
   await page.reload()
-  await page.locator('nav [data-tag="TeamWork"]').click({ button: 'right' })
+  await page.locator('nav [data-tag="Team Work"]').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Add folder' }).click()
-  await page.getByRole('button', { name: 'Team Work', exact: true }).click()
   const input = page.getByLabel('Name', { exact: true })
   for (const value of ['../Other', '.hidden', '  ']) {
     await input.fill(value)
@@ -302,15 +326,102 @@ test('folder creation resolves ambiguous parents and rejects invalid or duplicat
   }
   await input.fill('Library')
   await input.press('Enter')
-  await expect(page.locator('nav [data-tag="TeamWork/Library"]')).toHaveAccessibleName(
-    'Folder TeamWork/Library · Team Work/Library',
+  await expect(page.locator('nav [data-tag="Team Work/Library"]')).toHaveAccessibleName(
+    'Folder Team Work/Library',
   )
   await createFolder(page.locator('[data-section="all"]'), 'teamwork')
   await expect(page.locator('#noteForm [role="alert"]')).toContainText('Already exists')
 })
 
+test('compact tags follow the exact folder while spaced names stay visible', async ({ page }) => {
+  const all = page.locator('[data-section="all"]')
+  const spaced = page.locator('nav [data-tag="Team Work"]')
+  await spaced.click()
+  await expect(page.locator('#heading')).toHaveText('Team Work')
+  await expect(page.locator('.tagChip')).toHaveText('Team Work')
+  await page.locator('.addTag').click()
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  await input.fill('Team Work/Knowledge Base')
+  await expect(page.locator('#tagChoices')).toContainText('TeamWork/KnowledgeBase')
+  await input.press('Enter')
+  await expect(page.locator('nav [data-tag="Team Work/KnowledgeBase"]')).toBeVisible()
+  await createFolder(all, 'TeamWork')
+  await expect(page.locator('nav [data-tag="TeamWork/KnowledgeBase"]')).toBeVisible()
+  await expect(spaced.locator('.treeLabel')).toHaveText('Team Work')
+  await expect(page.locator('.tagChip')).toHaveText(['Team Work', 'TeamWork/KnowledgeBase'])
+  await spaced.click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  await page.getByLabel('Name', { exact: true }).fill('Project Work')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('nav [data-tag="Project Work"]')).toBeVisible()
+  const library = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(library['Project Work/Plan.md']).toContain('TeamWork/KnowledgeBase')
+})
+
+test('creating a note and renaming its nested tag use compact paths', async ({ page }) => {
+  await pressShortcut(page, 'add')
+  await page.getByLabel('Title').fill('Guide')
+  await page.getByLabel('Tags', { exact: true }).focus()
+  await page.getByRole('textbox', { name: 'Add tag' }).fill('Team Work/Knowledge Base')
+  await page.getByRole('button', { name: 'Create note' }).click()
+  await expect(page.locator('.tagChip')).toHaveText('TeamWork/KnowledgeBase')
+  await page.locator('nav [data-tag="Team Work"]').click()
+  const branch = page.locator('nav [data-tag="Team Work/KnowledgeBase"]')
+  await branch.click()
+  await branch.click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const input = page.getByLabel('Name', { exact: true })
+  await expect(input).toHaveValue('TeamWork/KnowledgeBase')
+  await input.fill('Team Work/KB')
+  await input.press('Enter')
+  await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', 'Team Work/KB')
+  await expect(page.locator('.tagChip')).toHaveText('TeamWork/KB')
+  await pressShortcut(page, 'add')
+  await expect(page.locator('#noteForm .tagChip')).toHaveText('TeamWork/KB')
+})
+
+test('folder rename updates inside and outside tags together with links', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('folderRename', 'yes'))
+  await page.reload()
+  await page.locator('nav [data-tag="Sales & Marketing"]').click()
+  await page.locator('nav [data-tag="Sales & Marketing/Knowledge Base/Test"]').click()
+  await page.locator('nav [data-tag="Sales & Marketing/Knowledge Base"]').click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const input = page.getByLabel('Name', { exact: true })
+  await expect(input).toHaveValue('Sales & Marketing/Knowledge Base')
+  await input.fill('Sales & Marketing/KB')
+  await expect(page.locator('#noteForm')).toContainText('2 notes')
+  await input.press('Enter')
+  await expect(page.locator('nav [data-tag].on')).toHaveAttribute(
+    'data-tag',
+    'Sales & Marketing/KB/Test',
+  )
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  const library = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(library['A.md']).toContain('Sales&Marketing/KB/Test')
+  expect(library['A.md']).toContain('Keep')
+  expect(library['A.md']).toContain('[Guide](Sales%20&%20Marketing/KB/Guide.md#Help)')
+  expect(library['Sales & Marketing/KB/Guide.md']).toContain('Sales&Marketing/KB/Intro')
+  expect(library['Sales & Marketing/Knowledge Base/Guide.md']).toBeUndefined()
+})
+
+test('a stale folder rename leaves tags and links untouched', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('folderRename', 'yes'))
+  await page.reload()
+  await page.locator('nav [data-tag="Sales & Marketing"]').click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const before = await page.evaluate(() => {
+    ;(window as any).folders['Sales & Marketing'] = { revision: 'changed' }
+    return (window as any).libraries['/Notes']
+  })
+  await page.getByLabel('Name', { exact: true }).fill('Marketing')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#noteForm [role="alert"]')).toContainText('File changed on disk')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
+})
+
 test('folder deletion previews hidden contents without listing them in All notes', async ({ page }) => {
-  await page.locator('nav [data-tag="TeamWork"]').click({ button: 'right' })
+  await page.locator('nav [data-tag="Team Work"]').click({ button: 'right' })
   await page.locator('[data-action="deleteFolder"]').click()
   await expect(page.locator('#noteForm')).toContainText('2 notes · 1 folders · 3 other files')
   await page.getByRole('button', { name: 'Cancel' }).click()
@@ -328,11 +439,11 @@ test('sidebar lists direct notes and counts descendants for folders and virtual 
   await expect(all.locator('.count')).toHaveText('5')
   await expect(titles).toHaveText(['A', 'Z'])
 
-  const folder = page.locator('nav [data-tag="TeamWork"]')
+  const folder = page.locator('nav [data-tag="Team Work"]')
   await folder.click()
   await expect(folder.locator('.count')).toHaveText('3')
   await expect(titles).toHaveText(['Plan', 'Summary'])
-  await page.locator('nav [data-tag="TeamWork/Alpha"]').click()
+  await page.locator('nav [data-tag="Team Work/Alpha"]').click()
   await expect(titles).toHaveText(['Brief'])
 
   const tag = page.locator('nav [data-tag="Strategy"]')
@@ -348,7 +459,7 @@ test('page turns stay within direct matches except in All notes', async ({ page 
   await page.reload()
   const title = page.locator('.noteTitle')
   for (const [branch, first] of [
-    ['TeamWork', 'Plan'],
+    ['Team Work', 'Plan'],
     ['Strategy', 'A'],
   ]) {
     await page.locator(`nav [data-tag="${branch}"]`).click()
@@ -646,7 +757,7 @@ test('landscape, portrait, page turns, earmarks and library isolation', async ({
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
   await page.setViewportSize({ width: 720, height: 840 })
   await expect(page.locator('article')).toHaveCount(1)
-  await expect(page.locator('.tagChip')).toHaveText('TeamWork')
+  await expect(page.locator('.tagChip')).toHaveText('Team Work')
   await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('.noteTitle')).toHaveText('Private')
   await pressShortcut(page, 'nextLibrary')
@@ -1132,7 +1243,7 @@ test('sidebar notes keep the title preview when moving to a folder and applying 
   await dragNote('Empty/Z.md', tag)
   await expect.poll(savedNote).toContain('Strategy')
   await tag.click()
-  await dragNote('Empty/Z.md', page.locator('nav [data-tag="TeamWork"]'))
+  await dragNote('Empty/Z.md', page.locator('nav [data-tag="Team Work"]'))
   await expect
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Team Work/Z.md']))
     .toContain('Strategy')
@@ -1500,9 +1611,9 @@ test('folder choices preview and cancel without changing the note form', async (
 })
 
 test('folder picker skips the disabled placeholder for ambiguous folders', async ({ page }) => {
-  await page.evaluate(() => sessionStorage.setItem('duplicateFolder', 'yes'))
+  await page.evaluate(() => sessionStorage.setItem('caseVariant', 'yes'))
   await page.reload()
-  await page.locator('nav [data-tag="TeamWork"]').click()
+  await page.locator('nav [data-tag="Team Work"]').click()
   await page.locator('#add').click()
   const folder = page.getByRole('combobox', { name: 'Folder' })
   await expect(folder).toHaveValue('?')
@@ -1710,7 +1821,7 @@ test('checked folder conversion options remain readable', async ({ page }) => {
 })
 
 test('folder defaults, task toggles and path-only moves', async ({ page }) => {
-  await page.getByRole('button', { name: /Folder TeamWork/ }).click()
+  await page.getByRole('button', { name: /Folder Team Work/ }).click()
   await page.locator('#add').click()
   await expect(page.getByRole('dialog').getByRole('combobox')).toHaveValue('Team Work')
   await page.getByLabel('Title').fill('Draft')

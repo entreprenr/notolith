@@ -751,7 +751,7 @@ article:only-child .paper {
 #heading {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
   text-align: center;
 }
 header button,
@@ -1044,6 +1044,7 @@ nav :is(#attachmentToggle, .sidebarLink) > svg {
   flex: none;
 }
 nav .treeLabel {
+  white-space: pre-wrap;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -2105,6 +2106,7 @@ html[data-fullscreen] #fileViewer {
 }
 .tagChip span,
 .printTags span {
+  white-space: pre-wrap;
   min-width: 0;
   overflow-wrap: anywhere;
 }

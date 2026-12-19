@@ -3,17 +3,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, Fragment, useMemo }
 import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, Trash2, X } from 'lucide-react'
 import { Editor } from './Editor'
 import { headings, label, references } from './links'
-import {
-  clean,
-  join,
-  key,
-  metadata,
-  orderedProperties,
-  parent,
-  title,
-  validTag,
-  type Note,
-} from './model'
+import { key, metadata, orderedProperties, parent, title, validTag, type Note } from './model'
 import { selectableButton, context, drag, external, hint, renameNote, run, tagNote } from './commands'
 import {
   current,
@@ -36,36 +26,40 @@ import {
 import { jump, renderMarkdown } from './markdown'
 import { Chat } from './assistant'
 
-export function canonical(tag: string) {
-  let path = ''
-  const branches = tree()
-  for (const part of clean(tag).split('/')) {
-    path = join(path, part)
-    path = branches.get(key(path))?.tag ?? path
-  }
-  return path
-}
 export function TagInput({
   existing,
+  folder = '',
   commit,
   cancel,
   value,
   setValue,
 }: {
   existing: string[]
+  folder?: string
   commit: (tag: string) => void
   cancel: () => void
   value: string
   setValue: (value: string) => void
 }) {
   const [index, setIndex] = useState(-1)
-  const options = [...tree().values()].filter(
-    (item) => !existing.some((tag) => key(tag) === key(item.tag)) && key(item.tag).includes(key(value)),
+  const branches = tree()
+  const candidate = branches.canonicalTag(value)
+  const existingKeys = new Set(existing.map(key))
+  const folderKey = key(folder)
+  function alreadyAdded(tag: string, path = branches.pathForTag(tag)) {
+    return key(path) === folderKey || existingKeys.has(key(tag))
+  }
+  const options = [...branches.values()].filter(
+    (item) =>
+      !alreadyAdded(item.tag, item.path) &&
+      (key(item.tag).includes(key(candidate)) || key(item.path).includes(key(value))) &&
+      key(branches.pathForTag(item.tag)) === key(item.path),
   )
-  const add = validTag(clean(value)) && !tree().has(key(value))
+  const add =
+    validTag(candidate) && !alreadyAdded(candidate) && !branches.has(key(branches.pathForTag(candidate)))
   function accept(tag: string) {
-    if (!validTag(clean(tag)) || existing.some((value) => key(value) === key(tag))) return
-    commit(canonical(tag))
+    if (!validTag(tag) || alreadyAdded(tag)) return
+    commit(tag)
     setIndex(-1)
     setValue('')
   }
@@ -89,7 +83,7 @@ export function TagInput({
           }
           if (event.key === 'Enter' || event.key === ',') {
             event.preventDefault()
-            accept(options[index]?.tag ?? value)
+            accept(options[index]?.tag ?? candidate)
           }
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault()
@@ -118,9 +112,9 @@ export function TagInput({
             </div>
           ))}
           {add && (
-            <div role="option" onClick={() => accept(value)}>
+            <div role="option" onClick={() => accept(candidate)}>
               <Plus />
-              {t('Create')} {clean(value)}
+              {t('Create')} {candidate}
             </div>
           )}
         </div>
@@ -131,10 +125,11 @@ export function TagInput({
 function Tags({ note }: { note: Note }) {
   const [adding, setAdding] = useState(false),
     [value, setValue] = useState('')
+  const tags = tree().tagsFor(note)
   return (
     <div className="tags">
       <div className="tagItems">
-        {note.tags.map((tag) => {
+        {tags.map((tag) => {
           const folder = tag === note.folder
           const description = t(folder ? 'Folder' : 'Tag') + ' ' + tag
           return (
@@ -158,7 +153,8 @@ function Tags({ note }: { note: Note }) {
           <TagInput
             value={value}
             setValue={setValue}
-            existing={note.tags}
+            existing={note.manual}
+            folder={note.folder}
             cancel={() => {
               setAdding(false)
               setValue('')

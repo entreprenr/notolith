@@ -145,7 +145,12 @@ export async function fullscreen() {
 }
 export function tagNote(path: string, tag: string, remove = false) {
   const note = current(path)!
-  if (!remove && note.tags.some((value) => key(value) === key(tag))) return
+  if (
+    !remove &&
+    (key(tree().pathForTag(tag)) === key(note.folder) ||
+      note.manual.some((value) => key(value) === key(tag)))
+  )
+    return
   const tags = remove
     ? note.manual.filter((value) => key(value) !== key(tag))
     : [...note.manual, clean(tag)]
@@ -222,9 +227,10 @@ export function run(id: string, options: Partial<Dialog> = {}) {
   if (id === 'add') {
     const selected =
       tag ?? (options.section === 'all' || files ? '' : section.startsWith('#') ? section.slice(1) : '')
-    const folders = tree().get(key(selected))?.folders ?? []
+    const branch = tree().get(key(selected))
+    const folders = branch?.folders ?? []
     return dialog('add', {
-      tag: options.path || !folders.length ? selected : '',
+      tag: options.path || !folders.length ? (branch?.tag ?? selected) : '',
       directory: options.path ? '' : folders.length > 1 ? undefined : (folders[0] ?? ''),
     })
   }
@@ -244,7 +250,8 @@ export function run(id: string, options: Partial<Dialog> = {}) {
         return perform(async () => {
           await change(directory, { kind: 'removeEmpty' })
         })
-      return dialog(id === 'rename' ? 'branch' : id, { tag, directory })
+      const manualTag = !options.chip && !directory ? tree().get(key(tag))?.tag : undefined
+      return dialog(id === 'rename' ? 'branch' : id, { tag: manualTag ?? tag, directory })
     }
   }
   if (id === 'ribbon' && active && !files) return mark(active)
@@ -265,8 +272,12 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       })
   }
   if (id === 'show') return invoke('show_file', { root, path, open: false })
-  if (id === 'export')
-    return import('./export').then((module) => module.exportNote(current(path)!, prefs.properties))
+  if (id === 'export') {
+    const note = current(path)!
+    return import('./export').then((module) =>
+      module.exportNote(note, prefs.properties, tree().tagsFor(note)),
+    )
+  }
   if (['delete', 'rename', 'move', 'copy', 'property', 'replace'].includes(id))
     return dialog(id, { path, origin: options.origin ?? (document.activeElement as HTMLElement) })
 }
@@ -336,8 +347,10 @@ export function drop(event: React.DragEvent, tag: string) {
 }
 export function dropNote(root: string, path: string, tag: string) {
   if (root !== state().root || !current(path)) return
-  const folders = tree().get(key(tag))?.folders ?? []
-  if (!folders.length) return tagNote(path, tag)
+  const branch = tree().get(key(tag))
+  if (!branch) return
+  const folders = branch.folders
+  if (!folders.length) return tagNote(path, branch.tag)
   if (folders.length > 1) return dialog('move', { path, paths: folders })
   return moveNote(path, join(folders[0], name(path)))
 }

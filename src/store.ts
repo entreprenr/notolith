@@ -153,7 +153,7 @@ function readingPosition(section: string, index = 0): Pick<State, 'section' | 'a
   const list = listing(section)
   if (section.startsWith('#') && !list.length) {
     const firstChild = childBranches(tree(), section.slice(1))[0]
-    if (firstChild) return readingPosition('#' + firstChild.tag)
+    if (firstChild) return readingPosition('#' + firstChild.path)
   }
   return { section, active: list[Math.max(0, Math.min(index, list.length - 1))] ?? '' }
 }
@@ -443,12 +443,22 @@ export function perform(operation: () => Promise<void>) {
 export function ensureSaved(path: string) {
   if (state().drafts[path]) throw Error(path + ': ' + t('Autosave paused'))
 }
-export async function relocate(mapping: Map<string, string>, operation: () => Promise<unknown>) {
+export async function relocate(
+  mapping: Map<string, string>,
+  operation: () => Promise<unknown>,
+  folderRename?: { from: string; to: string },
+) {
   const { notes, prefs, active, clip } = state()
   const before = files()
   const next = (path: string) => mapping.get(path) ?? path
   const updates = notes
-    .map((note) => ({ note, text: rewrite(note, before, mapping) }))
+    .map((note) => {
+      const linked = rewrite(note, before, mapping)
+      const text = folderRename
+        ? tree().renameTags(note, folderRename.from, folderRename.to, linked)
+        : linked
+      return { note, text }
+    })
     .filter(({ note, text }) => note.text !== text)
   for (const path of [...mapping.keys(), ...updates.map((item) => item.note.path)]) ensureSaved(path)
   await operation()

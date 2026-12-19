@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Tag, Folder } from 'lucide-react'
 
-export async function exportNote(note: Note, propertyOrder: string[]) {
+export async function exportNote(note: Note, propertyOrder: string[], displayedTags: string[]) {
   const [{ jsPDF }, { default: canvas }] = await Promise.all([import('jspdf'), import('html2canvas')])
   const sheet = document.createElement('div')
   sheet.className = 'printNote export'
@@ -18,7 +18,7 @@ export async function exportNote(note: Note, propertyOrder: string[]) {
   add(sheet, 'h1', title(note.path))
   const tags = add(sheet, 'div', '')
   tags.className = 'printTags'
-  for (const tag of note.tags) {
+  for (const tag of displayedTags) {
     const chip = add(tags, 'span', tag)
     chip.insertAdjacentHTML(
       'afterbegin',
