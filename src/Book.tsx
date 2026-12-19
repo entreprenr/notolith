@@ -17,7 +17,6 @@ import {
 } from './model'
 import { selectableButton, context, drag, external, hint, renameNote, run, tagNote } from './commands'
 import {
-  activeProvider,
   current,
   dialog,
   edit,
@@ -36,7 +35,7 @@ import {
   useDesk,
 } from './store'
 import { jump, renderMarkdown } from './markdown'
-import { Chat } from './assistant'
+import { Chat, useConversation } from './assistant'
 
 export function TagInput({
   existing,
@@ -472,8 +471,7 @@ function Title({ path }: { path: string }) {
   )
 }
 export function Sheet({ note }: { note?: Note }) {
-  const provider = useDesk(activeProvider)
-  const canClear = useDesk((store) => store.prefs.history.length > 0 || store.assistantAction === 'ask')
+  const conversation = useConversation()
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (note) body.current?.replaceChildren(renderMarkdown(note.body, note.path))
@@ -492,12 +490,12 @@ export function Sheet({ note }: { note?: Note }) {
         />
       </svg>
       <div className="sheetBar">
-        {note ? t('Read-only') : t('Conversation') + ' · ' + provider}
+        {note ? t('Read-only') : t('Conversation') + ' · ' + conversation.provider}
         {!note && (
           <button
             aria-label={t('Clear chat')}
             title={t('Clear chat')}
-            disabled={!canClear}
+            disabled={!conversation.busy && !conversation.messages.length}
             onClick={() => dialog('clearChat')}
           >
             <Trash2 />
@@ -513,7 +511,7 @@ export function Sheet({ note }: { note?: Note }) {
           <div ref={body} />
         </div>
       ) : (
-        <Chat />
+        <Chat {...conversation} />
       )}
     </div>
   )

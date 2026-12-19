@@ -34,8 +34,8 @@ export const german: Record<string, string> = {
   'Checking for updates…': 'Updates werden gesucht…',
   'Clear chat': 'Chat leeren',
   'Clear chat?': 'Chat leeren?',
-  'This deletes the chat history for this library on this device and stops any pending reply.':
-    'Der Chatverlauf dieser Bibliothek wird auf diesem Gerät gelöscht. Eine laufende Antwort wird abgebrochen.',
+  'This deletes only the {provider} chat for this library on this device and stops any pending reply.':
+    'Auf diesem Gerät wird nur der {provider}-Chat dieser Bibliothek gelöscht. Eine laufende Antwort wird abgebrochen.',
   'Clear recent notes': 'Liste leeren',
   'Clip to the side': 'An die Seite heften',
   Close: 'Schließen',
@@ -249,7 +249,6 @@ export const german: Record<string, string> = {
   'Sign in to ChatGPT': 'Bei ChatGPT anmelden',
   'Complete sign-in in your browser.': 'Schließe die Anmeldung im Browser ab.',
   'Entire library': 'Gesamte Bibliothek',
-  'Searching your library…': 'Bibliothek wird durchsucht…',
   'Codex returned no answer': 'Codex hat keine Antwort geliefert',
   'Codex could not start its library tools. Please reinstall Notolith.':
     'Codex konnte die Bibliothekswerkzeuge nicht starten. Bitte installiere Notolith erneut.',

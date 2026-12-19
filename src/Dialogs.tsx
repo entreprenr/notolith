@@ -29,6 +29,7 @@ import {
   type Snapshot,
 } from './model'
 import {
+  activeProvider,
   batch,
   change,
   current,
@@ -718,8 +719,8 @@ function Action({ item }: { item: Dialog }) {
       {kind === 'clearChat' && (
         <p>
           {t(
-            'This deletes the chat history for this library on this device and stops any pending reply.',
-          )}
+            'This deletes only the {provider} chat for this library on this device and stops any pending reply.',
+          ).replace('{provider}', activeProvider(state()))}
         </p>
       )}
       {kind === 'deleteFolder' && inventory && (

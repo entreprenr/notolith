@@ -1,7 +1,7 @@
 import { settings as savedSettings } from './settingsStorage'
 import { Channel, invoke } from '@tauri-apps/api/core'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Send, Square } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { LoaderCircle, Send, Square } from 'lucide-react'
 import { Dropdown } from './Dropdown'
 import { eligible } from './commands'
 import {
@@ -17,7 +17,15 @@ import {
   t,
   useDesk,
 } from './store'
-import { name, providers, serverAddress, type McpCall, type Provider, type Server } from './model'
+import {
+  name,
+  providers,
+  serverAddress,
+  type McpCall,
+  type Message,
+  type Provider,
+  type Server,
+} from './model'
 import { libraryTools, type ToolCall } from './libraryTools'
 import { openFile, renderAnswer } from './markdown'
 
@@ -61,7 +69,7 @@ async function request<T = string>(
     const result = await library.execute(call)
     if (current()) await invoke('tool_result', { callId: call.callId, result }).catch(notice)
   })
-  patch({ assistantAction: action === 'login' ? 'login:' + provider : action })
+  patch({ assistantAction: action === 'login' || scoped ? action + ':' + provider : action })
   try {
     const { model, effort, mistralModel } = state().general
     const selection = provider === 'Codex' ? { model, effort } : { model: mistralModel }
@@ -458,11 +466,26 @@ function openSource(path: string) {
   else openNote(path)
 }
 
+const messageProvider = (message: Message) => message.provider ?? 'Codex'
+
+export function useConversation() {
+  const provider = useDesk(activeProvider)
+  const history = useDesk((store) => store.prefs.history)
+  const busy = useDesk((store) => store.assistantAction === 'ask:' + provider)
+  const messages = useMemo(
+    () => history.filter((message) => messageProvider(message) === provider),
+    [history, provider],
+  )
+  return { provider, messages, busy }
+}
+
 export async function clearChat() {
   const { assistantAction, prefs, root } = state()
-  const pending = assistantAction === 'ask'
+  const provider = activeProvider(state())
+  const pending = assistantAction === 'ask:' + provider
   if (pending) permission()
-  preference({ history: [], question: pending ? '' : prefs.question })
+  const history = prefs.history.filter((message) => messageProvider(message) !== provider)
+  preference({ history, question: pending ? '' : prefs.question })
   try {
     await savedSettings.flush()
   } catch (error) {
@@ -508,19 +531,17 @@ function Answer({ markdown }: { markdown: string }) {
   return <div ref={body} />
 }
 
-export function Chat() {
-  const { prefs, root, active, assistantAction } = useDesk()
-  const provider = useDesk(activeProvider)
-  const busy = assistantAction === 'ask'
+export function Chat({ provider, messages, busy }: ReturnType<typeof useConversation>) {
+  const { prefs, root, active } = useDesk()
   const asking = provider === 'Codex' ? 'Asking Codex…' : 'Asking Mistral…'
   const [all, setAll] = useState(true)
   const [excluded, setExcluded] = useState<string[]>([])
   const servers = prefs.servers.filter((server) => server.enabled)
   const selected = servers.filter((server) => !excluded.includes(server.url))
   const thread = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     thread.current?.scrollTo(0, thread.current.scrollHeight)
-  }, [prefs.history])
+  }, [messages])
   async function send() {
     const question = prefs.question.trim()
     if (!eligible() || busy || !question || (!all && !active)) return
@@ -530,10 +551,7 @@ export function Chat() {
     const library = libraryTools(root, notes, snapshot, all ? undefined : active)
     try {
       const history = all
-        ? prefs.history
-            .filter((message) => (message.provider ?? 'Codex') === provider)
-            .slice(-4)
-            .map(({ question, answer, sources }) => ({ question, answer, sources }))
+        ? messages.slice(-4).map(({ question, answer, sources }) => ({ question, answer, sources }))
         : []
       const prompt = {
         question,
@@ -572,12 +590,12 @@ export function Chat() {
   }
   return (
     <>
-      <div className="thread" role="log" ref={thread}>
-        {prefs.history.map((message, index) => (
+      <div className="thread" role="log" key={provider} ref={thread}>
+        {messages.map((message, index) => (
           <div key={index}>
             <div className="question">{message.question}</div>
             <div className="reply">
-              <small>{message.provider ?? 'Codex'}</small>
+              <small>{provider}</small>
               <Answer markdown={message.answer} />
               <p>
                 {message.sources.map((path) => (
@@ -610,7 +628,12 @@ export function Chat() {
             {name}
           </label>
         ))}
-        {busy && <span role="status">{t(selected.length ? asking : 'Searching your library…')}</span>}
+        {busy && (
+          <span role="status">
+            <LoaderCircle aria-hidden="true" />
+            {t(asking)}
+          </span>
+        )}
       </div>
       <div className="composer">
         <textarea

@@ -4588,10 +4588,26 @@ html[data-mode='dark'] .reply .rendered {
   color: var(--subtle, #616d5e);
   margin: 0 var(--sheet-edge) 8px;
 }
-.sourceOptions label {
+.sourceOptions label,
+.sourceOptions [role='status'] {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.sourceOptions [role='status'] svg {
+  width: 1.2em;
+  height: 1.2em;
+  animation: chat-spin 0.9s linear infinite;
+}
+@keyframes chat-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sourceOptions [role='status'] svg {
+    animation: none;
+  }
 }
 .composer {
   margin: 0 calc(var(--sheet-edge) * 0.65) calc(var(--sheet-edge) * 0.65);

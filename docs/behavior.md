@@ -189,7 +189,11 @@ The [Vibe browser flow](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles)
 
 **Current note** requires an active note. It omits prior exchanges and limits local reads to that note. **Checked MCP servers remain available in either scope.** Uncheck any server you want to exclude. The scope and checkboxes belong to the open chat view. Review them again after reopening it.
 
-Closing chat keeps the conversation. Cancel stops a pending question and leaves the draft available. Switching libraries, changing the active provider or disabling AI also stops an in-flight question. **Clear chat** asks for confirmation, stops a pending reply and deletes this library’s local history. It preserves unsent text but clears a question already in progress. A failed clear restores the previous history. **Sign out** disconnects that account across libraries. It leaves the other account, local history and MCP connections in place.
+Each library keeps separate Codex and Mistral conversations. Switching providers shows that provider’s questions, replies, sources and MCP receipts. Switching back or reopening chat restores the conversation. The unsent draft stays with the library.
+
+While a question is pending, a spinner appears beside the provider’s name. It stays still if reduced motion is enabled. **Cancel** stops the request and leaves the draft available. Switching libraries, changing the active provider or disabling AI also stops the request.
+
+**Clear chat** names the provider before deleting its conversation in the current library on this device. It preserves the other provider’s history and unsent text. It stops any pending reply and clears the question in progress. A failed clear restores the previous history. **Sign out** disconnects that account across libraries. It leaves the other account, local history and MCP connections in place.
 
 ## MCP servers
 

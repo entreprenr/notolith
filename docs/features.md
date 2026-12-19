@@ -53,7 +53,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 - Choose a default provider, override it per library and enable AI separately for each library.
 - Pick a model from each connected account and set the reasoning effort for Codex. Mistral chat requires API access.
 - Ask about the current note or the whole library. Provide on-demand read access to note text, paths, text attachments, images and PDF pages. Open source files from answers.
-- Keep a conversation and question draft per library, read Markdown answers, cancel a request or clear local history.
+- Keep separate Codex and Mistral conversations in each library. Read Markdown answers, cancel a request or clear the active conversation.
 - [Connect Model Context Protocol (MCP) servers](behavior.md#mcp-servers) over Streamable HTTP or trusted local executables. Use the Frankfurter preset, browser authorization, credential refresh and disconnect or removal.
 - Include or exclude connected servers in chat. Inspect tool names, status and result previews for automatic calls to tools advertised as read-only.
 

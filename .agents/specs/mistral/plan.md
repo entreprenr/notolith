@@ -21,3 +21,9 @@
 - [x] Verify requests, failure cases, restart and account switching. Update the documentation and desk skill.
 
 The loopback API verified model discovery with workspace credentials and the selected model across both requests in a tool exchange. The desktop fixture verified both accounts, retries, restart, retired choices, cancellation and English and German settings. The Linux AppImage built successfully. Live model discovery and model switching still need verification against Mistral Cloud.
+
+## Separate conversations
+
+- [x] Use the selected provider’s history for the visible conversation, recent prompt context and Clear chat. Preserve older Codex exchanges and the library’s unsent draft.
+- [x] Show a provider-specific pending indicator with a reduced-motion style.
+- [x] Verify switching, clearing in both directions, restart, cancellation and failed saves with the desktop fixture.

@@ -105,6 +105,8 @@ Test each provider with a disposable account and keyring. Select Mistral as defa
 
 Open AI integration with both accounts connected. Verify that each model list loads once and that the two selections survive a restart. The native Mistral tests use a local server to check the workspace headers on model discovery and the selected ID on every chat request. Cover retired models, text-only results and separate billing and permission failures without spending credits.
 
+Switch providers with chat open. Check that only the active conversation appears, then clear it and verify the other conversation after a restart. With a pending question, check the loading icon, reduced motion and cancellation.
+
 The default Rust suite uses [a random-code stdio server](../tests/mcp-example.py) and [a loopback OAuth fixture](../tests/mcp-oauth.py) on Unix. These cover tool filtering, callback state, credential refresh, revocation and changing permissions without a real account. The separate opt-in test contacts public Frankfurter and Notion endpoints for a conversion and sign-in metadata.
 
 ```sh
