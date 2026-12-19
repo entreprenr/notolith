@@ -109,6 +109,19 @@ export function TagInput({
             setValue('')
             cancel()
           }
+          if (
+            event.key === 'Tab' &&
+            !event.shiftKey &&
+            !event.ctrlKey &&
+            !event.altKey &&
+            !event.metaKey
+          ) {
+            const suggestion = options[index] ?? (candidate ? options[0] : undefined)
+            if (!suggestion) return
+            event.preventDefault()
+            const path = suggestion.value
+            accept(path.endsWith('/') ? path : path + '/')
+          }
           if (event.key === 'Enter' || event.key === ',') {
             event.preventDefault()
             accept(options[index]?.value ?? (assigned && candidate ? candidate + '/' : candidate))

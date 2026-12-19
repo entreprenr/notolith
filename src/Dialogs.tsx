@@ -387,7 +387,9 @@ function Action({ item }: { item: Dialog }) {
       if (!value.trim() || value.includes('/') || !validPath(value.trim() + '.md') || folder === '?')
         throw Error(t('Invalid name'))
       const pending = canonicalTag(tree(), input)
-      const prefixOnly = [folder, ...tags].some((tag) => tag && key(tag + '/') === key(pending))
+      const prefixOnly =
+        pending.endsWith('/') &&
+        (tree().has(key(pending.slice(0, -1))) || tags.some((tag) => key(tag + '/') === key(pending)))
       const final = distinct(prefixOnly ? tags : [...tags, pending]).filter(
         (value) => key(value) !== key(folder),
       )

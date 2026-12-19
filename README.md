@@ -79,7 +79,9 @@ Right-click **All notes** or an existing folder and choose **Add folder** to cre
 
 Folders and tags preserve spaces within each name. Notolith trims spaces around each `/` and matches names case-insensitively. `Sales & Marketing` and `Sales&Marketing` are separate branches. Existing tags keep their spelling, even if only one of those folders exists.
 
-In **Add tag** and **Add note**, the current folder and tags already on the note appear with a trailing slash. Choose `Sales & Marketing/` to fill in the prefix, then type `Knowledge Base` and press Enter. Suggestions without a trailing slash add the tag immediately. The **Add note** dialog reserves three rows for tags and floats suggestions beside the input.
+In **Add tag** and **Add note**, use the arrow keys to highlight a suggestion. Press **Tab** to fill in its path with a trailing slash, or **Enter** to add the tag. If you’ve typed part of a name without highlighting a suggestion, Tab completes the first match. For example, complete `Sales & Marketing/`, type `Knowledge Base` and press Enter to add only the child tag.
+
+The current folder and tags already on the note appear with a trailing slash. Selecting one always fills in the prefix. The **Add note** dialog reserves three rows for tags and floats suggestions beside the input.
 
 Renaming a folder in Notolith updates matching tags throughout the library, including notes stored elsewhere. For example, renaming the `Knowledge Base` subfolder to `KB` changes `Sales & Marketing/Knowledge Base/Test` to `Sales & Marketing/KB/Test`.
 

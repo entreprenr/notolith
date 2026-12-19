@@ -380,6 +380,62 @@ test('an assigned tag prefills with the keyboard and can be cancelled or extende
   await expect(input).toBeFocused()
 })
 
+test('Tab completes a highlighted tag or folder without assigning the parent', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('nestedBranches', 'yes'))
+  await page.reload()
+  await page.locator('.addTag').click()
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  await input.fill('strat')
+  await input.press('ArrowDown')
+  await input.press('Tab')
+  await expect(input).toHaveValue('Strategy/')
+  await input.press('ArrowDown')
+  await input.press('Tab')
+  await expect(input).toHaveValue('Strategy/Research/')
+  await expect(input).toBeFocused()
+  await expect(page.locator('.tagChip')).toHaveText('Strategy')
+  await input.pressSequentially('Notes')
+  await input.press('Enter')
+  await expect(page.locator('.tagChip')).toHaveText(['Strategy', 'Strategy/Research/Notes'])
+
+  await page.locator('.addTag').click()
+  await input.fill('team')
+  await input.press('ArrowDown')
+  await input.press('ArrowDown')
+  await expect(page.locator('#tagChoices [aria-selected="true"]')).toHaveText('Team Work/Alpha')
+  await input.press('Tab')
+  await expect(input).toHaveValue('Team Work/Alpha/')
+  await input.pressSequentially('Meeting Notes')
+  await input.press('Enter')
+  await expect(page.locator('.tagChip')).toHaveText([
+    'Strategy',
+    'Strategy/Research/Notes',
+    'Team Work/Alpha/Meeting Notes',
+  ])
+})
+
+test('Add note uses Tab to complete the first match and Enter to assign a suggestion', async ({
+  page,
+}) => {
+  await pressShortcut(page, 'add')
+  await page.getByLabel('Title').fill('Report')
+  await page.getByLabel('Tags', { exact: true }).focus()
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  await input.fill('strat')
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(page.locator('#noteForm .tagChip')).toHaveText('Strategy')
+  await input.fill('team')
+  await input.press('Tab')
+  await expect(input).toHaveValue('Team Work/')
+  await expect(input).toBeFocused()
+  await input.press('Tab')
+  await expect(input).toHaveCount(0)
+  await page.getByRole('button', { name: 'Create note' }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('Report')
+  await expect(page.locator('.tagChip')).toHaveText('Strategy')
+})
+
 test('Add note floats tag choices without moving or resizing the dialog', async ({ page }) => {
   await page.evaluate(() => sessionStorage.setItem('emptyParents', 'yes'))
   await page.reload()
