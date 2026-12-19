@@ -3810,6 +3810,89 @@ test('table of contents fonts and colors match headings even when the note skips
   }
 })
 
+test('Enter pairs code fences and keeps the whole block editable until the caret leaves', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['Before'])
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```')
+  await page.keyboard.press('Enter')
+  const lines = page.locator('.cm-line')
+  const preview = page.locator('.cm-content pre')
+  await expect(lines).toHaveText(['```', '', '```'])
+  await page.keyboard.type('first')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('second')
+  await expect(lines).toHaveText(['```', 'first', 'second', '```'])
+  await page.keyboard.press('ArrowDown')
+  await expect(preview).toHaveCount(0)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('After')
+  await expect(preview).toHaveText('first\nsecond')
+  await expect(lines).toHaveText(['After'])
+  await preview.click()
+  await expect(lines).toHaveText(['```', 'first', 'second', '```'])
+  await page.keyboard.press('Tab')
+  await expect(preview).toBeVisible()
+})
+
+test('Backspace erases a code block from the bottom without restoring its fence', async ({ page }) => {
+  await replaceNoteBody(page, ['```', 'one', 'two', '```', ''])
+  await page.locator('.cm-content pre').click()
+  await page.keyboard.press('ControlOrMeta+End')
+  let remaining = '```\none\ntwo\n```\n'
+  while (remaining.length) {
+    await page.keyboard.press('Backspace')
+    remaining = remaining.slice(0, -1)
+    await expect(page.locator('.cm-line')).toHaveText(remaining.split('\n'))
+  }
+  await expect(page.locator('.cm-content pre')).toHaveCount(0)
+})
+
+test('blank lines in an unfinished code block keep the source open', async ({ page }) => {
+  await replaceNoteBody(page, ['```js', 'example'])
+  await page.locator('.cm-content pre').click()
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.cm-line')).toHaveText(['```js', 'example', ''])
+  await page.keyboard.type('next')
+  await expect(page.locator('.cm-line')).toHaveText(['```js', 'example', 'next'])
+})
+
+test('Medieval code blocks let the page show through in both modes', async ({ page }) => {
+  await replaceNoteBody(page, ['```', 'example', '```'])
+  const preview = page.locator('.cm-content pre')
+  for (const theme of ['modern', 'medieval']) {
+    for (const mode of ['light', 'dark']) {
+      await page.evaluate(
+        ({ theme, mode }) => Object.assign(document.documentElement.dataset, { theme, mode }),
+        { theme, mode },
+      )
+      const opacity = await preview.evaluate((element) => {
+        const context = document.createElement('canvas').getContext('2d')!
+        context.fillStyle = getComputedStyle(element).backgroundColor
+        context.fillRect(0, 0, 1, 1)
+        return context.getImageData(0, 0, 1, 1).data[3] / 255
+      })
+      expect(opacity).toBeCloseTo(theme === 'medieval' ? 0.75 : 1)
+      if (theme === 'medieval')
+        await expect(preview.locator('code')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    }
+  }
+})
+
+test('Enter preserves an existing closing fence', async ({ page }) => {
+  await replaceNoteBody(page, ['```ts', 'example', '```'])
+  await page.locator('.cm-content pre').click()
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.cm-line')).toHaveText(['```ts', '', 'example', '```'])
+})
+
 test('heading sizes match the preview while editing in both themes', async ({ page }) => {
   const headings = Array.from({ length: 6 }, (_, index) => '#'.repeat(index + 1) + ' Heading')
   await replaceNoteBody(page, headings)

@@ -121,6 +121,42 @@ function completions(context: CompletionContext) {
   return { from: match.from + 2, options: matches, filter: false }
 }
 
+function hasUnclosedFence(source: string) {
+  const opening = /^ {0,3}(`{3,})/.exec(source)
+  if (!opening) return false
+  const closing = /\n {0,3}(`{3,})[ \t]*\n*$/.exec(source)
+  return !closing || closing[1].length < opening[1].length
+}
+
+function startsUnclosedCodeBlock(doc: EditorState['doc'], from: number) {
+  let offset = 0
+  // Marked needs a newline to recognize a fence immediately after a paragraph at EOF.
+  for (const token of marked.lexer(doc.toString() + '\n')) {
+    if (offset === from) return token.type === 'code' && hasUnclosedFence(token.raw)
+    offset += token.raw.length
+    if (offset > from) break
+  }
+  return false
+}
+
+function closeCodeFence(view: EditorView) {
+  const { doc, selection } = view.state
+  const cursor = selection.main
+  const line = doc.lineAt(cursor.head)
+  if (!cursor.empty || selection.ranges.length !== 1 || cursor.head !== line.to) return false
+  const opening = /^( {0,3})(`{3,})[^`]*$/.exec(line.text)
+  if (!opening || !startsUnclosedCodeBlock(doc, line.from)) return false
+
+  const [, indent, fence] = opening
+  view.dispatch({
+    changes: { from: line.to, insert: '\n' + indent + '\n' + indent + fence },
+    selection: { anchor: line.to + 1 + indent.length },
+    scrollIntoView: true,
+    userEvent: 'input.type',
+  })
+  return true
+}
+
 function moveSourceLine(direction: -1 | 1, extend = false) {
   return (view: EditorView) => {
     const { doc, selection } = view.state
@@ -250,7 +286,10 @@ function previews(path: string) {
     for (const token of marked.lexer(source)) {
       const start = offset
       offset += token.raw.length
-      const end = start + token.raw.replace(/\n+$/, '').length
+      const end =
+        token.type === 'code' && offset === source.length && hasUnclosedFence(token.raw)
+          ? offset
+          : start + token.raw.replace(/\n+$/, '').length
       if (!focused || line.from > end || line.to < start) preview(start, end)
       else if (token.type === 'heading') {
         const heading = Decoration.line({ class: 'source-h' + token.depth })
@@ -312,6 +351,7 @@ export function Editor({ note }: { note: Note }) {
         autocompletion({ override: [completions], activateOnTypingDelay: 80, icons: false }),
         keymap.of([
           ...completionKeymap,
+          { key: 'Enter', run: closeCodeFence },
           { key: 'ArrowUp', run: moveSourceLine(-1), shift: moveSourceLine(-1, true) },
           { key: 'ArrowDown', run: moveSourceLine(1), shift: moveSourceLine(1, true) },
           ...defaultKeymap,
