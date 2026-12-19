@@ -19,7 +19,7 @@ Always update them if they become outdated.
 
 ## Feature development
 
-Feature specifications are located in `.agents/specs/`.
+Feature specifications are located in `.agents/specs/`. They are only written for complex features, simple features may just be prompted.
 
 When implementing a feature:
 1. Read the corresponding `spec.md`.
