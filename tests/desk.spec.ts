@@ -4261,6 +4261,115 @@ test('blank lines in an unfinished code block keep the source open', async ({ pa
   await expect(page.locator('.cm-line')).toHaveText(['```js', 'example', 'next'])
 })
 
+test('typing a language fence loads syntax coloring without changing code or indentation', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['Before'])
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```python')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('if True:')
+  await expect(page.locator('.cm-activeLine .codeKeyword')).toHaveText('if')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('    print("ready")')
+  await expect(page.locator('.cm-line')).toHaveText([
+    '```python',
+    'if True:',
+    '    print("ready")',
+    '```',
+  ])
+  await page.keyboard.press('Tab')
+  const code = page.locator('.cm-content pre code')
+  await expect(code.locator('.codeString')).toHaveText('"ready"')
+  expect(await code.textContent()).toBe('if True:\n    print("ready")\n')
+})
+
+test('syntax coloring requires an explicit supported fence and preserves literal code', async ({
+  page,
+}) => {
+  const query = 'SELECT COUNT(*) FROM MyTable;'
+  await replaceNoteBody(page, [
+    '```sql',
+    query,
+    '```',
+    '',
+    '```',
+    query,
+    '```',
+    '',
+    '```unknown-sql',
+    query,
+    '```',
+    '',
+    '```JS',
+    'const label = "<img src=x> [[Plan]]";',
+    '```',
+  ])
+  const blocks = page.locator('.cm-content pre code')
+  await expect(blocks).toHaveCount(4)
+  await expect(blocks.first().locator('.codeKeyword')).toHaveText(['SELECT', 'COUNT', 'FROM'])
+  await expect(blocks.nth(1).locator('span')).toHaveCount(0)
+  await expect(blocks.nth(2).locator('span')).toHaveCount(0)
+  await expect(blocks.last().locator('.codeKeyword')).toHaveText('const')
+  await expect(blocks.last().locator('.codeString')).toHaveText('"<img src=x> [[Plan]]"')
+  await expect(blocks.last().locator('img, button')).toHaveCount(0)
+  await clickPreviewText(blocks.first(), 'COUNT')
+  await expect(page.locator('.cm-activeLine .codeKeyword')).toHaveText(['SELECT', 'COUNT', 'FROM'])
+  await page.keyboard.type('X')
+  await expect(page.locator('.cm-activeLine')).toHaveText('SELECT XCOUNT(*) FROM MyTable;')
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.press('End')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+  await expect(page.locator('.cm-line .codeKeyword')).toHaveCount(0)
+  await page.keyboard.press('Tab')
+  await expect(blocks.first()).toHaveText('SELECT XCOUNT(*) FROM MyTable;')
+  await expect(blocks.first().locator('span')).toHaveCount(0)
+})
+
+test('syntax coloring keeps code layout and caret positions in every theme', async ({ page }) => {
+  const lines = ['SELECT COUNT(*) FROM MyTable;', "WHERE label = 'ABC' AND id = 42; -- filter"]
+  await replaceNoteBody(page, ['## Header', '', '```sql', ...lines, '```', '', '```', ...lines, '```'])
+  const blocks = page.locator('.cm-content pre')
+  const colors = new Set<string>()
+  for (const theme of ['Modern', 'Medieval']) {
+    for (const mode of ['Light', 'Dark']) {
+      await selectTheme(page, theme, mode)
+      await page.evaluate(() => document.fonts.ready)
+      const keyword = blocks.first().locator('.codeKeyword').first()
+      await expect(keyword).toHaveText('SELECT')
+      colors.add(await keyword.evaluate((token) => getComputedStyle(token).color))
+      const sizes = await blocks.evaluateAll((blocks) =>
+        blocks.map((block) => {
+          const style = getComputedStyle(block)
+          const rect = block.getBoundingClientRect()
+          return [rect.width, rect.height, style.margin, style.padding, style.lineHeight, style.fontSize]
+        }),
+      )
+      expect(sizes[0]).toEqual(sizes[1])
+      for (const word of ['COUNT', 'filter']) {
+        const positions = []
+        for (const block of [blocks.first(), blocks.last()]) {
+          const point = await textPosition(block, word)
+          const bounds = (await block.boundingBox())!
+          positions.push({ x: point.x - bounds.x, y: point.y - bounds.y })
+        }
+        expect(positions[0].x).toBeCloseTo(positions[1].x, 0)
+        expect(positions[0].y).toBeCloseTo(positions[1].y, 0)
+      }
+      await clickPreviewText(blocks.first(), 'WHERE')
+      await expect(page.locator('.cm-activeLine')).toHaveText(lines[1])
+      await expect(page.locator('.cm-activeLine .codeKeyword').first()).toHaveText('WHERE')
+      await clickPreviewText(page.locator('.cm-activeLine'), 'label')
+      await page.keyboard.press('Shift+Home')
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('WHERE ')
+      await page.keyboard.press('Tab')
+    }
+  }
+  expect(colors.size).toBe(4)
+})
+
 test('Medieval code blocks let the page show through in both modes', async ({ page }) => {
   await replaceNoteBody(page, ['```', 'example', '```'])
   const preview = page.locator('.cm-content pre')
@@ -4276,7 +4385,7 @@ test('Medieval code blocks let the page show through in both modes', async ({ pa
         context.fillRect(0, 0, 1, 1)
         return context.getImageData(0, 0, 1, 1).data[3] / 255
       })
-      expect(opacity).toBeCloseTo(theme === 'medieval' ? 0.4 : 1)
+      expect(opacity).toBeCloseTo(theme === 'medieval' ? 0.6 : 1)
       if (theme === 'medieval')
         await expect(preview.locator('code')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     }

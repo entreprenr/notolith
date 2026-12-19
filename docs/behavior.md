@@ -55,6 +55,16 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 Start a line with three backticks, optionally followed by a language name, and press **Enter**. Notolith adds a matching closing fence if needed and places the caret on a blank line inside. To continue writing below the block, press **Enter** at the end of the closing fence. You can erase the block from the bottom up with **Backspace** without the closing fence reappearing.
 
+To turn on syntax highlighting, put a language name after the opening backticks. For example, this block uses SQL.
+
+````markdown
+```sql
+SELECT COUNT(*) FROM MyTable;
+```
+````
+
+Highlighting works offline in both the source and preview. Names such as `sql`, `js`, `python` and `bash` are case-insensitive. A missing or unrecognized name leaves the code plain. Notolith never guesses the language from the code.
+
 For example, this file contributes a nested tag, an alias suggestion, a property and a heading.
 
 ```markdown

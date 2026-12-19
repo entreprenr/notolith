@@ -5,6 +5,7 @@ import { anchorRange, links, resolve, type Link } from './links'
 import { current, dialog, files, notice, openNote, state, t } from './store'
 import { parent, validPath, webAddress, key } from './model'
 import { external } from './commands'
+import { highlightPreview } from './codeHighlight'
 
 export function image(path: string) {
   return /\.(png|gif|jpe?g|webp|avif|bmp|svg)$/i.test(path)
@@ -108,7 +109,7 @@ export function renderAnswer(markdown: string) {
   return container
 }
 
-function sanitizedMarkdown(html: string) {
+function sanitizedMarkdown(html: string, highlight = false) {
   const container = document.createElement('div')
   container.className = 'rendered'
   container.innerHTML = DOMPurify.sanitize(html, {
@@ -141,8 +142,14 @@ function sanitizedMarkdown(html: string) {
       'a',
     ],
     ALLOWED_ATTR: ['type', 'disabled', 'checked', 'start', 'href', 'align'],
+    ADD_ATTR: (attribute, tag) => highlight && tag === 'code' && attribute === 'class',
     ALLOW_DATA_ATTR: false,
   })
+  for (const code of container.querySelectorAll<HTMLElement>('code[class]')) {
+    const language = /^language-(\S+)$/.exec(code.className)?.[1]
+    code.removeAttribute('class')
+    if (language && code.parentElement?.matches('pre')) void highlightPreview(code, language)
+  }
   for (const anchor of container.querySelectorAll('a')) {
     const url = anchor.getAttribute('href') || ''
     if (!webAddress(url)) {
@@ -199,7 +206,7 @@ export function renderMarkdown(
       })
       .join('') + markdown.slice(cursor)
   const html = marked.parse(source, { async: false, breaks: true })
-  const container = sanitizedMarkdown(html)
+  const container = sanitizedMarkdown(html, true)
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   while (walker.nextNode()) nodes.push(walker.currentNode as Text)

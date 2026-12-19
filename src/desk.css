@@ -2523,6 +2523,11 @@ h1 [role='alert']:not(:empty) {
     --panel: #262f2b;
     --well: #1b2521;
     --soft: #303d37;
+    --codeKeyword: #deb9ff;
+    --codeString: #9de7ae;
+    --codeValue: #ffbd90;
+    --codeName: #98d9ff;
+    --codeComment: #bbcabe;
     --hover: #384b41;
     --selected: #41584a;
     --line: #49564e;
@@ -2561,6 +2566,11 @@ h1 [role='alert']:not(:empty) {
     --panel: #fcf0d6;
     --well: #fff7e4;
     --soft: #ead6af;
+    --codeKeyword: #731622;
+    --codeString: #16482e;
+    --codeValue: #693300;
+    --codeName: #143962;
+    --codeComment: #51402e;
     --hover: #dec396;
     --selected: #d9b782;
     --line: #c6a775;
@@ -2607,6 +2617,11 @@ h1 [role='alert']:not(:empty) {
     --panel: #32251e;
     --well: #251915;
     --soft: #463324;
+    --codeKeyword: #ffb29c;
+    --codeString: #bce3a4;
+    --codeValue: #ffd679;
+    --codeName: #aedcfc;
+    --codeComment: #e4cba1;
     --hover: #563b28;
     --selected: #66442a;
     --line: #62472f;

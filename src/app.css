@@ -504,10 +504,25 @@ footer .ask {
   padding: 0;
 }
 [data-theme='medieval'] .noteBody .rendered pre {
-  background: color-mix(in srgb, var(--soft) 40%, transparent);
+  background: color-mix(in srgb, var(--soft) 60%, transparent);
 }
 [data-theme='medieval'] .noteBody .rendered pre code {
   background: transparent;
+}
+.paper .codeKeyword {
+  color: var(--codeKeyword, #633a9a);
+}
+.paper .codeString {
+  color: var(--codeString, #18633d);
+}
+.paper .codeValue {
+  color: var(--codeValue, #97421d);
+}
+.paper .codeName {
+  color: var(--codeName, #075485);
+}
+.paper .codeComment {
+  color: var(--codeComment, #556357);
 }
 .rendered ul {
   list-style-type: '—\2002';

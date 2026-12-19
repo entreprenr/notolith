@@ -42,6 +42,7 @@ import { current, edit, files, paths, state, t } from './store'
 import { type Note, name, title } from './model'
 import { headings, resolve, shortest } from './links'
 import { addLinkedNote, renderMarkdown, validNoteTarget } from './markdown'
+import { highlightSource } from './codeHighlight'
 
 function completions(context: CompletionContext) {
   const match = context.matchBefore(/\[\[[^\]\n]*/)
@@ -474,6 +475,7 @@ export function Editor({ note }: { note: Note }) {
         markdown(),
         history(),
         previews(note.path),
+        highlightSource,
         previewSelection,
         selectionCaret,
         highlightActiveLine(),

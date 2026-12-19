@@ -8,7 +8,7 @@ Notolith runs a React application in a Tauri desktop window. The library folder 
 | --- | --- | --- |
 | Desktop | Tauri 2, Rust 2021, Serde | Native commands and events, window lifecycle, file dialogs, system opener, updater and relaunch |
 | UI | React 19, strict TypeScript, Zustand, Lucide, CSS | Reading desk, dialogs, interaction state and preferences |
-| Editor | CodeMirror 6, Marked, DOMPurify, `yaml` | Source editing, preview, sanitized rendering and front matter |
+| Editor | CodeMirror 6, Lezer, Marked, DOMPurify, `yaml` | Source editing, syntax highlighting, sanitized preview and front matter |
 | Files and search | `notify`, `tempfile`, BLAKE3, bundled SQLite via `rusqlite` | Recursive watching, staged writes, revisions and FTS5 |
 | Attachments and export | PDF.js, Canvas, html2canvas, jsPDF | PDF page rendering, image previews and rasterized export |
 | Optional integrations | Bundled Codex and Vibe App Servers, Anthropic CLI, local Ollama API, Tokio, `rmcp`, Reqwest, OAuth2, `keyring` | Chat sessions, MCP transport, authorization and credentials |
@@ -63,6 +63,7 @@ Moves use platform-specific no-replace operations. Same-depth folder renames pro
 
 - `splitNoteText` separates the byte order mark, header, newline convention and body. CodeMirror edits the body with LF internally. `withBody` restores the prefix and separator. General metadata edits use a YAML document. Tag renames use scalar ranges and source tokens to limit changes to the original text.
 - CodeMirror decorations replace inactive Markdown ranges with preview widgets. Edits confined to the active line can map existing decorations forward. [outline.worker.ts](../src/outline.worker.ts) refreshes headings after edits, and [replace.worker.ts](../src/replace.worker.ts) isolates [pattern matching](../src/matches.ts) so a slow scan can be terminated.
+- [codeHighlight.ts](../src/codeHighlight.ts) matches explicit fence labels against CodeMirror language names, aliases and extensions. Parsers load on demand from the local bundle. Lezer assigns the same color classes to source decorations and text spans in the sanitized preview. The parser runs separately from Markdown editing so language-specific indentation and key bindings stay inactive.
 - [links.ts](../src/links.ts) masks code, records link offsets, resolves paths and anchors, builds incoming references and rewrites affected paths. [markdown.ts](../src/markdown.ts) substitutes link markers before parsing, sanitizes Marked output with an allowlist and then builds controlled links and embeds. A visited path list limits recursion. Chat uses a separate renderer that drops raw HTML and replaces image syntax with its label.
 - [Attachments.tsx](../src/Attachments.tsx) requests bytes on demand over IPC. Images use blob URLs and PDF.js renders pages onto a canvas. [export.ts](../src/export.ts) loads html2canvas and jsPDF on demand, renders a temporary sheet, then sends PDF bytes to Rust for destination selection and replacement confirmation.
 
