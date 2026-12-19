@@ -161,7 +161,7 @@ Place files under the library’s top-level `Attachments` folder using the files
 
 ## Settings and updates
 
-Language, shortcut overrides, page zoom, automatic updates, the ChatGPT account and model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
+Language, shortcut overrides, page zoom, automatic updates, AI accounts, the default provider and Codex model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
 
 Themes, appearance, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts are library-specific and stored on this device. New libraries start in Modern light mode with AI disabled. Changing the library selector in a settings panel lets you edit another library’s preferences without switching the desk.
 
@@ -169,27 +169,30 @@ In packaged builds, automatic checks default to on at startup and every 24 hours
 
 ## Ask your library
 
-Desktop builds bundle Codex, the only chat provider. Sign-in needs internet access, a browser, an unlocked system credential store and a ChatGPT account with Codex access. You do not need a separate Codex installation, Node.js or an API key to use a packaged build.
+Desktop packages include Codex and the Mistral Vibe sign-in client. You need internet access, a browser, an unlocked system credential store and access to your chosen provider. No separate CLI, Python, Node.js or manual API key is required.
 
-1. Under **Settings → AI integration**, choose **Sign in to ChatGPT** and complete browser sign-in. Select **Enable AI** for each library you want to use.
-2. Optionally choose **Model** and **Reasoning effort**. **Default** follows the account’s recommended model and prefers low effort when supported. Unavailable choices fall back to the recommended model or a supported effort.
-3. Open **Ask your library** from the notes desk with Ctrl+K or Cmd+K. The active library needs at least one note, attachment or enabled server. Select the scope and review the checked servers before sending.
-4. Press Enter to send or Shift+Enter for a newline. Follow source paths below an answer to open files that the assistant read.
+1. Open **Settings → AI integration**. Choose **Sign in to ChatGPT** for Codex or **Sign in to Mistral** for Mistral Cloud. Complete sign-in in your browser. You can connect both accounts.
+2. Choose a **Default provider** for all libraries. Codex is the initial default. Each library can follow **Default** or select **Codex** or **Mistral** explicitly. Turn on **Enable AI** for each library you want to use. A signed-out provider makes chat unavailable for its libraries. Notolith never switches providers automatically.
+3. For Codex, optionally choose **Model** and **Reasoning effort**. **Default** follows the account’s recommended model and prefers low effort when supported. Unavailable choices fall back to the recommended model or a supported effort.
+4. Open **Ask your library** from the notes desk with Ctrl+K or Cmd+K. The active library needs at least one note, attachment or enabled server. Check the provider in the conversation header, the scope and the checked servers before sending.
+5. Press Enter to send or Shift+Enter for a newline. Follow source paths below an answer to open files that the assistant read.
 
-**Entire library** is the initial scope. OpenAI receives the question, active note path, up to four recent exchanges from this library and requested tool results. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
+**Mistral Cloud** uses `mistral-small-latest` in the workspace resolved by Vibe. Check your workspace’s API access and usage charges. The [Vibe browser flow](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles) opens Mistral’s site and uses a temporary local callback. Signing in or out may also change the Vibe session on this device because Vibe can share system credentials across installations.
+
+**Entire library** is the initial scope. The selected provider (OpenAI or Mistral) receives the question, active note path, up to four recent exchanges with that provider in this library and requested tool results. Older unlabelled exchanges belong to Codex. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
 
 **Current note** requires an active note. It omits prior exchanges and limits local reads to that note. **Checked MCP servers remain available in either scope.** Uncheck any server you want to exclude. The scope and checkboxes belong to the open chat view. Review them again after reopening it.
 
-Closing chat keeps the conversation. Cancel stops a pending question and leaves the draft available. Switching libraries or disabling AI also stops an in-flight question. **Clear chat** asks for confirmation, stops a pending reply and deletes this library’s local history. It preserves unsent text but clears a question already in progress. A failed clear restores the previous history. **Sign out** affects all libraries and leaves local history and MCP connections in place.
+Closing chat keeps the conversation. Cancel stops a pending question and leaves the draft available. Switching libraries, changing the active provider or disabling AI also stops an in-flight question. **Clear chat** asks for confirmation, stops a pending reply and deletes this library’s local history. It preserves unsent text but clears a question already in progress. A failed clear restores the previous history. **Sign out** disconnects that account across libraries. It leaves the other account, local history and MCP connections in place.
 
 ## MCP servers
 
-1. Open the library, enable AI and go to **Settings → MCP servers**. You can connect while signed out of ChatGPT.
+1. Open the library, enable AI and go to **Settings → MCP servers**. You can connect while signed out of both AI providers.
 2. Choose **Add Frankfurter** for [public exchange rates](https://frankfurter.dev/mcp/) or add a name and Streamable HTTP endpoint such as `https://mcp.notion.com/mcp`. Use HTTPS without embedded credentials or a fragment. Keep secrets out of URLs because settings store them.
 3. Choose **Connect**. If prompted, finish authorization in the browser. Notolith uses dynamic client registration and a temporary loopback callback. Servers requiring a preassigned client ID or hosted client metadata document are unsupported.
-4. Sign in to ChatGPT, check the server in chat and try “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” For Notion, try looking up a unique phrase on a disposable page by title.
+4. Sign in to the library’s AI provider, check the server in chat and try “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” For Notion, try looking up a unique phrase on a disposable page by title.
 5. Expand **MCP** below the answer to check the server, tool name, status and result preview. Multiple calls share a summary. An answer alone does not establish that a lookup succeeded.
 
-Only connect trusted servers. Calls run automatically. Notolith checks for an explicit read-only annotation without a conflicting destructive hint, but the server supplies these declarations. Arguments can disclose details from the question or library. OpenAI receives tool descriptions and results. Local history includes result previews. [Local executable servers](development.md#test-assistant-integrations) run with your user permissions.
+Only connect trusted servers. Calls run automatically. Notolith checks for an explicit read-only annotation without a conflicting destructive hint, but the server supplies these declarations. Arguments can disclose details from the question or library. The selected AI provider receives tool descriptions and results. Local history includes result previews. [Local executable servers](development.md#test-assistant-integrations) run with your user permissions.
 
 Notolith attempts credential refresh. If authorization expires, other sources can remain available. Reconnect in Settings. **Disconnect** disables the server and clears this library’s stored grant. **Remove** also deletes the entry. For OAuth grants, both request revocation of refresh and access tokens when supported. If revocation is unavailable or fails, follow the warning and revoke access on the service’s website. The service controls whether an authorization entry remains.

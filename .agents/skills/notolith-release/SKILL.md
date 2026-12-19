@@ -17,6 +17,11 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 - Install the locked pnpm dependencies including optional platform packages before Cargo tests. Keep Intel macOS support on Apple Silicon build hosts. When upgrading Codex, verify the bundled notices and test the App Server login and dynamic tool protocol.
 - Verify sign-in on a machine without Codex on PATH. Keep `codex-code-mode-host` beside `codex` on every platform. Exercise library search and read through Code Mode with a disposable note. Direct tool calls alone can miss a broken helper. On Linux, keep both binaries under `usr/share/notolith` using `tauri.linux.conf.json`. linuxdeploy rewrites ELF files under `usr/bin` and `usr/lib` and can break these binaries. Compare both AppDir copies against `src-tauri/target/sidecars/` and check executable permissions.
 
+## Bundled Mistral Vibe
+
+- Pin the official Vibe App Server release and target archive digests in `scripts/stage-vibe.mjs`. Keep the ZIP intact with its licenses and Python runtime. Check `target/sidecars/vibe.zip` under the Tauri resource directory against the staged archive. In the Linux AppDir it lives under `usr/lib/Notolith/`.
+- Check startup without system Vibe or Python on PATH. Test extraction with a clean cache and browser sign-in, cancellation, account restoration and sign-out with an isolated OS credential store. Vibe may share credentials with another installation. Verify the OAuth protocol and a disposable library read when upgrading the client.
+
 ## Linux AppImage and GNOME
 
 - Use **Run Notolith** for live development and **Install AppImage** to test the local release build. The latter runs `scripts/appimage.sh install`. It enables incremental Rust compilation and checks frontend and AppImage fingerprints under `src-tauri/target/appimage-cache/`. Include new build inputs in those checks. GitHub release builds use the normal Tauri workflow.

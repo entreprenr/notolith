@@ -617,7 +617,7 @@ footer .ask {
   gap: 4px 10px;
 }
 #prefContent .aiLibrary .dropdown {
-  max-width: 145px;
+  max-width: 182px;
 }
 #prefContent .aiSettings .dropdown,
 #prefContent .aiSettings select {
@@ -634,6 +634,13 @@ footer .ask {
   margin-top: 4px;
 }
 @container (max-width: 420px) {
+  .aiSettings .aiName {
+    flex-basis: 100%;
+  }
+  #prefContent .aiLibrary .dropdown {
+    flex: 1;
+    min-width: 154px;
+  }
   .aiSettings .aiChoice {
     grid-template-columns: 1fr;
     gap: 5px;

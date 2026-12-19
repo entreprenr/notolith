@@ -1,5 +1,7 @@
 mod external;
+mod mistral;
 mod models;
+mod vibe;
 use crate::{
     mcp::{self, Server},
     message, storage, Desk, Result,
@@ -17,11 +19,17 @@ use tauri::{ipc::Channel, AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use tokio_util::sync::CancellationToken;
 
+#[derive(Clone, Copy, PartialEq, serde::Deserialize)]
+pub enum Provider {
+    Codex,
+    Mistral,
+}
+
 #[derive(Default)]
 struct Access {
     root: String,
     servers: Vec<String>,
-    chat: bool,
+    chat: Option<Provider>,
     cancellation: CancellationToken,
 }
 
@@ -47,7 +55,12 @@ impl Drop for Assistant {
     }
 }
 #[tauri::command]
-pub fn permission(assistant: State<'_, Assistant>, root: String, servers: Vec<String>, chat: bool) {
+pub fn permission(
+    assistant: State<'_, Assistant>,
+    root: String,
+    servers: Vec<String>,
+    chat: Option<Provider>,
+) {
     let mut enabled = assistant.enabled.lock().unwrap();
     enabled.cancellation.cancel();
     *enabled = Access {
@@ -96,6 +109,7 @@ pub fn tool_result(assistant: State<'_, Assistant>, call_id: String, result: Val
 }
 
 struct Session {
+    provider: Provider,
     input: ChildStdin,
     output: mpsc::Receiver<Value>,
     sequence: u64,
@@ -157,13 +171,16 @@ impl Session {
         Ok(command)
     }
 
-    fn spawn(mut command: Command, assistant: &Assistant) -> Result<Self> {
+    fn spawn(mut command: Command, assistant: &Assistant, provider: Provider) -> Result<Self> {
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|error| format!("Could not start bundled Codex: {error}"))?;
+            .map_err(|error| match provider {
+                Provider::Codex => format!("Could not start bundled Codex: {error}"),
+                Provider::Mistral => "Could not start bundled Mistral Vibe".into(),
+            })?;
         let input = child.stdin.take().unwrap();
         let reader = BufReader::new(child.stdout.take().unwrap());
         *assistant.child.lock().unwrap() = Some(child);
@@ -178,12 +195,16 @@ impl Session {
             }
         });
         Ok(Self {
+            provider,
             input,
             output,
             sequence: 0,
         })
     }
     fn initialize(&mut self) -> Result<()> {
+        if self.provider == Provider::Mistral {
+            return vibe::initialize(self);
+        }
         self.call(
             "initialize",
             json!({"capabilities":{"experimentalApi":true},"clientInfo":{"name":"notolith","version":env!("CARGO_PKG_VERSION")}}),
@@ -271,12 +292,7 @@ impl Session {
         mut tools: ChatTools,
         selection: models::Selection,
     ) -> Result<Value> {
-        let mut options = thread_options(!tools.servers.is_empty());
-        let mut names = json!({});
-        for server in &tools.servers {
-            server.offer(&mut options, &mut names);
-        }
-        prompt["servers"] = names;
+        let mut options = tools.options(&mut prompt);
         selection.apply(self, &mut options)?;
         let thread = self.call("thread/start", options)?;
         let thread_id = thread["thread"]["id"]
@@ -362,6 +378,7 @@ fn thread_options(connected: bool) -> Value {
 }
 
 struct ChatTools<'a> {
+    provider: Provider,
     assistant: &'a Assistant,
     desk: &'a Desk,
     root: &'a str,
@@ -372,11 +389,21 @@ struct ChatTools<'a> {
 }
 
 impl ChatTools<'_> {
+    fn options(&self, prompt: &mut Value) -> Value {
+        let mut options = thread_options(!self.servers.is_empty());
+        let mut names = json!({});
+        for server in &self.servers {
+            server.offer(&mut options, &mut names);
+        }
+        prompt["servers"] = names;
+        options
+    }
+
     fn allowed(&self, url: &str) -> bool {
         let enabled = self.assistant.enabled.lock().unwrap();
         !self.cancellation.is_cancelled()
             && enabled.root == self.root
-            && enabled.chat
+            && enabled.chat == Some(self.provider)
             && enabled.servers.iter().any(|server| server == url)
             && self.desk.with_library(self.root, |_| Ok(())).is_ok()
     }
@@ -405,7 +432,10 @@ impl ChatTools<'_> {
         let (sender, receiver) = mpsc::channel();
         {
             let enabled = self.assistant.enabled.lock().map_err(message)?;
-            if !enabled.chat || enabled.root != self.root || self.cancellation.is_cancelled() {
+            if enabled.chat != Some(self.provider)
+                || enabled.root != self.root
+                || self.cancellation.is_cancelled()
+            {
                 return Err("AI disabled".into());
             }
             self.desk.with_library(self.root, |_| Ok(()))?;
@@ -422,31 +452,52 @@ impl ChatTools<'_> {
     }
 }
 
+#[derive(serde::Deserialize)]
+pub struct Question {
+    root: String,
+    servers: Vec<Server>,
+    prompt: Value,
+    selection: Option<models::Selection>,
+}
+
+impl Question {
+    fn validate(&self, access: &Access, provider: Provider) -> Result<()> {
+        if access.chat != Some(provider) || self.root.is_empty() || access.root != self.root {
+            return Err("AI disabled".into());
+        }
+        if self
+            .servers
+            .iter()
+            .any(|server| !access.servers.contains(&server.url))
+        {
+            return Err("MCP server disabled".into());
+        }
+        if !self.prompt.is_object() {
+            return Err("Missing question".into());
+        }
+        Ok(())
+    }
+}
+
 #[tauri::command]
 pub async fn provider(
     app: AppHandle,
     tools: Channel<Value>,
-    root: String,
+    provider: Provider,
     action: String,
-    servers: Vec<Server>,
-    prompt: Option<Value>,
-    selection: Option<models::Selection>,
+    question: Option<Question>,
 ) -> Result<Value> {
-    tauri::async_runtime::spawn_blocking(move || {
-        run(app, tools, root, action, servers, prompt, selection)
-    })
-    .await
-    .map_err(message)?
+    tauri::async_runtime::spawn_blocking(move || run(app, tools, provider, action, question))
+        .await
+        .map_err(message)?
 }
 
 fn run(
     app: AppHandle,
     tools: Channel<Value>,
-    root: String,
+    provider: Provider,
     action: String,
-    servers: Vec<Server>,
-    prompt: Option<Value>,
-    selection: Option<models::Selection>,
+    question: Option<Question>,
 ) -> Result<Value> {
     let assistant = app.state::<Assistant>();
     let desk = app.state::<Desk>();
@@ -455,49 +506,64 @@ fn run(
         .try_lock()
         .map_err(|_| "Request already in progress")?;
     let permission = assistant.enabled.lock().map_err(message)?;
-    if action == "ask" {
-        if !permission.chat || root.is_empty() || permission.root != root {
-            return Err("AI disabled".into());
-        }
-        desk.with_library(&root, |_| Ok(()))?;
-    } else if !servers.is_empty() || prompt.is_some() {
+    if (action == "ask") != question.is_some() {
         return Err("Unexpected context".into());
     }
-    if action == "ask"
-        && servers
-            .iter()
-            .any(|server| !permission.servers.contains(&server.url))
-    {
-        return Err("MCP server disabled".into());
+    if let Some(question) = &question {
+        question.validate(&permission, provider)?;
+        desk.with_library(&question.root, |_| Ok(()))?;
     }
     let cancellation = permission.cancellation.child_token();
     let _guard = cancellation.clone().drop_guard();
-    let session = Session::spawn(Session::bundled_command(&app)?, &assistant)?;
+    drop(permission);
+    let command = match provider {
+        Provider::Codex => Session::bundled_command(&app)?,
+        Provider::Mistral => vibe::bundled_command(&app)?,
+    };
+    let permission = assistant.enabled.lock().map_err(message)?;
+    if cancellation.is_cancelled() {
+        return Err("Cancelled".into());
+    }
+    let mut session = Session::spawn(command, &assistant, provider)?;
     drop(permission);
     let result = (|| {
-        let mut session = session;
         session.initialize()?;
+        if let Some(Question {
+            root,
+            servers,
+            prompt,
+            selection,
+        }) = question
+        {
+            let servers = External::load(&storage(&app)?, &root, servers, &cancellation, &tools)?;
+            let tools = ChatTools {
+                provider,
+                assistant: &assistant,
+                desk: &desk,
+                root: &root,
+                servers,
+                calls: vec![],
+                cancellation,
+                channel: tools,
+            };
+            return match provider {
+                Provider::Codex => session.ask(prompt, tools, selection.unwrap_or_default()),
+                Provider::Mistral => mistral::ask(&mut session, prompt, tools),
+            };
+        }
+        if provider == Provider::Mistral {
+            return vibe::account(&mut session, &action, |url| {
+                app.opener()
+                    .open_url(url, None::<&str>)
+                    .map_err(|_| "Sign-in failed".into())
+            });
+        }
         match action.as_str() {
             "logout" => {
                 session.call("account/logout", Value::Null)?;
                 return Ok(json!(""));
             }
             "login" => session.login(&app)?,
-            "ask" => {
-                let servers =
-                    External::load(&storage(&app)?, &root, servers, &cancellation, &tools)?;
-                let tools = ChatTools {
-                    assistant: &assistant,
-                    desk: &desk,
-                    root: &root,
-                    servers,
-                    calls: vec![],
-                    cancellation,
-                    channel: tools,
-                };
-                let prompt = prompt.filter(Value::is_object).ok_or("Missing question")?;
-                return session.ask(prompt, tools, selection.unwrap_or_default());
-            }
             "account" | "models" => {}
             _ => return Err("Invalid action".into()),
         }
@@ -525,6 +591,32 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn question_requires_the_selected_provider_library_and_servers() {
+        let access = Access {
+            root: "Notes".into(),
+            chat: Some(Provider::Mistral),
+            ..Default::default()
+        };
+        let mut question = Question {
+            root: "Notes".into(),
+            servers: vec![],
+            prompt: json!({"question":"Hello"}),
+            selection: None,
+        };
+        assert!(question.validate(&access, Provider::Mistral).is_ok());
+        assert!(question.validate(&access, Provider::Codex).is_err());
+        question.root = "Archive".into();
+        assert!(question.validate(&access, Provider::Mistral).is_err());
+        question.root = "Notes".into();
+        question.servers.push(Server {
+            name: "Other".into(),
+            url: "stdio:other".into(),
+            oauth: false,
+        });
+        assert!(question.validate(&access, Provider::Mistral).is_err());
+    }
 
     fn bundled_binary() -> std::path::PathBuf {
         let executable = std::env::current_exe().unwrap();
@@ -557,7 +649,7 @@ mod tests {
         );
         let mut command = Session::command(&binary, profile.path()).unwrap();
         command.env("PATH", profile.path());
-        let mut session = Session::spawn(command, &assistant).unwrap();
+        let mut session = Session::spawn(command, &assistant, Provider::Codex).unwrap();
         session.initialize().unwrap();
         let account = session
             .call("account/read", json!({"refreshToken":false}))

@@ -17,6 +17,7 @@ import {
   type PathRename,
   type Snapshot,
   type Preferences,
+  type Provider,
   type Note,
   type Info,
 } from './model'
@@ -63,7 +64,7 @@ type State = {
   version: string
   ready: boolean
   assistantAction: string
-  connected: string
+  accounts: Record<Provider, string>
 }
 export const useDesk = create<State>(() => ({
   roots: [],
@@ -87,11 +88,12 @@ export const useDesk = create<State>(() => ({
   version: '',
   ready: false,
   assistantAction: '',
-  connected: '',
+  accounts: { Codex: '', Mistral: '' },
   general: settings.value.general,
 }))
 export const state = useDesk.getState
 export const patch = useDesk.setState
+export const activeProvider = (desk: State) => desk.prefs.provider || desk.general.provider
 export const lang = () =>
   state().general.language === 'system'
     ? navigator.language.startsWith('de')

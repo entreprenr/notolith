@@ -156,3 +156,37 @@ it('keeps rapid earmark moves and the home pin through a failed settings save', 
   expect(invoke).toHaveBeenCalledTimes(2)
   expect(settings.value.preferences[root]).toMatchObject({ marks: order, home: 'Z.md' })
 })
+
+it('loads Codex-only settings without enabling Mistral or overriding a library', async () => {
+  const value = {
+    general: { model: 'main', effort: 'high' },
+    preferences: { '/Archive': { ai: true }, '/Other': { ai: false, provider: 'Codex' } },
+    codex: true,
+    lastLibrary: '/Archive',
+    release: null,
+  }
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ value, revision: '1' })
+    .mockResolvedValueOnce({ value: {}, revision: '1' })
+  await loadSettings()
+  expect(settings.value).toMatchObject({
+    codex: true,
+    mistral: false,
+    general: { provider: 'Codex', model: 'main', effort: 'high' },
+    preferences: { '/Archive': { ai: true, provider: '' }, '/Other': { ai: false, provider: 'Codex' } },
+  })
+})
+
+it.each([
+  { mistral: 'true' },
+  { general: { provider: 'unknown' } },
+  { preferences: { '/Notes': { provider: 'unknown' } } },
+])(
+  'rejects invalid assistant settings %j without switching providers or overwriting settings',
+  async (invalid) => {
+    const value = { ...settings.value, ...invalid }
+    vi.mocked(invoke).mockResolvedValueOnce({ value, revision: '1' })
+    await expect(loadSettings()).rejects.toThrow(/Invalid/)
+    expect(invoke).toHaveBeenCalledTimes(1)
+  },
+)

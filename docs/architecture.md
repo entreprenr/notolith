@@ -11,7 +11,7 @@ Notolith runs a React application in a Tauri desktop window. The library folder 
 | Editor | CodeMirror 6, Marked, DOMPurify, `yaml` | Source editing, preview, sanitized rendering and front matter |
 | Files and search | `notify`, `tempfile`, BLAKE3, bundled SQLite via `rusqlite` | Recursive watching, staged writes, revisions and FTS5 |
 | Attachments and export | PDF.js, Canvas, html2canvas, jsPDF | PDF page rendering, image previews and rasterized export |
-| Optional integrations | Bundled Codex App Server, Tokio, `rmcp`, Reqwest, OAuth2, `keyring` | Chat sessions, MCP transport, authorization and credentials |
+| Optional integrations | Bundled Codex and Vibe App Servers, Tokio, `rmcp`, Reqwest, OAuth2, `keyring` | Chat sessions, MCP transport, authorization and credentials |
 
 [package.json](../package.json) and [Cargo.toml](../src-tauri/Cargo.toml) declare dependencies. The pnpm and Cargo lockfiles pin the resolved builds. [Vite](../vite.config.ts) serves port 1420 in development and targets ES2022 in `dist/`. [Tauri configuration](../src-tauri/tauri.conf.json) connects the dev server and production assets to the main window. Linux and Windows use custom controls. The [macOS override](../src-tauri/tauri.macos.conf.json) enables native decorations with an overlay title bar.
 
@@ -73,11 +73,13 @@ On Linux, the base directories below default to `~/.config`, `~/.local/share` an
 | Linux path | Contents |
 | --- | --- |
 | `~/.config/notolith/libraries.json` | Ordered array of canonical library paths |
-| `~/.config/notolith/settings.json` | General settings, last library, release information, sign-in flag and preferences keyed by root, including chat and reading state |
+| `~/.config/notolith/settings.json` | General settings, last library, release information, sign-in flags and preferences keyed by root, including chat and reading state |
 | `~/.local/share/notolith/drafts.json` | Original and edited text keyed by root and relative path |
 | `~/.local/share/notolith/recovery/` | Markdown copies from conflict resolution |
 | `~/.local/share/notolith/codex/` | Dedicated Codex profile and empty working directory |
 | `~/.local/share/notolith/servers/` | User-supplied local MCP executables |
+| `~/.local/share/notolith/vibe/` | Vibe sign-in profile and empty working directory |
+| `~/.cache/notolith/vibe-<digest>/` | Mistral Vibe runtime extracted from the packaged archive |
 | `~/.cache/notolith/*.sqlite` | Rebuildable per-library indexes |
 | `~/.cache/notolith/WebKitCache/` and `CacheStorage/` | WebKit caches linked from the persistent data profile |
 
@@ -89,15 +91,16 @@ Close Notolith before editing JSON or clearing caches. A scan rebuilds a missing
 
 ## Assistant and external access
 
-[assistant.tsx](../src/assistant.tsx) synchronizes the enabled root, account state and allowed server URLs with [assistant.rs](../src-tauri/src/assistant.rs). A permission change cancels the previous token, stops the child and invalidates late responses in the webview. A request lock prevents overlapping provider and connection requests.
+[assistant.tsx](../src/assistant.tsx) synchronizes the enabled root, signed-in provider selected for chat and allowed server URLs with [assistant.rs](../src-tauri/src/assistant.rs). Each request names a provider. Rust checks it against the library’s active permission before chat and tool calls. A permission change cancels the previous token, stops the child and invalidates late responses in the webview. A request lock prevents overlapping provider and connection requests.
 
 - **Codex** runs as a bundled App Server process over standard I/O. It uses an app-specific `CODEX_HOME` and keyring authentication. The launcher removes OpenAI and Codex API key variables, sets an empty working directory and disables shell, web search and other built-in tools. Each question starts an ephemeral read-only thread with explicit dynamic tools. [models.rs](../src-tauri/src/assistant/models.rs) rechecks model and effort choices. Only a completed, nonempty answer is accepted.
+- **Mistral** uses the bundled [Vibe App Server](../src-tauri/src/assistant/vibe.rs) for browser OAuth with PKCE, keyring storage, workspace discovery, refresh and sign-out. Notolith starts no Vibe agent session. Rust requests authorization headers for the Mistral API and keeps them out of the webview, settings and prompts. [mistral.rs](../src-tauri/src/assistant/mistral.rs) calls the [stateless Responses API](https://docs.mistral.ai/inference/conversations/responses) with storage disabled, redirects disabled and a limit of 32 tool calls per question. Both providers use the same read-only tool definitions and execution checks. The webview includes only recent messages for the selected provider in the prompt.
 - **Local tools** run through a Tauri channel and a `tool_result` reply matched by call ID. [libraryTools.ts](../src/libraryTools.ts) captures the permitted notes and paths at send time. Search returns up to 50 hits per page. Text reads return up to 16,000 UTF-16 units at a time. Attachments load on demand. PDF reads extract a page’s text or render an image when text is absent. Successful reads populate the source list.
 - **MCP** stays in Rust. [external.rs](../src-tauri/src/assistant/external.rs) maps discovered tools to unique function names and records status and up to 2,000 characters of result text per call. [mcp.rs](../src-tauri/src/mcp.rs) rejects empty or duplicate names, filters annotations, re-lists tools and checks the original input schema and current access before calling. These checks rely on server-supplied descriptions of behavior.
-- **Authorization** uses [OAuth discovery and loopback sign-in](../src-tauri/src/mcp/oauth.rs). [Credentials](../src-tauri/src/mcp/credentials.rs) are scoped by a hash of the root and server URL in the system credential store. Cancellation and serialized keyring access guard against late refreshes after disconnect.
+- **MCP authorization** uses [OAuth discovery and loopback sign-in](../src-tauri/src/mcp/oauth.rs). [Credentials](../src-tauri/src/mcp/credentials.rs) are scoped by a hash of the root and server URL in the system credential store. Cancellation and serialized keyring access guard against late refreshes after disconnect.
 
 The [main window capability](../src-tauri/capabilities/main.json) grants window controls, URL opening, updater access and restart. The content security policy restricts webview connections to self and IPC and image loading to local, data and blob sources. Native commands handle filesystem access, approved URL opening and external services.
 
 ## Distribution
 
-[build.rs](../src-tauri/build.rs) stages both Codex executables from the target-specific pnpm package. Windows and macOS use Tauri external binaries. The [Linux override](../src-tauri/tauri.linux.conf.json) places the unmodified musl binaries under `usr/share/notolith` in the AppImage to avoid ELF rewriting by linuxdeploy. [desktop.rs](../src-tauri/src/desktop.rs) installs a version-aware Linux launcher. The release workflow injects the updater public key and enables signed artifacts. See [packaging and release checks](development.md#build-a-desktop-package).
+[build.rs](../src-tauri/build.rs) stages both Codex executables from the target-specific pnpm package. It runs [stage-vibe.mjs](../scripts/stage-vibe.mjs) to verify the pinned target-specific Vibe ZIP and include its expected SHA-256 digest in the executable. Tauri bundles the ZIP as a resource. Rust verifies it again before extracting into a temporary directory and renaming the directory into the cache. Windows and macOS use Tauri external binaries. The [Linux override](../src-tauri/tauri.linux.conf.json) places the unmodified musl binaries under `usr/share/notolith` in the AppImage to avoid ELF rewriting by linuxdeploy. [desktop.rs](../src-tauri/src/desktop.rs) installs a version-aware Linux launcher. The release workflow injects the updater public key and enables signed artifacts. See [packaging and release checks](development.md#build-a-desktop-package).

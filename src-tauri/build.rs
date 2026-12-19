@@ -50,7 +50,18 @@ fn copy_linux_runtime(binary: &Path, name: &str) {
     fs::copy(binary, directory.join(name)).unwrap();
 }
 
+fn stage_vibe() {
+    println!("cargo:rerun-if-changed=../scripts/stage-vibe.mjs");
+    println!("cargo:rerun-if-changed=target/sidecars/vibe.zip");
+    let status = std::process::Command::new("node")
+        .arg("../scripts/stage-vibe.mjs")
+        .status()
+        .expect("Install Node.js to stage the Mistral Vibe app server");
+    assert!(status.success(), "Failed to stage Mistral Vibe");
+}
+
 fn main() {
+    stage_vibe();
     stage_codex();
     tauri_build::build()
 }

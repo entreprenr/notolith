@@ -9,6 +9,9 @@ export type Snapshot = {
   folders: Record<string, Inventory>
   errors: string[]
 }
+export const providers = ['Codex', 'Mistral'] as const
+export type Provider = (typeof providers)[number]
+
 export type Preferences = {
   theme: string
   mode: string
@@ -19,7 +22,7 @@ export type Preferences = {
   home: string
   positions: Record<string, number>
   ai: boolean
-  provider: string
+  provider: Provider | ''
   servers: Server[]
   history: Message[]
   question: string
@@ -32,7 +35,13 @@ export type Server = {
   reconnect?: boolean
 }
 export type McpCall = { server: string; tool: string; success: boolean; preview: string }
-export type Message = { question: string; answer: string; sources: string[]; calls?: McpCall[] }
+export type Message = {
+  provider?: Provider
+  question: string
+  answer: string
+  sources: string[]
+  calls?: McpCall[]
+}
 export function defaults(): Preferences {
   return {
     theme: 'modern',

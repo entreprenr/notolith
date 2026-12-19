@@ -17,6 +17,7 @@ import {
 } from './model'
 import { selectableButton, context, drag, external, hint, renameNote, run, tagNote } from './commands'
 import {
+  activeProvider,
   current,
   dialog,
   edit,
@@ -471,6 +472,7 @@ function Title({ path }: { path: string }) {
   )
 }
 export function Sheet({ note }: { note?: Note }) {
+  const provider = useDesk(activeProvider)
   const canClear = useDesk((store) => store.prefs.history.length > 0 || store.assistantAction === 'ask')
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -490,7 +492,7 @@ export function Sheet({ note }: { note?: Note }) {
         />
       </svg>
       <div className="sheetBar">
-        {t(note ? 'Read-only' : 'Conversation')}
+        {note ? t('Read-only') : t('Conversation') + ' · ' + provider}
         {!note && (
           <button
             aria-label={t('Clear chat')}

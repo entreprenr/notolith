@@ -110,10 +110,11 @@ test.beforeEach(async ({ page }) => {
       folders['Empty/Leaf'] = { notes: 0, others: 0, folders: 0, revision: 'h' }
     }
     let permitted = ''
+    let permittedProvider: string | null = null
     let permittedServers: string[] = []
     let cancel: (() => void) | undefined
     const invoke = async (command: string, parameters: any = {}) => {
-      const { root, path, change, text, action, prompt, document, value, expected } = parameters
+      const { root, path, change, text, action, document, value, expected } = parameters
       const notes = libraries[root]
       switch (command) {
         case 'plugin:opener|open_url':
@@ -208,6 +209,7 @@ test.beforeEach(async ({ page }) => {
           return info
         case 'permission':
           permitted = root
+          permittedProvider = parameters.chat
           permittedServers = parameters.servers
           cancel?.()
           return
@@ -226,7 +228,8 @@ test.beforeEach(async ({ page }) => {
                 else reject(Error('Codex stopped'))
               }
             })
-          if (action === 'login' || action === 'account') return 'test@example.org'
+          if (action === 'login' || action === 'account')
+            return parameters.provider === 'Mistral' ? 'cloud@example.org' : 'test@example.org'
           if (action === 'models') {
             if (sessionStorage.getItem('modelsFail')) throw Error('Unavailable')
             return [
@@ -247,10 +250,16 @@ test.beforeEach(async ({ page }) => {
             return parameters.url === 'https://example.org/mcp'
           }
           if (action === 'ask') {
-            const servers: string[] = parameters.servers.map((server: { url: string }) => server.url)
+            const { root, prompt, selection } = parameters.question
+            const servers: string[] = parameters.question.servers.map(
+              (server: { url: string }) => server.url,
+            )
             if (!root || root !== permitted || servers.some((url) => !permittedServers.includes(url)))
               throw Error('Invalid scope')
-            sessionStorage.setItem('selection', JSON.stringify(parameters.selection))
+            if (!permittedProvider || parameters.provider !== permittedProvider)
+              throw Error('Provider mismatch')
+            sessionStorage.setItem('provider', parameters.provider)
+            sessionStorage.setItem('selection', JSON.stringify(selection ?? null))
             sessionStorage.setItem('prompt', JSON.stringify(prompt))
             sessionStorage.setItem('selectedServers', JSON.stringify(servers))
             const calls = JSON.parse(sessionStorage.getItem('toolCalls') ?? '[]')
@@ -2093,11 +2102,12 @@ test('AI settings offer account models, filter effort and persist choices across
   const edges = await page
     .locator('.aiChoice select')
     .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right))
-  expect(edges).toHaveLength(2)
+  expect(edges).toHaveLength(3)
   expect(edges[0]).toBeCloseTo(edges[1])
-  await expect(page.locator('.aiSettings select')).toHaveCount(2)
+  expect(edges[0]).toBeCloseTo(edges[2])
+  await expect(page.locator('.aiSettings select')).toHaveCount(5)
   const toggles = await page
-    .locator('.aiLibrary .aiToggle')
+    .locator('.aiLibrary select')
     .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right))
   expect(toggles[0]).toBeCloseTo(edges[0])
   expect(toggles[1]).toBeCloseTo(edges[0])
@@ -2134,6 +2144,100 @@ test('AI settings offer account models, filter effort and persist choices across
   await expect(model).toHaveCount(0)
 })
 
+test('Mistral and Codex restore independent accounts, default and library routing', async ({ page }) => {
+  const settings = async () => {
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'AI integration' }).click()
+  }
+  const ask = page.getByRole('button', { name: 'Ask your library' })
+  const defaultProvider = page.getByRole('combobox', { name: 'Default provider' })
+  const notes = page.getByRole('group', { name: 'Notes', exact: true })
+  const other = page.getByRole('group', { name: 'Other', exact: true })
+  const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
+  const message = page.getByLabel('Message', { exact: true })
+  const send = async (question: string, provider: string) => {
+    await message.fill(question)
+    await message.press('Enter')
+    await expect(page.getByRole('log')).toContainText(question)
+    expect(await page.evaluate(() => sessionStorage.getItem('provider'))).toBe(provider)
+    return page.evaluate(() => JSON.parse(sessionStorage.getItem('prompt')!))
+  }
+  await settings()
+  await expect(defaultProvider).toHaveValue('Codex')
+  await expect(notes.getByRole('combobox')).toHaveValue('')
+  await notes.getByRole('checkbox').check()
+  await other.getByRole('checkbox').check()
+  await other.getByRole('combobox').selectOption('Codex')
+  await defaultProvider.selectOption('Mistral')
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  await expect(page.getByRole('combobox', { name: 'Model', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(ask).toHaveCount(0)
+  await settings()
+  const login = mistral.getByRole('button', { name: 'Sign in to Mistral' })
+  await page.evaluate(() => sessionStorage.setItem('pause', 'login'))
+  await login.click()
+  await expect(mistral.getByRole('status')).toBeVisible()
+  await mistral.getByRole('button', { name: 'Cancel' }).click()
+  await expect(login).toBeEnabled()
+  await page.evaluate(() => sessionStorage.removeItem('pause'))
+  await login.click()
+  await expect(mistral).toContainText('cloud@example.org')
+  await page.keyboard.press('Escape')
+  await ask.click()
+  await expect(page.locator('.sheetBar')).toContainText('Mistral')
+  await send('Private Mistral context', 'Mistral')
+  expect(await page.evaluate(() => sessionStorage.getItem('selection'))).toBe('null')
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.mistral))
+    .toBe(true)
+  await page.reload()
+  await ask.click()
+  expect((await send('Mistral follow-up', 'Mistral')).history[0].question).toBe(
+    'Private Mistral context',
+  )
+  await settings()
+  await expect(defaultProvider).toHaveValue('Mistral')
+  await expect(other.getByRole('combobox')).toHaveValue('Codex')
+  await notes.getByRole('combobox').selectOption('Codex')
+  await page.keyboard.press('Escape')
+  expect((await send('Independent context', 'Codex')).history).toEqual([])
+  await settings()
+  await notes.getByRole('combobox').selectOption('')
+  await mistral.getByRole('button', { name: 'Sign out' }).click()
+  await expect(login).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(ask).toHaveCount(0)
+  await pressShortcut(page, 'nextLibrary')
+  await ask.click()
+  expect((await send('Other library', 'Codex')).history).toEqual([])
+})
+
+test('changing providers stops pending Mistral requests and ignores late answers', async ({ page }) => {
+  await openSavedChat(page)
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('button', { name: 'Sign in to Mistral' }).click()
+  const provider = page.getByRole('combobox', { name: 'Default provider' })
+  await provider.selectOption('Mistral')
+  await page.keyboard.press('Escape')
+  const message = page.getByLabel('Message', { exact: true })
+  await page.evaluate(() => {
+    sessionStorage.setItem('pause', 'ask')
+    sessionStorage.setItem('lateReply', 'yes')
+  })
+  await message.fill('Preserve my draft')
+  await message.press('Enter')
+  await expect(message).toBeDisabled()
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await provider.selectOption('Codex')
+  await page.keyboard.press('Escape')
+  await expect(message).toBeEnabled()
+  await expect(message).toHaveValue('Preserve my draft')
+  await expect(page.getByRole('log')).not.toContainText('Late reply')
+})
+
 test('AI settings retry model discovery and fit narrow windows', async ({ page }) => {
   await page.evaluate(() => sessionStorage.setItem('modelsFail', 'yes'))
   await pressShortcut(page, 'settings')
@@ -2163,6 +2267,8 @@ test('AI settings retry model discovery and fit narrow windows', async ({ page }
   await expect(page.locator('.noteTitle')).toHaveText('A')
   await pressShortcut(page, 'settings')
   await page.getByRole('tab', { name: 'KI-Integration' }).click()
+  await expect(page.getByRole('combobox', { name: 'Standardanbieter' })).toHaveValue('Codex')
+  await expect(page.getByRole('button', { name: 'Bei Mistral anmelden' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Modell' })).toHaveValue('')
   await expect(page.getByRole('combobox', { name: 'Denkaufwand' })).toHaveValue('')
 })
@@ -2170,7 +2276,7 @@ test('AI settings retry model discovery and fit narrow windows', async ({ page }
 test('model dropdowns support type-ahead, Tab and outside clicks', async ({ page }) => {
   await pressShortcut(page, 'settings')
   await page.getByRole('tab', { name: 'AI integration' }).click()
-  await expect(page.locator('.aiSettings select')).toHaveCount(0)
+  await expect(page.locator('.aiSettings select')).toHaveCount(3)
   await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
   const model = page.getByRole('combobox', { name: 'Model', exact: true })
   await model.click()
@@ -2281,61 +2387,66 @@ test('assistant requires both a connection and per-library permission', async ({
   await expect(page.locator('.reply')).toHaveCount(0)
 })
 
-test('Codex reads nested notes and PDF pages on demand and respects current-note scope', async ({
-  page,
-}) => {
-  const pdf = new jsPDF()
-  pdf.addPage()
-  pdf.text('Cedar report', 20, 20)
-  await page.evaluate((data) => {
-    sessionStorage.setItem('testFile', 'Attachments/Sub/Cedar.pdf')
-    sessionStorage.setItem('testData', data)
-    sessionStorage.setItem(
-      'toolCalls',
-      JSON.stringify([
-        { tool: 'library_search', callId: 'search', arguments: {} },
-        { tool: 'library_read', callId: 'note', arguments: { path: 'Team Work/Plan.md' } },
-        {
-          tool: 'library_read',
-          callId: 'pdf',
-          arguments: { path: 'Attachments/Sub/Cedar.pdf', page: 2 },
-        },
-      ]),
-    )
-  }, pdf.output())
-  await page.reload()
-  await page.locator('#settings').click()
-  await page.getByRole('tab', { name: 'AI integration' }).click()
-  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  const ask = page.getByRole('button', { name: 'Ask your library' })
-  await ask.click()
-  const message = page.getByLabel('Message', { exact: true })
-  await message.fill('What is planned?')
-  await message.press('Enter')
-  await expect(page.locator('.reply')).toContainText('Team Work/Plan.md')
-  await expect(page.locator('.reply')).toContainText('Attachments/Sub/Cedar.pdf')
-  const saved = (key: string) => page.evaluate((key) => sessionStorage.getItem(key), key)
-  expect(await saved('prompt')).not.toContain('Meeting')
-  expect(await saved('search')).not.toContain('Private.md')
-  expect(await saved('note')).toContain('Meeting')
-  expect(await saved('pdf')).toContain('Cedar report')
-  await page.getByRole('button', { name: 'Entire library' }).click()
-  await message.fill('Summarize this')
-  await message.press('Enter')
-  await expect(page.locator('.reply')).toHaveCount(2)
-  expect(await saved('prompt')).not.toContain('What is planned?')
-  expect(await saved('search')).not.toContain('Plan.md')
-  for (const key of ['note', 'pdf']) expect(JSON.parse((await saved(key))!).success).toBe(false)
-  await page.reload()
-  await expect(ask).toBeVisible()
-  await page.locator('#settings').click()
-  await page.getByRole('tab', { name: 'AI integration' }).click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(ask).toHaveCount(0)
-})
+for (const provider of ['Codex', 'Mistral']) {
+  test(`${provider} reads nested notes and PDF pages on demand and respects current-note scope`, async ({
+    page,
+  }) => {
+    const pdf = new jsPDF()
+    pdf.addPage()
+    pdf.text('Cedar report', 20, 20)
+    await page.evaluate((data) => {
+      sessionStorage.setItem('testFile', 'Attachments/Sub/Cedar.pdf')
+      sessionStorage.setItem('testData', data)
+      sessionStorage.setItem(
+        'toolCalls',
+        JSON.stringify([
+          { tool: 'library_search', callId: 'search', arguments: {} },
+          { tool: 'library_read', callId: 'note', arguments: { path: 'Team Work/Plan.md' } },
+          {
+            tool: 'library_read',
+            callId: 'pdf',
+            arguments: { path: 'Attachments/Sub/Cedar.pdf', page: 2 },
+          },
+        ]),
+      )
+    }, pdf.output())
+    await page.reload()
+    await page.locator('#settings').click()
+    await page.getByRole('tab', { name: 'AI integration' }).click()
+    await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+    await page.getByRole('combobox', { name: 'Default provider' }).selectOption(provider)
+    const name = provider === 'Codex' ? 'Sign in to ChatGPT' : 'Sign in to Mistral'
+    await page.getByRole('button', { name }).click()
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    const ask = page.getByRole('button', { name: 'Ask your library' })
+    await ask.click()
+    const message = page.getByLabel('Message', { exact: true })
+    await message.fill('What is planned?')
+    await message.press('Enter')
+    await expect(page.locator('.reply')).toContainText('Team Work/Plan.md')
+    await expect(page.locator('.reply')).toContainText('Attachments/Sub/Cedar.pdf')
+    const saved = (key: string) => page.evaluate((key) => sessionStorage.getItem(key), key)
+    expect(await saved('provider')).toBe(provider)
+    expect(await saved('prompt')).not.toContain('Meeting')
+    expect(await saved('search')).not.toContain('Private.md')
+    expect(await saved('note')).toContain('Meeting')
+    expect(await saved('pdf')).toContain('Cedar report')
+    await page.getByRole('button', { name: 'Entire library' }).click()
+    await message.fill('Summarize this')
+    await message.press('Enter')
+    await expect(page.locator('.reply')).toHaveCount(2)
+    expect(await saved('prompt')).not.toContain('What is planned?')
+    expect(await saved('search')).not.toContain('Plan.md')
+    for (const key of ['note', 'pdf']) expect(JSON.parse((await saved(key))!).success).toBe(false)
+    await page.reload()
+    await expect(ask).toBeVisible()
+    await page.locator('#settings').click()
+    await page.getByRole('tab', { name: 'AI integration' }).click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(ask).toHaveCount(0)
+  })
+}
 
 test('Codex can read an image in a library without Markdown files', async ({ page }) => {
   await page.evaluate(() => {

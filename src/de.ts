@@ -45,8 +45,8 @@ export const german: Record<string, string> = {
   'Collapse sidebar': 'Seitenleiste einklappen',
   'Confirm removal': 'Entfernen bestätigen',
   Connect: 'Verbinden',
-  'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and OpenAI receives results. Connect only servers you trust.':
-    'Notolith verbindet diese Bibliothek unabhängig von deinem KI-Konto mit Servern. Nur als schreibgeschützt gekennzeichnete Werkzeuge können automatisch ausgeführt werden. Die Server erhalten die Argumente, OpenAI die Ergebnisse. Verbinde nur Server, denen du vertraust.',
+  'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and the selected AI provider receives results. Connect only servers you trust.':
+    'Notolith verbindet diese Bibliothek unabhängig von deinem KI-Konto mit Servern. Nur als schreibgeschützt gekennzeichnete Werkzeuge können automatisch ausgeführt werden. Die Server erhalten die Argumente, der gewählte KI-Anbieter die Ergebnisse. Verbinde nur Server, denen du vertraust.',
   'Open this library and enable AI to connect.':
     'Öffne diese Bibliothek und aktiviere die KI, um eine Verbindung herzustellen.',
   'Checking tools… Complete sign-in in your browser if prompted.':
@@ -206,8 +206,28 @@ export const german: Record<string, string> = {
   'Pin as home': 'Als Startnotiz festlegen',
   Previous: 'Zurück',
   Properties: 'Eigenschaften',
-  'Codex can search and read notes and attachments in enabled libraries. Questions, recent chat and requested content go to OpenAI. Signing out affects all libraries.':
-    'Codex kann Notizen und Anhänge in aktivierten Bibliotheken durchsuchen und lesen. Fragen, der letzte Chatverlauf und angeforderte Inhalte werden an OpenAI übermittelt. Eine Abmeldung betrifft alle Bibliotheken.',
+  'The selected provider can search and read notes and attachments in enabled libraries. It receives your question, recent chat with that provider and requested content. Signing out affects all libraries using that account.':
+    'Der gewählte Anbieter kann Notizen und Anhänge in aktivierten Bibliotheken durchsuchen und lesen. Er erhält deine Frage, den letzten Chatverlauf mit diesem Anbieter und angeforderte Inhalte. Eine Abmeldung betrifft alle Bibliotheken, die dieses Konto nutzen.',
+  'Mistral uses Vibe browser sign-in. Mistral Cloud usage charges may apply. Signing in or out can also affect Vibe on this device.':
+    'Mistral nutzt die Browser-Anmeldung von Vibe. Für die Nutzung der Mistral Cloud können Kosten anfallen. An- und Abmeldung können sich auch auf Vibe auf diesem Gerät auswirken.',
+  'Sign in to Mistral': 'Bei Mistral anmelden',
+  'Asking Mistral…': 'Mistral wird gefragt…',
+  'Mistral returned no answer': 'Mistral hat keine Antwort geliefert',
+  'Mistral timed out': 'Zeitüberschreitung bei Mistral',
+  'Mistral request failed': 'Anfrage an Mistral fehlgeschlagen',
+  'Mistral reached the tool call limit': 'Mistral hat das Limit für Werkzeugaufrufe erreicht',
+  'Could not start bundled Mistral Vibe': 'Das mitgelieferte Mistral Vibe konnte nicht gestartet werden',
+  'Could not access Mistral. Check your connection and sign in again.':
+    'Kein Zugriff auf Mistral. Prüfe deine Verbindung und melde dich erneut an.',
+  'Invalid response from Mistral': 'Ungültige Antwort von Mistral',
+  'Could not reach Mistral Cloud': 'Mistral Cloud ist nicht erreichbar',
+  'Sign in to Mistral again': 'Melde dich erneut bei Mistral an',
+  'Check your Mistral Cloud access and billing':
+    'Prüfe deinen Zugang zur Mistral Cloud und die Abrechnung',
+  'Mistral rate limit reached. Try again later.':
+    'Mistral-Anfragelimit erreicht. Versuche es später erneut.',
+  'Sign-in required': 'Anmeldung erforderlich',
+  'Invalid sign-in URL': 'Ungültige Anmelde-URL',
   'Sign in to ChatGPT': 'Bei ChatGPT anmelden',
   'Complete sign-in in your browser.': 'Schließe die Anmeldung im Browser ab.',
   'Entire library': 'Gesamte Bibliothek',

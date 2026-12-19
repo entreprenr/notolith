@@ -22,6 +22,8 @@ cd notolith
 
 Install JavaScript dependencies **before Cargo tests or builds**. [build.rs](../src-tauri/build.rs) reads the locked `@openai/codex` package even when AI is disabled. Keep optional dependencies enabled so the platform binaries are available. The pnpm configuration includes x64 alongside the host CPU for Intel macOS builds on Apple Silicon.
 
+The first Cargo build for a target downloads the official [Vibe App Server release](https://github.com/mistralai/mistral-vibe/releases/tag/v3.2.7) from GitHub. [stage-vibe.mjs](../scripts/stage-vibe.mjs) checks its SHA-256 digest and reuses a matching `src-tauri/target/sidecars/vibe.zip`. For offline builds, prepopulate that path with the matching archive. Keep the ZIP intact, including its bundled notices, Python runtime and libraries. The packaged application needs no runtime download.
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm tauri dev
@@ -74,7 +76,7 @@ pnpm tauri build --debug --no-bundle
 | `pnpm test` | Vitest tests under `src/` for note, path, link and replacement logic, settings, library tools, module names and Linux packaging scripts |
 | `pnpm e2e` | Playwright drives Chromium with a simulated Tauri IPC bridge, two default in-memory libraries, sample attachments and mock assistant responses. Session storage simulates native JSON files across reloads. |
 | `pnpm build` | TypeScript checks source, tests and root configuration with strict and unused-symbol checks. Vite then builds `dist/`. |
-| `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, bundled Codex and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
+| `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, bundled Codex, Vibe startup, a loopback Mistral API and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
 | `pnpm tauri build --debug --no-bundle` | Compiles an unbundled desktop executable under `src-tauri/target/debug/` with built frontend assets |
 
 Run a narrower set while iterating. The following examples use test name or file filters.
@@ -99,6 +101,8 @@ Playwright simulates the native boundary. Check these flows in a desktop build o
 
 ### Test assistant integrations
 
+Test each provider with a disposable account and keyring. Select Mistral as default and override one library with Codex. Verify sign-in, cancellation, restart, source links, current-note scope and sign-out. Switch providers during a pending request. Check that the draft survives and previous exchanges stay with their original provider. For Mistral, check that a fresh cache extracts Vibe, the browser opens `auth.mistral.ai`, and a real chat can read a disposable note. Vibe sign-in and sign-out can affect an existing CLI login.
+
 The default Rust suite uses [a random-code stdio server](../tests/mcp-example.py) and [a loopback OAuth fixture](../tests/mcp-oauth.py) on Unix. These cover tool filtering, callback state, credential refresh, revocation and changing permissions without a real account. The separate opt-in test contacts public Frankfurter and Notion endpoints for a conversion and sign-in metadata.
 
 ```sh
@@ -112,7 +116,7 @@ mkdir -p "$XDG_DATA_HOME/notolith/servers"
 install -m 755 tests/mcp-example.py "$XDG_DATA_HOME/notolith/servers/codes"
 ```
 
-Open the test library, enable AI, add `stdio:codes` in **Settings → MCP servers** and connect. Connection is independent of ChatGPT sign-in. For a live chat test, [sign in](behavior.md#ask-your-library), ask for a fresh code and compare the receipt with `servers/codes.log`. Uncheck the server, ask again and verify no new call. Test cancellation, disconnect and removal with disposable credentials. Never log real tokens.
+Open the test library, enable AI, add `stdio:codes` in **Settings → MCP servers** and connect. Connection is independent of AI provider sign-in. For a live chat test, [sign in](behavior.md#ask-your-library), ask for a fresh code and compare the receipt with `servers/codes.log`. Uncheck the server, ask again and verify no new call. Test cancellation, disconnect and removal with disposable credentials. Never log real tokens.
 
 Local server identifiers accept ASCII letters, digits and hyphens. The executable must be a regular file in the app data `servers` directory, with `.exe` on Windows. Symlinked launchers and symlinked server directories are rejected. Local processes run as the current user. For a local Streamable HTTP server, use `http://localhost` with the appropriate port and path. Remote connections require HTTPS.
 
@@ -122,6 +126,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 | --- | --- |
 | Blank library picker in a browser | Launch `pnpm tauri dev` for native IPC. Use the Playwright fixture for simulated libraries. |
 | Vite or Playwright cannot start | Free port 1420. Vite uses a strict port and Playwright owns its test server. |
+| Cargo cannot stage Vibe | Check GitHub release access and the target digest in `scripts/stage-vibe.mjs`. Keep `target/sidecars/vibe.zip` relative to the resource directory in unbundled builds. |
 | Cargo cannot stage Codex | Rerun the frozen pnpm install with optional packages. Check the target CPU and both `codex` and `codex-code-mode-host` in `src-tauri/target/sidecars/`. Unbundled builds need both executables beside Notolith. |
 | pnpm warns about `core-js` | Only `esbuild` is allowed to run install scripts. The project ignores the `core-js` funding script. For a stale warning after an upgrade, move `node_modules` aside and repeat the frozen install. |
 | Settings fail to load or save | Read the reported pathname. Close all instances, back up [local data](architecture.md#local-storage) and check JSON validity, permissions and concurrent edits. Retry after fixing the cause. |
@@ -148,7 +153,7 @@ Use **Install AppImage** in IntelliJ IDEA or [scripts/appimage.sh](../scripts/ap
 
 The script checks dependencies and runs Cargo with incremental release compilation. TypeScript uses an incremental cache. Input and output fingerprints allow reuse of the frontend and image. Identical installations skip copying. Move `src-tauri/target/appimage-cache/` aside to force frontend and packaging work. When adding build inputs, review both fingerprint lists. The [Debian package lookup helper](../scripts/appimage-tools/dpkg-query) caches library ownership queries and delegates other requests to the system tool.
 
-The script verifies the packaged Codex binaries against the staged copies in `target/sidecars/`. When changing packaging, check both executables under `Notolith.AppDir/usr/share/notolith/` and exercise a real library read with the bundled helper and no system Codex on `PATH`.
+The script verifies the packaged Codex binaries and Vibe archive against the staged copies in `target/sidecars/`. When changing packaging, check both executables under `Notolith.AppDir/usr/share/notolith/` and exercise a real library read with the bundled helper and no system Codex on `PATH`.
 
 Launch the installed file once. For example, version `0.1.0` installs as `~/Applications/Notolith/Notolith-0.1.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
 

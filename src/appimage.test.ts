@@ -43,7 +43,7 @@ function mockBuild(project: string) {
   }
   writeFileSync(join(project, 'src-tauri/Cargo.toml'), '[package]\nversion = "0.1.0"\n')
   writeFileSync(join(project, 'src/page.ts'), 'fresh')
-  for (const binary of ['codex', 'codex-code-mode-host'])
+  for (const binary of ['codex', 'codex-code-mode-host', 'vibe.zip'])
     writeFileSync(join(project, 'src-tauri/target/sidecars', binary), binary, { mode: 0o755 })
   writeFileSync(join(project, 'src-tauri/backend.rs'), '')
   const pnpm = join(project, '.build-tools/bin/pnpm')
@@ -66,6 +66,8 @@ case "$1" in
       cp src-tauri/target/release/notolith src-tauri/target/release/bundle/appimage/Notolith_0.1.0_amd64.AppImage
       mkdir -p src-tauri/target/release/bundle/appimage/Notolith.AppDir/usr/share/notolith
       cp src-tauri/target/sidecars/codex* src-tauri/target/release/bundle/appimage/Notolith.AppDir/usr/share/notolith/
+      mkdir -p src-tauri/target/release/bundle/appimage/Notolith.AppDir/usr/lib/Notolith/target/sidecars
+      cp src-tauri/target/sidecars/vibe.zip src-tauri/target/release/bundle/appimage/Notolith.AppDir/usr/lib/Notolith/target/sidecars/
       echo "AppImage packaged"
     fi ;;
 esac
@@ -134,6 +136,8 @@ linuxTest('only repeats the affected build steps and repairs damaged outputs', (
   writeFileSync(join(project, 'src-tauri/target/sidecars/codex'), 'updated Codex')
   expect(run('build')).toContain('AppImage packaged')
   writeFileSync(join(project, 'src-tauri/target/sidecars/codex-code-mode-host'), 'updated host')
+  expect(run('build')).toContain('AppImage packaged')
+  writeFileSync(join(project, 'src-tauri/target/sidecars/vibe.zip'), 'updated Vibe')
   expect(run('build')).toContain('AppImage packaged')
   writeFileSync(join(project, 'src-tauri/icons/icon.png'), 'new icon')
   expect(run('build')).toContain('AppImage packaged')

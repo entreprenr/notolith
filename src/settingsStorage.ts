@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { defaults, type Preferences } from './model'
+import { defaults, providers, type Preferences, type Provider } from './model'
 
 export const pageZoom = { minimum: 60, maximum: 200, step: 10, initial: 100 }
 
@@ -9,7 +9,7 @@ export type General = {
   bindings: Record<string, string>
   model: string
   effort: string
-  provider: string
+  provider: Provider
   zoom: number
 }
 export type Latest = { version: string; time: number; tag: string }
@@ -19,6 +19,7 @@ type Settings = {
   lastLibrary: string
   preferences: Record<string, Preferences>
   codex: boolean
+  mistral: boolean
   release: Latest | null
 }
 
@@ -36,6 +37,7 @@ function defaultSettings(): Settings {
     lastLibrary: '',
     preferences: {},
     codex: false,
+    mistral: false,
     release: null,
   }
 }
@@ -54,6 +56,7 @@ function validateSettings(value: Settings) {
   if (!isRecord(value) || !isRecord(value.general) || !isRecord(value.preferences))
     throw Error('Invalid settings.json')
   value.general = { ...defaultSettings().general, ...value.general }
+  if (value.mistral === undefined) value.mistral = false
   const { language, automatic, bindings, provider, zoom } = value.general
   if (
     typeof language !== 'string' ||
@@ -62,12 +65,13 @@ function validateSettings(value: Settings) {
     Object.values(bindings).some((binding) => typeof binding !== 'string') ||
     typeof value.general.model !== 'string' ||
     typeof value.general.effort !== 'string' ||
-    typeof provider !== 'string' ||
+    !providers.includes(provider) ||
     !Number.isInteger(zoom) ||
     zoom < pageZoom.minimum ||
     zoom > pageZoom.maximum ||
     typeof value.lastLibrary !== 'string' ||
-    typeof value.codex !== 'boolean'
+    typeof value.codex !== 'boolean' ||
+    typeof value.mistral !== 'boolean'
   )
     throw Error('Invalid settings.json')
   const { release } = value
@@ -87,6 +91,8 @@ function validateSettings(value: Settings) {
     for (const key of Object.keys(fallback) as (keyof Preferences)[]) {
       if (!matchesDefault(merged[key], fallback[key])) throw Error('Invalid preference: ' + key)
     }
+    if (merged.provider && !providers.includes(merged.provider))
+      throw Error('Invalid preference: provider')
     for (const server of merged.servers) {
       if (
         !isRecord(server) ||

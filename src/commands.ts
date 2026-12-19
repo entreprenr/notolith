@@ -2,6 +2,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import {
+  activeProvider,
   change,
   current,
   dialog,
@@ -88,9 +89,8 @@ export const hint = (id: string, text = label(id)) => ({
 })
 export const eligible = () =>
   !!(
-    state().connected &&
+    state().accounts[activeProvider(state())] &&
     state().prefs.ai &&
-    (state().prefs.provider || state().general.provider) === 'Codex' &&
     (state().notes.length ||
       Object.keys(state().snapshot.attachments).length ||
       state().prefs.servers.some((server) => server.enabled))

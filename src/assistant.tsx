@@ -5,6 +5,7 @@ import { Send, Square } from 'lucide-react'
 import { Dropdown } from './Dropdown'
 import { eligible } from './commands'
 import {
+  activeProvider,
   general,
   native,
   notice,
@@ -16,7 +17,7 @@ import {
   t,
   useDesk,
 } from './store'
-import { name, serverAddress, type McpCall, type Server } from './model'
+import { name, providers, serverAddress, type McpCall, type Provider, type Server } from './model'
 import { libraryTools, type ToolCall } from './libraryTools'
 import { openFile, renderAnswer } from './markdown'
 
@@ -25,24 +26,25 @@ type ChatResult = { answer: string; calls: (Omit<McpCall, 'server'> & { url: str
 let generation = 0
 function permission() {
   generation++
-  const { root, connected, prefs } = state()
-  const enabled = prefs.ai
-  const servers =
-    enabled && connected
-      ? prefs.servers.filter((server) => server.enabled).map((server) => server.url)
-      : []
-  void invoke('permission', { root: enabled ? root : '', servers, chat: !!connected }).catch(notice)
+  const { root, accounts, prefs } = state()
+  const provider = activeProvider(state())
+  const chat = prefs.ai && accounts[provider] ? provider : null
+  const servers = chat
+    ? prefs.servers.filter((server) => server.enabled).map((server) => server.url)
+    : []
+  void invoke('permission', { root: prefs.ai ? root : '', servers, chat }).catch(notice)
 }
 
 async function request<T = string>(
-  action: string,
+  provider: Provider,
+  action: 'login' | 'account' | 'logout' | 'models' | 'ask',
   servers: Server[] = [],
   prompt?: object,
   library?: ReturnType<typeof libraryTools>,
   reconnect?: Set<string>,
 ) {
   const scoped = action === 'ask'
-  if (scoped && (!state().prefs.ai || !state().connected)) throw Error(t('AI disabled'))
+  if (scoped && (!eligible() || activeProvider(state()) !== provider)) throw Error(t('AI disabled'))
   if (state().assistantAction) throw Error(t('Request already in progress'))
   const token = generation
   const root = scoped ? state().root : ''
@@ -59,11 +61,12 @@ async function request<T = string>(
     const result = await library.execute(call)
     if (current()) await invoke('tool_result', { callId: call.callId, result }).catch(notice)
   })
-  patch({ assistantAction: action })
+  patch({ assistantAction: action === 'login' ? 'login:' + provider : action })
   try {
     const { model, effort } = state().general
-    const selection = action === 'ask' ? { model, effort } : undefined
-    return await invoke<T>('provider', { action, servers, prompt, root, tools, selection })
+    const selection = scoped && provider === 'Codex' ? { model, effort } : undefined
+    const question = scoped ? { servers, prompt, root, selection } : undefined
+    return await invoke<T>('provider', { provider, action, question, tools })
   } finally {
     patch({ assistantAction: '' })
   }
@@ -76,17 +79,30 @@ export function startAssistant() {
       next.root !== previous.root ||
       next.prefs.ai !== previous.prefs.ai ||
       next.prefs.servers !== previous.prefs.servers ||
-      next.connected !== previous.connected
+      activeProvider(next) !== activeProvider(previous) ||
+      next.accounts[activeProvider(next)] !== previous.accounts[activeProvider(previous)]
     ) {
       permission()
     }
     if (!eligible() && next.clip === 'chat') patch({ clip: '' })
   })
-  if (savedSettings.value.codex)
-    void request('account')
-      .then((connected) => patch({ connected }))
-      .catch(notice)
+  void restoreAccounts()
 }
+
+const accountKeys = { Codex: 'codex', Mistral: 'mistral' } as const
+
+async function restoreAccounts() {
+  for (const provider of providers) {
+    if (!savedSettings.value[accountKeys[provider]]) continue
+    try {
+      const account = await request(provider, 'account')
+      patch({ accounts: { ...state().accounts, [provider]: account } })
+    } catch (error) {
+      notice(error)
+    }
+  }
+}
+
 type CodexModel = { id: string; name: string; default: boolean; efforts: string[]; fallback: string }
 
 function effortLabel(level: string) {
@@ -100,7 +116,7 @@ function ModelSettings() {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (assistantAction || models || failed) return
-    void request<CodexModel[]>('models')
+    void request<CodexModel[]>('Codex', 'models')
       .then(setModels)
       .catch(() => setFailed(true))
   }, [assistantAction, models, failed])
@@ -162,24 +178,56 @@ function ModelSettings() {
   )
 }
 
-const providers = ['Codex']
-
-export function Integration() {
-  const { roots, root, connected, assistantAction, general: settings } = useDesk()
+function Account({ provider }: { provider: Provider }) {
+  const { assistantAction, accounts } = useDesk()
+  const connected = accounts[provider]
   const [error, setError] = useState('')
-  const signingIn = assistantAction === 'login'
+  const signingIn = assistantAction === 'login:' + provider
   async function connect() {
     const token = generation
     setError('')
     try {
-      const account = await request(connected ? 'logout' : 'login')
-      savedSettings.value.codex = Boolean(account)
+      const account = await request(provider, connected ? 'logout' : 'login')
+      if (token !== generation && !connected) return
+      savedSettings.value[accountKeys[provider]] = Boolean(account)
       savedSettings.changed(notice)
-      patch({ connected: account })
+      patch({ accounts: { ...state().accounts, [provider]: account } })
     } catch (error) {
       if (token === generation) setError(t(String(error)))
     }
   }
+  const signIn = provider === 'Codex' ? 'Sign in to ChatGPT' : 'Sign in to Mistral'
+  return (
+    <div role="group" aria-label={provider}>
+      <div className="prefRow aiAccount">
+        <div className="detail">
+          <strong>{provider}</strong>
+          {connected && <div className="badge">{connected}</div>}
+          {signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>}
+        </div>
+        <button
+          className={connected ? 'secondary' : 'primary'}
+          disabled={!!assistantAction && !signingIn}
+          onClick={() => (signingIn ? permission() : void connect())}
+        >
+          {t(signingIn ? 'Cancel' : connected ? 'Sign out' : signIn)}
+        </button>
+      </div>
+      {error && <div role="alert">{error}</div>}
+      {provider === 'Codex' && connected && <ModelSettings key={connected} />}
+      {provider === 'Mistral' && (
+        <p className="subtext">
+          {t(
+            'Mistral uses Vibe browser sign-in. Mistral Cloud usage charges may apply. Signing in or out can also affect Vibe on this device.',
+          )}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function Integration() {
+  const { roots, root, general: settings } = useDesk()
   return (
     <div className="aiSettings">
       {roots.length > 0 && <small>{t('Libraries')}</small>}
@@ -199,54 +247,39 @@ export function Integration() {
               />
               {t('Enable AI')}
             </label>
-            {providers.length > 1 && (
-              <Dropdown
-                aria-label={t('AI provider')}
-                value={prefs.provider}
-                onChange={(event) => preference({ provider: event.target.value }, path)}
-              >
-                <option value="">{t('Default')}</option>
-                {providers.map((provider) => (
-                  <option key={provider}>{provider}</option>
-                ))}
-              </Dropdown>
-            )}
+            <Dropdown
+              aria-label={t('AI provider')}
+              value={prefs.provider}
+              onChange={(event) => preference({ provider: event.target.value as Provider | '' }, path)}
+            >
+              <option value="">
+                {t('Default')} · {settings.provider}
+              </option>
+              {providers.map((provider) => (
+                <option key={provider}>{provider}</option>
+              ))}
+            </Dropdown>
           </div>
         )
       })}
       <small>{t('All libraries')}</small>
-      {providers.length > 1 && (
-        <label className="aiChoice">
-          {t('Default provider')}
-          <Dropdown
-            value={settings.provider}
-            onChange={(event) => general({ provider: event.target.value })}
-          >
-            {providers.map((provider) => (
-              <option key={provider}>{provider}</option>
-            ))}
-          </Dropdown>
-        </label>
-      )}
-      {connected && <ModelSettings key={connected} />}
-      <div className="prefRow aiAccount">
-        <div className="detail">
-          <strong>ChatGPT</strong>
-          {connected && <div className="badge">{connected}</div>}
-          {signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>}
-        </div>
-        <button
-          className={connected ? 'secondary' : 'primary'}
-          disabled={!!assistantAction && !signingIn}
-          onClick={() => (signingIn ? permission() : void connect())}
+      <label className="aiChoice">
+        {t('Default provider')}
+        <Dropdown
+          value={settings.provider}
+          onChange={(event) => general({ provider: event.target.value as Provider })}
         >
-          {t(signingIn ? 'Cancel' : connected ? 'Sign out' : 'Sign in to ChatGPT')}
-        </button>
-      </div>
-      {error && <div role="alert">{error}</div>}
+          {providers.map((provider) => (
+            <option key={provider}>{provider}</option>
+          ))}
+        </Dropdown>
+      </label>
+      {providers.map((provider) => (
+        <Account key={provider} provider={provider} />
+      ))}
       <p className="subtext">
         {t(
-          'Codex can search and read notes and attachments in enabled libraries. Questions, recent chat and requested content go to OpenAI. Signing out affects all libraries.',
+          'The selected provider can search and read notes and attachments in enabled libraries. It receives your question, recent chat with that provider and requested content. Signing out affects all libraries using that account.',
         )}
       </p>
     </div>
@@ -312,7 +345,7 @@ export function Servers({ root }: { root: string }) {
     <>
       <p>
         {t(
-          'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and OpenAI receives results. Connect only servers you trust.',
+          'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and the selected AI provider receives results. Connect only servers you trust.',
         )}
       </p>
       {!available && <p>{t('Open this library and enable AI to connect.')}</p>}
@@ -440,7 +473,9 @@ function Answer({ markdown }: { markdown: string }) {
 
 export function Chat() {
   const { prefs, root, active, assistantAction } = useDesk()
+  const provider = useDesk(activeProvider)
   const busy = assistantAction === 'ask'
+  const asking = provider === 'Codex' ? 'Asking Codex…' : 'Asking Mistral…'
   const [all, setAll] = useState(true)
   const [excluded, setExcluded] = useState<string[]>([])
   const servers = prefs.servers.filter((server) => server.enabled)
@@ -458,7 +493,10 @@ export function Chat() {
     const library = libraryTools(root, notes, snapshot, all ? undefined : active)
     try {
       const history = all
-        ? prefs.history.slice(-4).map(({ question, answer, sources }) => ({ question, answer, sources }))
+        ? prefs.history
+            .filter((message) => (message.provider ?? 'Codex') === provider)
+            .slice(-4)
+            .map(({ question, answer, sources }) => ({ question, answer, sources }))
         : []
       const prompt = {
         question,
@@ -467,6 +505,7 @@ export function Chat() {
         history,
       }
       const { answer, calls: results } = await request<ChatResult>(
+        provider,
         'ask',
         selected,
         prompt,
@@ -479,7 +518,10 @@ export function Chat() {
       }))
       const sources = [...library.sources]
       if (token === generation && root === state().root && eligible())
-        preference({ history: [...prefs.history, { question, answer, sources, calls }], question: '' })
+        preference({
+          history: [...prefs.history, { provider, question, answer, sources, calls }],
+          question: '',
+        })
     } catch (error) {
       if (token === generation) notice(error)
     } finally {
@@ -498,6 +540,7 @@ export function Chat() {
           <div key={index}>
             <div className="question">{message.question}</div>
             <div className="reply">
+              <small>{message.provider ?? 'Codex'}</small>
               <Answer markdown={message.answer} />
               <p>
                 {message.sources.map((path) => (
@@ -530,9 +573,7 @@ export function Chat() {
             {name}
           </label>
         ))}
-        {busy && (
-          <span role="status">{t(selected.length ? 'Asking Codex…' : 'Searching your library…')}</span>
-        )}
+        {busy && <span role="status">{t(selected.length ? asking : 'Searching your library…')}</span>}
       </div>
       <div className="composer">
         <textarea
