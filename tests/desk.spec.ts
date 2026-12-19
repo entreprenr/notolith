@@ -58,6 +58,28 @@ test.beforeEach(async ({ page }) => {
       libraries['/Notes']['A.md'] =
         '---\ntags: [Sales & Marketing/Knowledge Base/Test, Keep]\n---\n[Guide](Sales%20%26%20Marketing/Knowledge%20Base/Guide.md#Help)'
     }
+    if (sessionStorage.getItem('ancestorRename')) {
+      folders['Research & Development'] = { notes: 3, others: 0, folders: 2, revision: 'research' }
+      folders['Research & Development/Knowledge Base'] = {
+        notes: 1,
+        others: 0,
+        folders: 0,
+        revision: 'kb',
+      }
+      folders['Research & Development/Lab'] = { notes: 1, others: 0, folders: 0, revision: 'lab' }
+      libraries['/Notes']['Research & Development/Overview.md'] =
+        '---\ntags: [Research & Development/Planning]\n---\n[Guide](Knowledge%20Base/Guide.md#Help)'
+      libraries['/Notes']['Research & Development/Knowledge Base/Guide.md'] =
+        '---\ntags: [Research & Development/Knowledge Base/Intro]\n---\n## Help'
+      libraries['/Notes']['Research & Development/Lab/Results.md'] = 'Results'
+      libraries['/Notes']['A.md'] =
+        '---\ntags: [Research & Development, Research & Development/Knowledge Base/Test, Research & Development/Lab/Shared, Keep]\n---\n[Overview](Research%20%26%20Development/Overview.md)'
+    }
+    if (sessionStorage.getItem('mergeFolders')) {
+      folders['R&D'] = { notes: 1, others: 0, folders: 1, revision: 'destination' }
+      folders['R&D/Lab'] = { notes: 1, others: 0, folders: 0, revision: 'existing' }
+      libraries['/Notes']['R&D/Lab/Previous.md'] = 'Previous results'
+    }
     if (sessionStorage.getItem('nestedBranches')) {
       libraries['/Notes']['Team Work/Alpha/Brief.md'] = '---\ntags: [Strategy/Research]\n---\n'
       libraries['/Notes']['Team Work/Summary.md'] = '---\ntags: [Strategy]\n---\n'
@@ -115,12 +137,40 @@ test.beforeEach(async ({ page }) => {
           }
         case 'change':
           if (change.kind === 'moveDirectory') {
-            if (folders[path]?.revision !== change.revision) throw Error('File changed on disk')
-            for (const entries of [folders, notes]) {
-              for (const source of Object.keys(entries)) {
-                if (source !== path && !source.startsWith(path + '/')) continue
-                entries[change.destination + source.slice(path.length)] = entries[source]
-                delete entries[source]
+            const oldParts = path.split('/')
+            const newParts = change.destination.split('/')
+            const steps = []
+            if (oldParts.length !== newParts.length) steps.push([path, change.destination])
+            else {
+              for (let index = oldParts.length - 1; index >= 0; index--) {
+                if (oldParts[index] === newParts[index]) continue
+                const parent = oldParts.slice(0, index)
+                steps.push([
+                  oldParts.slice(0, index + 1).join('/'),
+                  [...parent, newParts[index]].join('/'),
+                ])
+              }
+            }
+            const ancestor = steps.at(-1)![0]
+            if (folders[ancestor]?.revision !== change.revision) throw Error('File changed on disk')
+            const target = steps.at(-1)![1]
+            if (change.merge) {
+              if (folders[target]?.revision !== change.merge.visible) throw Error('File changed on disk')
+              for (const source of Object.keys(notes)) {
+                if (
+                  source.startsWith(ancestor + '/') &&
+                  Object.hasOwn(notes, target + source.slice(ancestor.length))
+                )
+                  throw Error('Already exists: ' + source)
+              }
+            } else if (steps.some(([, to]) => folders[to])) throw Error('Already exists')
+            for (const [from, to] of steps) {
+              for (const entries of [folders, notes]) {
+                for (const source of Object.keys(entries)) {
+                  if (source !== from && !source.startsWith(from + '/')) continue
+                  entries[to + source.slice(from.length)] ??= entries[source]
+                  delete entries[source]
+                }
               }
             }
             return null
@@ -562,6 +612,90 @@ test('folder rename updates inside and outside tags together with links', async 
   expect(library['A.md']).toContain('[Guide](Sales%20&%20Marketing/KB/Guide.md#Help)')
   expect(library['Sales & Marketing/KB/Guide.md']).toContain('Sales & Marketing/KB/Intro')
   expect(library['Sales & Marketing/Knowledge Base/Guide.md']).toBeUndefined()
+})
+
+test('renaming a parent and child together moves every affected note and updates references', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('ancestorRename', 'yes'))
+  await page.reload()
+  await page.locator('nav [data-tag="Research & Development"]').click()
+  await page.locator('nav [data-tag="Research & Development/Knowledge Base"]').click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const input = page.getByLabel('Name', { exact: true })
+  await input.fill('Team Work/KB')
+  await input.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Merge folders?' })).toBeVisible()
+  await expect(page.locator('#noteForm')).toContainText('Research & Development → Team Work')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(input).toHaveValue('Team Work/KB')
+  await input.fill('R&D/KB')
+  await expect(page.locator('#noteForm')).toContainText('Research & Development → R&D')
+  await expect(page.locator('#noteForm')).toContainText('4 notes')
+  await input.press('Enter')
+  await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', 'R&D')
+  await expect(page.locator('nav [data-tag="Research & Development"]')).toHaveCount(0)
+  await expect(page.locator('nav [data-tag="R&D/KB"]')).toBeVisible()
+  const library = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(Object.keys(library).some((path) => path.startsWith('Research & Development/'))).toBe(false)
+  expect(library['R&D/Overview.md']).toContain('R&D/Planning')
+  expect(library['R&D/Overview.md']).toContain('[Guide](KB/Guide.md#Help)')
+  expect(library['R&D/Lab/Results.md']).toBe('Results')
+  expect(library['R&D/KB/Guide.md']).toContain('R&D/KB/Intro')
+  expect(library['A.md']).toContain('tags: [R&D, R&D/KB/Test, R&D/Lab/Shared, Keep]')
+  expect(library['A.md']).toContain('[Overview](R&D/Overview.md)')
+})
+
+async function requestFolderMerge(page: Page) {
+  await page.evaluate(() => {
+    sessionStorage.setItem('ancestorRename', 'yes')
+    sessionStorage.setItem('mergeFolders', 'yes')
+  })
+  await page.reload()
+  const source = page.locator('nav [data-tag="Research & Development"]')
+  await source.click()
+  await source.click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const input = page.getByLabel('Name', { exact: true })
+  await input.fill('R&D')
+  await input.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Merge folders?' })).toBeVisible()
+}
+
+test('a folder merge requires confirmation and combines notes, tags and links', async ({ page }) => {
+  await requestFolderMerge(page)
+  await expect(page.locator('#noteForm')).toContainText('Research & Development → R&D')
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  const before = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(before['Research & Development/Overview.md']).toBeDefined()
+  expect(before['R&D/Overview.md']).toBeUndefined()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  const input = page.getByLabel('Name', { exact: true })
+  await expect(input).toBeFocused()
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
+  await input.press('Enter')
+  await page.getByRole('button', { name: 'Merge folders', exact: true }).click()
+  await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', 'R&D')
+  await expect(page.locator('nav [data-tag="Research & Development"]')).toHaveCount(0)
+  const after = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(after['R&D/Overview.md']).toContain('R&D/Planning')
+  expect(after['R&D/Lab/Previous.md']).toBe('Previous results')
+  expect(after['R&D/Lab/Results.md']).toBe('Results')
+  expect(after['R&D/Knowledge Base/Guide.md']).toContain('R&D/Knowledge Base/Intro')
+  expect(after['A.md']).toContain('[Overview](R&D/Overview.md)')
+  expect(after['A.md']).toContain('R&D/Lab/Shared')
+})
+
+test('a destination change after confirmation is requested stops the merge', async ({ page }) => {
+  await requestFolderMerge(page)
+  const before = await page.evaluate(() => {
+    ;(window as any).folders['R&D'].revision = 'changed'
+    return (window as any).libraries['/Notes']
+  })
+  await page.getByRole('button', { name: 'Merge folders', exact: true }).click()
+  await expect(page.locator('#noteForm [role="alert"]')).toContainText('File changed on disk')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('R&D')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
 })
 
 test('a stale folder rename leaves tags and links untouched', async ({ page }) => {

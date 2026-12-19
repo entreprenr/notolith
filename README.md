@@ -85,6 +85,10 @@ The current folder and tags already on the note appear with a trailing slash. Se
 
 Renaming a folder in Notolith updates matching tags throughout the library, including notes stored elsewhere. For example, renaming the `Knowledge Base` subfolder to `KB` changes `Sales & Marketing/Knowledge Base/Test` to `Sales & Marketing/KB/Test`.
 
+When you edit several names in a folder path, each renamed folder keeps all its contents. Changing `Research & Development/Knowledge Base` to `R&D/KB` also moves the parent’s own notes and other subfolders under `R&D`. Adding or removing path levels moves only the selected folder.
+
+To combine two folders, rename one to the exact name of the other. For example, rename `Research & Development` to `R&D`, then choose **Merge folders**. **Cancel** returns to the name field without moving anything. Notolith combines matching subfolders, moves hidden items too, and removes the emptied source folder. If two files would share a path, the merge stops. Rename one of the conflicting files before trying again.
+
 Page through the entire library in **All notes**. In a folder or tag, page turns stay within its direct matches. If there are none, Notolith opens the first child in sidebar order and repeats until it finds direct notes or reaches an empty leaf.
 
 On Linux, Notolith uses the following files. Custom `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` directories override `~/.config`, `~/.local/share` and `~/.cache` respectively.

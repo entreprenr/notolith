@@ -35,6 +35,13 @@ pub struct Inventory {
     revision: String,
 }
 #[derive(Deserialize)]
+pub struct MergeCheck {
+    source: String,
+    destination: String,
+    visible: String,
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Change {
     Save {
@@ -52,6 +59,7 @@ pub enum Change {
         destination: String,
     },
     MoveDirectory {
+        merge: Option<MergeCheck>,
         revision: String,
         destination: String,
     },
@@ -304,6 +312,134 @@ fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
     }
 }
 
+type Move = (PathBuf, PathBuf);
+
+fn directory_steps(source: &Path, target: &Path) -> Vec<Move> {
+    if source.components().count() != target.components().count() {
+        return vec![(source.to_owned(), target.to_owned())];
+    }
+
+    let mut steps = Vec::new();
+    for (current, requested) in source.ancestors().zip(target.ancestors()) {
+        if current == requested {
+            break;
+        }
+        if current.file_name() != requested.file_name() {
+            let destination = current.with_file_name(requested.file_name().unwrap());
+            steps.push((current.to_owned(), destination));
+        }
+    }
+    steps
+}
+
+fn move_directory(
+    source: &Path,
+    target: &Path,
+    revision: &str,
+    merge: Option<MergeCheck>,
+) -> io::Result<()> {
+    if target.starts_with(source) || source.starts_with(target) || !source.is_dir() {
+        return Err(invalid("Invalid destination"));
+    }
+    let mut steps = directory_steps(source, target);
+    let (ancestor, destination) = steps.pop().ok_or_else(|| invalid("Invalid destination"))?;
+    for (_, path) in &steps {
+        if path.try_exists()? {
+            return Err(invalid("Invalid destination"));
+        }
+    }
+    verify_directory(&ancestor, revision, Visit::Notes)?;
+    let mut empty = Vec::new();
+    if let Some(check) = merge {
+        verify_directory(&destination, &check.visible, Visit::Notes)?;
+        verify_directory(&ancestor, &check.source, Visit::Deletion)?;
+        verify_directory(&destination, &check.destination, Visit::Deletion)?;
+        let mut moves = Vec::new();
+        plan_merge(
+            &ancestor,
+            &ancestor,
+            &destination,
+            &steps,
+            &mut moves,
+            &mut empty,
+        )?;
+        steps.extend(moves);
+    } else {
+        if destination.try_exists()? {
+            return Err(invalid("Invalid destination"));
+        }
+        fs::create_dir_all(destination.parent().unwrap())?;
+        steps.push((ancestor, destination));
+    }
+    apply_directory_renames(&steps, &empty)
+}
+
+fn plan_merge(
+    source: &Path,
+    renamed: &Path,
+    target: &Path,
+    renames: &[Move],
+    moves: &mut Vec<Move>,
+    empty: &mut Vec<PathBuf>,
+) -> io::Result<()> {
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = renames
+            .iter()
+            .find(|(from, _)| *from == path)
+            .map(|(_, to)| to.file_name().unwrap().to_owned())
+            .unwrap_or_else(|| entry.file_name());
+        let projected = renamed.join(&name);
+        let destination = target.join(name);
+        match destination.symlink_metadata() {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                moves.push((projected, destination))
+            }
+            Err(error) => return Err(error),
+            Ok(metadata) if metadata.is_dir() && entry.file_type()?.is_dir() => {
+                plan_merge(&path, &projected, &destination, renames, moves, empty)?;
+            }
+            Ok(_) => {
+                return Err(invalid(&format!(
+                    "Already exists: {}",
+                    destination.display()
+                )))
+            }
+        }
+    }
+    empty.push(renamed.to_owned());
+    Ok(())
+}
+
+fn restore_moves(steps: &[Move]) -> io::Result<()> {
+    for (original, moved) in steps.iter().rev() {
+        move_path(moved, original).map_err(|error| {
+            io::Error::other(format!("Could not restore {}: {error}", original.display()))
+        })?;
+    }
+    Ok(())
+}
+
+fn apply_directory_renames(steps: &[Move], empty: &[PathBuf]) -> io::Result<()> {
+    for (index, (from, to)) in steps.iter().enumerate() {
+        if let Err(error) = move_path(from, to) {
+            restore_moves(&steps[..index])?;
+            return Err(error);
+        }
+    }
+    for (index, directory) in empty.iter().enumerate() {
+        if let Err(error) = fs::remove_dir(directory) {
+            for removed in empty[..index].iter().rev() {
+                fs::create_dir(removed)?;
+            }
+            restore_moves(steps)?;
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
 pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<Info>> {
     let path = match change {
         Change::Directory
@@ -327,16 +463,12 @@ pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<
             fs::remove_dir_all(path)?;
         }
         Change::MoveDirectory {
+            merge,
             revision,
             destination,
         } => {
             let target = resolve_folder(root, &destination)?;
-            if target.starts_with(&path) || target.try_exists()? {
-                return Err(invalid("Invalid destination"));
-            }
-            verify_directory(&path, &revision, Visit::Notes)?;
-            fs::create_dir_all(target.parent().unwrap())?;
-            move_path(&path, &target)?;
+            move_directory(&path, &target, &revision, merge)?;
         }
         _ if !is_note(&path) => return Err(invalid("Expected Markdown")),
         Change::Create { text, parents } => {
@@ -575,6 +707,7 @@ mod tests {
                 &root,
                 "Old",
                 Change::MoveDirectory {
+                    merge: None,
                     revision: source.revision.clone(),
                     destination: destination.into(),
                 },
@@ -588,6 +721,179 @@ mod tests {
             text
         );
     }
+    #[test]
+    fn renaming_multiple_levels_preserves_parent_notes_and_siblings() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let parent = root.join("Research & Development");
+        fs::create_dir_all(parent.join("Knowledge Base/Guides")).unwrap();
+        fs::create_dir(parent.join("Experiments")).unwrap();
+        fs::create_dir(parent.join(".private")).unwrap();
+        fs::write(parent.join("Overview.md"), "overview").unwrap();
+        fs::write(parent.join(".private/file"), "hidden").unwrap();
+        fs::write(parent.join("Experiments/Results.md"), "results").unwrap();
+        fs::write(parent.join("Knowledge Base/Guides/A.md"), "guide").unwrap();
+
+        let rename = |destination: &str, revision: &str| {
+            change(
+                &root,
+                "Research & Development/Knowledge Base/Guides",
+                Change::MoveDirectory {
+                    merge: None,
+                    revision: revision.into(),
+                    destination: destination.into(),
+                },
+            )
+        };
+        let initial = scan(&root).unwrap();
+        let revision = &initial.folders["Research & Development"].revision;
+        fs::write(parent.join("Overview.md"), "changed").unwrap();
+        assert!(rename("R&D/KB/Guides", revision).is_err());
+        assert!(parent.join("Knowledge Base/Guides/A.md").is_file());
+        assert!(!root.join("R&D").exists());
+
+        let current = scan(&root).unwrap();
+        let revision = &current.folders["Research & Development"].revision;
+        fs::create_dir(root.join("Existing")).unwrap();
+        assert!(rename("Existing/KB/New", revision).is_err());
+        assert!(rename("R&D/Experiments/New", revision).is_err());
+        assert!(parent.join("Knowledge Base/Guides/A.md").is_file());
+        rename("R&D/KB/Guides", revision).unwrap();
+        assert!(!parent.exists());
+        assert_eq!(
+            fs::read_to_string(root.join("R&D/Overview.md")).unwrap(),
+            "changed"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("R&D/KB/Guides/A.md")).unwrap(),
+            "guide"
+        );
+        assert!(root.join("R&D/Experiments/Results.md").is_file());
+        assert!(root.join("R&D/.private/file").is_file());
+    }
+
+    fn confirmed_merge(root: &Path, from: &str, to: &str) -> Change {
+        let snapshot = scan(root).unwrap();
+        Change::MoveDirectory {
+            revision: snapshot.folders[from].revision.clone(),
+            destination: to.into(),
+            merge: Some(MergeCheck {
+                visible: snapshot.folders[to].revision.clone(),
+                source: deletion_inventory(root, from).unwrap().revision,
+                destination: deletion_inventory(root, to).unwrap().revision,
+            }),
+        }
+    }
+
+    #[test]
+    fn merges_folders_recursively_preserving_both_trees() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        for folder in ["Research & Development", "R&D"] {
+            fs::create_dir_all(root.join(folder).join("KB/.private")).unwrap();
+        }
+        let source = root.join("Research & Development");
+        let target = root.join("R&D");
+        fs::write(source.join("Overview.md"), "overview").unwrap();
+        fs::write(source.join("KB/.private/data.bin"), [0, 255]).unwrap();
+        fs::create_dir(source.join("Empty")).unwrap();
+        fs::write(target.join("KB/Guide.md"), "guide").unwrap();
+        fs::write(target.join("KB/.private/old"), "old").unwrap();
+        let merge = confirmed_merge(&root, "Research & Development", "R&D");
+        change(&root, "Research & Development", merge).unwrap();
+        assert!(!source.exists());
+        assert_eq!(
+            fs::read(target.join("KB/.private/data.bin")).unwrap(),
+            [0, 255]
+        );
+        assert!(target.join("Empty").is_dir());
+        assert_eq!(
+            fs::read_to_string(target.join("Overview.md")).unwrap(),
+            "overview"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("KB/Guide.md")).unwrap(),
+            "guide"
+        );
+        assert!(target.join("KB/.private/old").exists());
+    }
+
+    #[test]
+    fn merge_checks_both_inventories_and_conflicts_before_moving_anything() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        for path in ["A/Shared/.private", "B/Shared/.private"] {
+            fs::create_dir_all(root.join(path)).unwrap();
+        }
+        fs::write(root.join("A/First.md"), "first").unwrap();
+        for path in ["A/Shared/.private/Test.md", "B/Shared/.private/Test.md"] {
+            let merge = confirmed_merge(&root, "A", "B");
+            fs::write(root.join(path), path).unwrap();
+            assert!(change(&root, "A", merge).is_err());
+        }
+        let merge = confirmed_merge(&root, "A", "B");
+        let error = change(&root, "A", merge).unwrap_err();
+        assert!(error.to_string().contains("Test.md"));
+        assert!(root.join("A/First.md").exists());
+        assert!(!root.join("B/First.md").exists());
+        for path in ["A/Shared/.private/Test.md", "B/Shared/.private/Test.md"] {
+            assert_eq!(fs::read_to_string(root.join(path)).unwrap(), path);
+        }
+    }
+
+    #[test]
+    fn confirmed_parent_merge_applies_child_renames() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        fs::create_dir_all(root.join("Research/Knowledge Base")).unwrap();
+        fs::create_dir_all(root.join("R&D/KB")).unwrap();
+        fs::write(root.join("Research/Knowledge Base/A.md"), "a").unwrap();
+        fs::write(root.join("R&D/KB/B.md"), "b").unwrap();
+        let mut merge = confirmed_merge(&root, "Research", "R&D");
+        if let Change::MoveDirectory { destination, .. } = &mut merge {
+            *destination = "R&D/KB".into();
+        }
+        change(&root, "Research/Knowledge Base", merge).unwrap();
+        assert!(!root.join("Research").exists());
+        assert!(root.join("R&D/KB/A.md").exists());
+        assert!(root.join("R&D/KB/B.md").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn merge_does_not_follow_a_destination_link() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let outside = tempdir().unwrap();
+        fs::create_dir_all(root.join("A/Sub")).unwrap();
+        fs::write(root.join("A/Sub/First.md"), "first").unwrap();
+        fs::create_dir(root.join("B")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.join("B/Sub")).unwrap();
+        let merge = confirmed_merge(&root, "A", "B");
+        assert!(change(&root, "A", merge).is_err());
+        assert!(root.join("A/Sub/First.md").is_file());
+        assert!(!outside.path().join("First.md").exists());
+    }
+
+    #[test]
+    fn failed_parent_rename_restores_already_renamed_children() {
+        let directory = tempdir().unwrap();
+        let root = directory.path();
+        let parent = root.join("Research");
+        let child = parent.join("Knowledge Base");
+        fs::create_dir_all(&child).unwrap();
+        fs::write(child.join("Plan.md"), "plan").unwrap();
+        let steps = [
+            (child.clone(), parent.join("KB")),
+            (parent.clone(), root.join("R&D")),
+        ];
+        fs::create_dir(root.join("R&D")).unwrap();
+        assert!(apply_directory_renames(&steps, &[]).is_err());
+        assert!(child.join("Plan.md").is_file());
+        assert!(!parent.join("KB").exists());
+        assert!(root.join("R&D").is_dir());
+    }
+
     #[test]
     fn simultaneous_equal_edits_do_not_rewrite_or_recreate() {
         let directory = tempdir().unwrap();

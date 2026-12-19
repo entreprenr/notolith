@@ -14,6 +14,7 @@ import {
   renameTags,
   reordered,
   title,
+  type PathRename,
   type Snapshot,
   type Preferences,
   type Note,
@@ -447,7 +448,7 @@ export function ensureSaved(path: string) {
 export async function relocate(
   mapping: Map<string, string>,
   operation: () => Promise<unknown>,
-  folderRename?: { from: string; to: string },
+  renames: PathRename[] = [],
 ) {
   const { notes, prefs, active, clip } = state()
   const before = files()
@@ -455,7 +456,7 @@ export async function relocate(
   const updates = notes
     .map((note) => {
       const linked = rewrite(note, before, mapping)
-      const text = folderRename ? renameTags(note, folderRename.from, folderRename.to, linked) : linked
+      const text = renames.length ? renameTags(note, renames, linked) : linked
       return { note, text }
     })
     .filter(({ note, text }) => note.text !== text)

@@ -3,6 +3,9 @@ import { describe, it, expect } from 'vitest'
 import {
   branches,
   canonicalTag,
+  folderRenames,
+  renamedPath,
+  renamedTag,
   renameTags,
   tagChoices,
   key,
@@ -98,10 +101,12 @@ describe('discovery and metadata', () => {
       expect(tree.get('teamwork/kb')?.directNotes).toEqual([note.path])
       expect(tree.get('teamwork')?.directNotes).toEqual([])
     }
-    expect(renameTags(note, 'Team Work', 'New Team')).toBe(
+    expect(renameTags(note, [{ from: 'Team Work', to: 'New Team' }])).toBe(
       '---\ntags: [New Team/KB, TeamWork/KB]\n---\n',
     )
-    expect(renameTags(note, 'TeamWork', 'New')).toBe('---\ntags: [Team Work/KB, New/KB]\n---\n')
+    expect(renameTags(note, [{ from: 'TeamWork', to: 'New' }])).toBe(
+      '---\ntags: [Team Work/KB, New/KB]\n---\n',
+    )
   })
   it('offers assigned folders and tags as prefixes alongside unassigned choices', () => {
     const note = parseNote(
@@ -121,6 +126,24 @@ describe('discovery and metadata', () => {
       { value: 'Project Ideas/Next Steps', folder: false },
     ])
   })
+  it('uses the most specific changed folder for every affected path', () => {
+    const renames = folderRenames('Work/Research/Docs/Guides', 'Work/R&D/Docs/KB')
+    expect(renames).toEqual([
+      { from: 'Work/Research/Docs/Guides', to: 'Work/R&D/Docs/KB' },
+      { from: 'Work/Research', to: 'Work/R&D' },
+    ])
+    expect(renamedPath('Work/Research/Docs/Guides/Sub/A.md', renames)).toBe('Work/R&D/Docs/KB/Sub/A.md')
+    expect(renamedPath('Work/Research/Plan.md', renames)).toBe('Work/R&D/Plan.md')
+    expect(renamedPath('Work/Researcher/Plan.md', renames)).toBe('Work/Researcher/Plan.md')
+    expect(renamedTag('#work/research/Docs/Guides/Test', renames)).toBe('#Work/R&D/Docs/KB/Test')
+    expect(renamedTag('Work/Research/Archive', renames)).toBe('Work/R&D/Archive')
+    expect(renamedTag('Work/Research', renames)).toBe('Work/R&D')
+    expect(folderRenames('Work/Research', 'Team/Research')).toEqual([{ from: 'Work', to: 'Team' }])
+  })
+  it('moves just the selected folder when adding or removing levels', () => {
+    expect(folderRenames('A/B', 'X/Y/Z')).toEqual([{ from: 'A/B', to: 'X/Y/Z' }])
+    expect(folderRenames('A/B', 'X')).toEqual([{ from: 'A/B', to: 'X' }])
+  })
   it('renames the matching tag prefix and preserves suffixes, hashes, comments and body', () => {
     const folder = 'Sales & Marketing/Knowledge Base'
     const note = parseNote(
@@ -136,7 +159,7 @@ describe('discovery and metadata', () => {
         'Sales & Marketing/Knowledge Base/Test',
       ].join('\r\n'),
     )
-    const text = renameTags(note, folder, 'Sales & Marketing/KB')
+    const text = renameTags(note, [{ from: folder, to: 'Sales & Marketing/KB' }])
     const updated = parseNote(note.path, text)
     expect(updated.manual).toEqual([
       '#Sales & Marketing/KB/Test/Deeper',
@@ -151,8 +174,10 @@ describe('discovery and metadata', () => {
   })
   it('keeps a single YAML tag scalar and quotes ambiguous new names', () => {
     const note = parseNote('A.md', '---\ntags: Team Work # keep\n---\nText')
-    expect(renameTags(note, 'Team Work', 'true')).toBe('---\ntags: "true" # keep\n---\nText')
-    expect(renameTags(note, 'Team Work', 'Team Work')).toBe(note.text)
+    expect(renameTags(note, [{ from: 'Team Work', to: 'true' }])).toBe(
+      '---\ntags: "true" # keep\n---\nText',
+    )
+    expect(renameTags(note, [{ from: 'Team Work', to: 'Team Work' }])).toBe(note.text)
   })
   it('lists exact folder and tag matches while counting each descendant note once', () => {
     const nested = parseNote('Projects/Alpha/Plan.md', '---\ntags: [Projects/Beta]\n---\n')

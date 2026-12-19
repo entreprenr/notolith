@@ -272,13 +272,35 @@ type Branch = {
   directNotes: string[]
 }
 
-export function renameTags(note: Note, sourcePath: string, destinationTag: string, text = note.text) {
-  const depth = sourcePath.split('/').length
+export type PathRename = { from: string; to: string }
+
+export function folderRenames(from: string, to: string) {
+  if (from.split('/').length !== to.split('/').length) return [{ from, to }]
+  const renames: PathRename[] = []
+  while (from !== to) {
+    if (name(from) !== name(to)) renames.push({ from, to })
+    from = parent(from)
+    to = parent(to)
+  }
+  return renames
+}
+
+export function renamedPath(path: string, renames: PathRename[]) {
+  const match = renames.find(({ from }) => path.startsWith(from + '/'))
+  return match ? match.to + path.slice(match.from.length) : path
+}
+
+export function renamedTag(tag: string, renames: PathRename[]) {
+  const match = renames.find(({ from }) => under(tag, from))
+  if (!match) return tag
+  const suffix = clean(tag).split('/').slice(match.from.split('/').length)
+  return (tag.startsWith('#') ? '#' : '') + [match.to, ...suffix].join('/')
+}
+
+export function renameTags(note: Note, renames: PathRename[], text = note.text) {
   const changes = new Map<string, string>()
   for (const tag of note.manual) {
-    if (!under(tag, sourcePath)) continue
-    const suffix = clean(tag).split('/').slice(depth)
-    const next = (tag.startsWith('#') ? '#' : '') + [destinationTag, ...suffix].join('/')
+    const next = renamedTag(tag, renames)
     if (next !== tag) changes.set(tag, next)
   }
   return changes.size ? replaceTagValues(text, changes) : text

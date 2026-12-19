@@ -229,6 +229,10 @@ export const german: Record<string, string> = {
   'Remove earmark': 'Eselsohr entfernen',
   'Remove earmark and unpin': 'Eselsohr und Fixierung entfernen',
   'Remove from recent notes': 'Aus „Zuletzt geöffnet“ entfernen',
+  'Merge folders?': 'Ordner zusammenführen?',
+  'Merge folders': 'Ordner zusammenführen',
+  'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.':
+    'Alle Inhalte einschließlich versteckter Einträge in den vorhandenen Ordner verschieben? Gleichnamige Unterordner werden zusammengeführt. Falls eine Datei überschrieben würde, wird der Vorgang abgebrochen.',
   Rename: 'Umbenennen',
   'Rename folder…': 'Ordner umbenennen…',
   'Rename tag…': 'Tag umbenennen…',
