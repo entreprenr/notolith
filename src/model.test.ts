@@ -336,6 +336,16 @@ describe('links', () => {
     ])
     expect(references(files[0], [parseNote('A.md', source)], files)).toHaveLength(1)
   })
+  it('finishes a typed Wikilink exactly once when accepting the suggested title', () => {
+    const [link] = links('[[Workshop]]')
+    const partial = { ...link, raw: '[[Workshop' }
+    for (const closing of ['', ']]']) {
+      const note = parseNote('Work/Plan.md', 'See [[Workshop' + closing + ' today.')
+      expect(retargetWikilink(note, partial, 4, 'Work/Workshop.md', [note.path])).toBe(
+        'See [[Workshop]] today.',
+      )
+    }
+  })
   it('retargets a Wikilink in a preview block without changing front matter or line endings', () => {
     const prefix = '---\r\ntags: [Work]\r\n---\r\n'
     const block = 'See [[draft#^item|here]]'

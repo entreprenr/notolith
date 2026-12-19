@@ -38,6 +38,7 @@ export type Dialog = Target & {
   paths?: string[]
   page?: number
   origin?: HTMLElement
+  restoreFocus?: () => void
   position?: { x: number; y: number }
 }
 const empty: Snapshot = { notes: {}, attachments: {}, folders: {}, errors: [] }
@@ -131,7 +132,10 @@ export function dialog(kind: string, options: Partial<Dialog> = {}) {
 export function dismiss() {
   const previous = state().dialogs.at(-1)
   patch({ dialogs: state().dialogs.slice(0, -1) })
-  requestAnimationFrame(() => previous?.origin?.focus({ preventScroll: true }))
+  requestAnimationFrame(() => {
+    if (previous?.restoreFocus) previous.restoreFocus()
+    else previous?.origin?.focus({ preventScroll: true })
+  })
 }
 export const current = (path = state().active) => state().notes.find((note) => note.path === path)
 export const paths = () => state().notes.map((note) => note.path)

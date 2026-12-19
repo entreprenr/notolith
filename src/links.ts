@@ -86,10 +86,14 @@ export function retargetWikilink(note: Note, link: Link, offset: number, path: s
   const position = originalOffset(note.body, offset + link.offset)
   if (!note.body.startsWith(link.raw, position)) return
   const updated = [...files, path]
-  if (title(link.path) === title(path) && resolve(link, note.path, updated) === path) return note.text
-  const reference = shortest(path, updated) + (/\.md$/i.test(link.path) ? '.md' : '')
+  const keepTarget = title(link.path) === title(path) && resolve(link, note.path, updated) === path
+  const reference = keepTarget
+    ? link.path
+    : shortest(path, updated) + (/\.md$/i.test(link.path) ? '.md' : '')
   const start = position + link.start - link.offset
-  return note.prefix + note.body.slice(0, start) + reference + note.body.slice(start + link.path.length)
+  const rest = note.body.slice(start + link.path.length)
+  const closing = link.raw.endsWith(']]') || rest.startsWith(']]') ? '' : ']]'
+  return note.prefix + note.body.slice(0, start) + reference + closing + rest
 }
 
 function relative(source: string, target: string) {

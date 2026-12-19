@@ -20,6 +20,20 @@ export async function loadImage(element: HTMLImageElement, path: string) {
   element.onload = element.onerror = () => URL.revokeObjectURL(url)
   element.src = url
 }
+export function validNoteTarget(path: string) {
+  return validPath(path) && (!/\.[^.\/]+$/.test(path) || /\.md$/i.test(path))
+}
+
+export function addLinkedNote(link: Link, source: string, offset: number, restoreFocus?: () => void) {
+  const note = current(source)
+  if (!note) return notice('Missing file')
+  dialog('add', {
+    directory: parent(source),
+    restoreFocus,
+    wikilink: { source: note, link, offset },
+  })
+}
+
 async function follow(link: Link, source: string, offset: number) {
   if (webAddress(link.path))
     return external(link.path + (link.anchors.length ? '#' + link.anchors.join('#') : ''))
@@ -28,18 +42,8 @@ async function follow(link: Link, source: string, offset: number) {
     const suffix = key(link.path.replace(/\.md$/i, ''))
     if (files().some((file) => key(file.replace(/\.md$/i, '')).endsWith('/' + suffix)))
       return notice('Ambiguous path')
-    if (
-      !link.wiki ||
-      !validPath(link.path) ||
-      (/\.[^.\/]+$/.test(link.path) && !/\.md$/i.test(link.path))
-    )
-      return notice('Missing file')
-    const note = current(source)
-    if (!note) return notice('Missing file')
-    return dialog('add', {
-      directory: parent(source),
-      wikilink: { source: note, link, offset },
-    })
+    if (!link.wiki || !validNoteTarget(link.path)) return notice('Missing file')
+    return addLinkedNote(link, source, offset)
   }
   const note = current(path)
   if (!note) return openFile(path, Number(link.anchors[0]?.replace('page=', '')) || 1)

@@ -21,6 +21,7 @@ import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
 import {
   autocompletion,
   completionKeymap,
+  closeCompletion,
   type CompletionContext,
   type Completion,
 } from '@codemirror/autocomplete'
@@ -28,7 +29,7 @@ import { marked } from 'marked'
 import { current, edit, files, paths, state, t } from './store'
 import { type Note, name, title } from './model'
 import { headings, resolve, shortest } from './links'
-import { renderMarkdown } from './markdown'
+import { addLinkedNote, renderMarkdown, validNoteTarget } from './markdown'
 
 function completions(context: CompletionContext) {
   const match = context.matchBefore(/\[\[[^\]\n]*/)
@@ -38,21 +39,19 @@ function completions(context: CompletionContext) {
   const blocks = typed.includes('#^') || typed.startsWith('^^')
   const options: Completion[] = []
   const target = typed.split('#')[0]
-  const notePath = resolve(
-    {
-      offset: 0,
-      path: target,
-      wiki: true,
-      raw: '',
-      embed: false,
-      label: '',
-      anchors: [],
-      start: 0,
-      end: 0,
-    },
-    state().active,
-    files(),
-  )
+  const link = {
+    offset: 0,
+    path: target,
+    wiki: true,
+    raw: match.text,
+    embed: false,
+    label: '',
+    anchors: [],
+    start: 2,
+    end: 2 + target.length,
+  }
+  const source = state().active
+  const notePath = resolve(link, source, files())
   if (global || typed.includes('#')) {
     for (const note of state().notes) {
       if (!global && note.path !== notePath) continue
@@ -105,13 +104,21 @@ function completions(context: CompletionContext) {
     .split(/#\^?|\^\^/)
     .at(-1)!
     .toLowerCase()
-  return {
-    from: match.from + 2,
-    options: options.filter(
-      (item) => item.label.toLowerCase().includes(filter) || item.detail?.toLowerCase().includes(filter),
-    ),
-    filter: false,
+  const matches = options.filter(
+    (item) => item.label.toLowerCase().includes(filter) || item.detail?.toLowerCase().includes(filter),
+  )
+  if (!matches.length && !notePath && !global && typed === target && validNoteTarget(target)) {
+    matches.push({
+      label: t('Create note'),
+      apply(view, _completion, from) {
+        closeCompletion(view)
+        addLinkedNote(link, source, from - 2, () => {
+          if (view.dom.isConnected) view.focus()
+        })
+      },
+    })
   }
+  return { from: match.from + 2, options: matches, filter: false }
 }
 
 function moveSourceLine(direction: -1 | 1, extend = false) {

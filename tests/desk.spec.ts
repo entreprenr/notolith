@@ -3597,6 +3597,44 @@ test('Wikilink suggestions distinguish paths and support keyboard selection', as
   await expect(page.locator('.cm-line').first()).toContainText('[[Plan]]')
 })
 
+test('Wikilink Create note waits for confirmation and completes the renamed link', async ({ page }) => {
+  await page.clock.install()
+  await page.locator('nav [data-tag="Team Work"]').click()
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' [[Pl')
+  const popup = page.locator('.cm-tooltip-autocomplete')
+  const create = popup.getByRole('option', { name: 'Create note' })
+  await expect(popup).toContainText('Plan')
+  await expect(create).toHaveCount(0)
+  await page.keyboard.type('anning')
+  await expect(create).toBeVisible()
+  await create.click()
+  const dialog = page.getByRole('dialog', { name: 'Add note' })
+  await expect(dialog.getByLabel('Title')).toHaveValue('Planning')
+  await expect(dialog.getByLabel('Folder')).toHaveValue('Team Work')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await expect(page.locator('.cm-line').first()).toHaveText('## Agenda [[Planning')
+  const library = () => page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(Object.keys(await library())).toHaveLength(3)
+  await expect
+    .poll(() => page.evaluate(() => document.getSelection()?.anchorNode?.textContent))
+    .toBe('## Agenda [[Planning')
+  await page.keyboard.type(' session')
+  await expect(create).toBeVisible()
+  await page.clock.fastForward(100)
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByLabel('Title')).toHaveValue('Planning session')
+  await dialog.getByLabel('Title').fill('Workshop')
+  await dialog.getByRole('button', { name: 'Create note' }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('Workshop')
+  await expect.poll(library).toMatchObject({
+    'Team Work/Workshop.md': '',
+    'Team Work/Plan.md': '## Agenda [[Workshop]]\n\nMeeting with [[A]].',
+  })
+})
+
 test('missing Wikilinks require confirmation and update only the clicked target', async ({ page }) => {
   await page.locator('nav [data-tag="Team Work"]').click()
   const link = '[[Proposal.md#Summary|draft]]'

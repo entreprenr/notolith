@@ -111,6 +111,8 @@ After a target, type `#` for headings or `#^` for blocks. Start with `[[##` or `
 
 Markdown paths prefer a location relative to the source and support URL encoding. Ordinary Wikilinks try the library-root path first, then the relative path and finally a unique suffix. Use a longer path for ambiguous names. A missing heading or block opens the note with a notice. Cycles and deep embed chains fall back to links.
 
+When no suggestion matches a valid note title, choose **Create note** from the Wikilink dropdown with a click or **Enter**. **Add note** opens with the typed title and the source note’s folder. Confirming finishes the link with `]]` using the final title. Cancelling leaves your typing intact.
+
 Click a missing, valid note Wikilink to open **Add note** with the linked title and source folder. You can change both. Creation retargets only the clicked occurrence if necessary, keeping its label and anchors. Cancelling or a filename collision leaves the link unchanged. Missing ordinary Markdown links and non-note files do not trigger creation.
 
 Backlinks count each referring note once and omit self-references. Link discovery skips code spans, indented code and fenced code. Moves rewrite paths for recognized links that would otherwise stop resolving to the same file. Unresolved links, front matter and file changes made outside Notolith do not receive this repair.
