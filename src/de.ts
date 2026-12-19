@@ -58,8 +58,6 @@ export const german: Record<string, string> = {
   Connected: 'Verbunden',
   calls: 'Aufrufe',
   failed: 'fehlgeschlagen',
-  'If you signed in through Codex, disconnect and connect again to authorize Notolith.':
-    'Wenn du dich über Codex angemeldet hast, trenne die Verbindung und verbinde dich erneut, um Notolith zu autorisieren.',
   'Sign in again to use this server.': 'Melde dich erneut an, um diesen Server zu verwenden.',
   'Reconnect this server in MCP settings': 'Verbinde diesen Server in den MCP-Einstellungen erneut',
   'Could not access the system credential store':

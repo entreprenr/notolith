@@ -315,13 +315,6 @@ export function Servers({ root }: { root: string }) {
           'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and OpenAI receives results. Connect only servers you trust.',
         )}
       </p>
-      {servers.some(
-        (server) => server.enabled && server.oauth === undefined && !server.url.startsWith('stdio:'),
-      ) && (
-        <p className="subtext">
-          {t('If you signed in through Codex, disconnect and connect again to authorize Notolith.')}
-        </p>
-      )}
       {!available && <p>{t('Open this library and enable AI to connect.')}</p>}
       {servers.map((server) => (
         <div key={server.url} className="prefRow">
