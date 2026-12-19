@@ -216,7 +216,7 @@ blockquote {
   font: 15px Georgia;
   padding: 16px;
 }
-.mark {
+.bookmark {
   position: absolute;
   right: 7%;
   top: 0;
@@ -225,10 +225,10 @@ blockquote {
   border-radius: 0;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
 }
-.mark.yes {
+.bookmark.yes {
   background: var(--stamp, #ac7748);
 }
-.mark:hover {
+.bookmark:hover {
   height: 51px;
 }
 label {
@@ -807,12 +807,12 @@ header button,
     padding-inline: 10px;
     grid-template-rows: 56px minmax(0, 1fr) 56px;
   }
-  .mark {
+  .bookmark {
     width: 19px;
     height: 34px;
     padding: 0;
   }
-  .mark:hover {
+  .bookmark:hover {
     height: 38px;
   }
   .number {
@@ -961,14 +961,14 @@ header button,
   }
 }
 /* Note actions */
-.mark {
+.bookmark {
   display: flex;
   justify-content: center;
   align-items: flex-start;
   padding: 8px 0 0;
 }
-/* The paper shows between the stripes until the note is earmarked. */
-.mark[aria-pressed='false'] {
+/* The paper shows between the stripes until the note is bookmarked. */
+.bookmark[aria-pressed='false'] {
   --stripe: #80808080;
   background: repeating-linear-gradient(
     135deg,
@@ -977,14 +977,14 @@ header button,
     transparent 6px
   );
 }
-.mark.home {
+.bookmark.home {
   background: #8c552e;
   color: #fffaf0;
 }
-.mark.home svg {
+.bookmark.home svg {
   stroke-width: 2;
 }
-.mark:focus-visible {
+.bookmark:focus-visible {
   box-shadow: inset 0 0 0 3px var(--focus, #324e40);
 }
 nav {
@@ -1279,7 +1279,7 @@ nav [data-tag].dropTarget {
 nav [data-cmd='recent'],
 nav [data-id],
 .paper,
-.mark {
+.bookmark {
   -webkit-touch-callout: none;
 }
 @media (pointer: coarse) {
@@ -2700,13 +2700,13 @@ h1 [role='alert']:not(:empty) {
   html[data-mode='dark'] :focus-visible {
     outline-color: var(--focus);
   }
-  html[data-mode='dark'] .mark.yes {
+  html[data-mode='dark'] .bookmark.yes {
     background-color: #b77941;
   }
-  html[data-mode='dark'] .mark.home {
+  html[data-mode='dark'] .bookmark.home {
     background-color: #8c552e;
   }
-  html[data-mode='dark'] .mark[aria-pressed='false'] {
+  html[data-mode='dark'] .bookmark[aria-pressed='false'] {
     --stripe: #a8a8a880;
   }
   html[data-mode='dark'] #preferences .prefRow .badge:before {
@@ -3256,7 +3256,7 @@ h1 [role='alert']:not(:empty) {
     vertical-align: middle;
     margin: 0 8px 4px;
   }
-  html[data-theme='medieval'] .mark {
+  html[data-theme='medieval'] .bookmark {
     z-index: 2;
     top: 0;
     right: 10%;
@@ -3266,10 +3266,10 @@ h1 [role='alert']:not(:empty) {
     align-items: flex-end;
     padding: 0 0 clamp(14px, 3cqh, 27px);
   }
-  html[data-theme='medieval'][data-mode='light'] .mark[aria-pressed='false'] {
+  html[data-theme='medieval'][data-mode='light'] .bookmark[aria-pressed='false'] {
     --stripe: #706f6c80;
   }
-  html[data-theme='medieval'] .mark.yes {
+  html[data-theme='medieval'] .bookmark.yes {
     background:
       linear-gradient(90deg, #200b0780, transparent 10% 89%, #19070470),
       linear-gradient(#1d090650, transparent 22%, #21070050), #931c17;
@@ -3277,19 +3277,19 @@ h1 [role='alert']:not(:empty) {
       inset 0 0 0 2px #32140944,
       inset 0 0 0 3px #f4ce763b;
   }
-  html[data-theme='medieval'] .mark:is(:hover, :focus-visible) {
+  html[data-theme='medieval'] .bookmark:is(:hover, :focus-visible) {
     height: clamp(45px, 11.5cqh, 98px);
   }
-  html[data-theme='medieval'] .mark.yes:is(:hover, :focus-visible) {
+  html[data-theme='medieval'] .bookmark.yes:is(:hover, :focus-visible) {
     background-color: #ba482e;
   }
-  html[data-theme='medieval'] .mark.yes:focus-visible {
+  html[data-theme='medieval'] .bookmark.yes:focus-visible {
     box-shadow: inset 0 0 0 3px #fff2c9;
   }
-  html[data-theme='medieval'] article + article .mark {
+  html[data-theme='medieval'] article + article .bookmark {
     right: 17%;
   }
-  html[data-theme='medieval'] article:only-child .mark {
+  html[data-theme='medieval'] article:only-child .bookmark {
     right: 14%;
   }
   html[data-theme='medieval'] #fileBrowser {
@@ -3320,7 +3320,7 @@ h1 [role='alert']:not(:empty) {
       font-size: 14px;
       padding: 8px 9px 4px;
     }
-    html[data-theme='medieval'] .mark {
+    html[data-theme='medieval'] .bookmark {
       height: clamp(28px, 9cqh, 45px);
       width: 17px;
       padding-bottom: 10px;
@@ -3925,7 +3925,7 @@ html[data-fullscreen] #windowActions #exitFullscreen {
   color: var(--accent, #386347);
   margin-right: 6px;
 }
-.rpFile mark,
+.rpFile bookmark,
 #rpExample del {
   color: #49320c;
   background: #ffe7a3;

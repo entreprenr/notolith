@@ -538,8 +538,8 @@ export function Book() {
                 ? 'Notolith'
                 : section === 'recent'
                   ? t('No recent notes')
-                  : section === 'marks'
-                    ? t('No earmarked notes')
+                  : section === 'bookmarks'
+                    ? t('No bookmarks')
                     : t('No notes')}
             </h1>
             {!root && <p>{t('Open a folder of Markdown notes.')}</p>}
@@ -554,7 +554,7 @@ export function Book() {
         </article>
       </section>
     )
-  const marked = prefs.marks.includes(active),
+  const bookmarked = prefs.bookmarks.includes(active),
     home = prefs.home === active
   const content = (
     <>
@@ -581,9 +581,12 @@ export function Book() {
       </div>
       <div className="number">{listing().indexOf(active) + 1}</div>
       <button
-        className={'mark ' + (home ? 'home' : marked ? 'yes' : '')}
-        aria-pressed={marked}
-        {...hint('ribbon', t(home ? 'Remove earmark and unpin' : marked ? 'Remove earmark' : 'Earmark'))}
+        className={'bookmark ' + (home ? 'home' : bookmarked ? 'yes' : '')}
+        aria-pressed={bookmarked}
+        {...hint(
+          'ribbon',
+          t(home ? 'Remove bookmark and unpin' : bookmarked ? 'Remove bookmark' : 'Add bookmark'),
+        )}
         onClick={() => run('ribbon')}
       >
         {home && <Pin />}

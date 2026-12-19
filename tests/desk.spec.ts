@@ -1219,12 +1219,12 @@ test('plain arrows keep their editing and attachment navigation behavior', async
   await expect(title).toHaveText('A')
 })
 
-test('landscape, portrait, page turns, earmarks and library isolation', async ({ page }) => {
+test('landscape, portrait, page turns, bookmarks and library isolation', async ({ page }) => {
   await expect(page.locator('article')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/desk.png' })
   await expect(page.locator('.outline button')).toHaveText('Decisions')
   await expect(page.locator('.backlinks button')).toHaveText('Plan')
-  await page.locator('.mark').click()
+  await page.locator('.bookmark').click()
   await page.locator('#next').click()
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
   await page.setViewportSize({ width: 720, height: 840 })
@@ -1234,7 +1234,7 @@ test('landscape, portrait, page turns, earmarks and library isolation', async ({
   await expect(page.locator('.noteTitle')).toHaveText('Private')
   await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('.noteTitle')).toHaveText('A')
-  await expect(page.locator('.mark')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.bookmark')).toHaveAttribute('aria-pressed', 'true')
 })
 test('add empty file, type first character, save and reopen', async ({ page }) => {
   await page.locator('#add').click()
@@ -1617,27 +1617,46 @@ test('external change before autosave pauses writes and protects the discarded d
   await expect(page.locator('.prose')).toHaveText('another edit')
   expect(await page.evaluate(() => sessionStorage.getItem('recovered'))).toContain('new edits')
 })
-test('dragging earmarks changes reading order per library and preserves the home pin', async ({
+test('bookmark shortcuts and labels in English and German', async ({ page }) => {
+  const section = page.locator('[data-section="bookmarks"]')
+  const ribbon = page.locator('.bookmark')
+  await expect(section).toContainText('Bookmarks')
+  await expect(ribbon).toHaveAccessibleName('Add bookmark')
+  await page.keyboard.press('Alt+Shift+e')
+  await expect(ribbon).toHaveAccessibleName('Remove bookmark')
+  await pressShortcut(page, 'settings')
+  await page.getByLabel('Language').selectOption('de')
+  await page.keyboard.press('Escape')
+  await expect(section).toContainText('Lesezeichen')
+  await expect(ribbon).toHaveAccessibleName('Lesezeichen entfernen')
+  await ribbon.click()
+  await expect(ribbon).toHaveAccessibleName('Lesezeichen setzen')
+  await page.keyboard.press('Alt+3')
+  await expect(section).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByText('Keine Lesezeichen').first()).toBeVisible()
+})
+
+test('dragging bookmarks changes reading order per library and preserves the home pin', async ({
   page,
 }) => {
   await page.evaluate(() => sessionStorage.setItem('sharedNoteNames', 'yes'))
   await page.reload()
   const row = (path: string) => page.locator('nav [data-path="' + path + '"]')
   const titles = page.locator('nav .inlineNotes .treeLabel')
-  const marks = page.locator('[data-section="marks"]')
+  const bookmarks = page.locator('[data-section="bookmarks"]')
   await row('A.md').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Pin as home/ }).click()
   await page.locator('#next').click()
-  await page.locator('.mark').click()
+  await page.locator('.bookmark').click()
   await page.locator('#next').click()
-  await page.locator('.mark').click()
-  await marks.click()
+  await page.locator('.bookmark').click()
+  await bookmarks.click()
   await expect(titles).toHaveText(['A', 'Plan', 'Z'])
 
-  await row('A.md').locator('.earmarkHandle').dragTo(row('Z.md'))
+  await row('A.md').locator('.bookmarkHandle').dragTo(row('Z.md'))
   await expect(titles).toHaveText(['Plan', 'Z', 'A'])
   await expect(page.locator('.noteTitle')).toHaveText('A')
-  await expect(page.locator('.mark.home')).toBeVisible()
+  await expect(page.locator('.bookmark.home')).toBeVisible()
   await row('Z.md').dragTo(row('Team Work/Plan.md'))
   await expect(titles).toHaveText(['Z', 'Plan', 'A'])
   await expect(page.locator('.noteTitle')).toHaveText('A')
@@ -1648,29 +1667,29 @@ test('dragging earmarks changes reading order per library and preserves the home
 
   await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('.rendered')).toContainText('Another A.')
-  await page.locator('.mark').click()
+  await page.locator('.bookmark').click()
   await row('Z.md').click()
-  await page.locator('.mark').click()
-  await marks.click()
+  await page.locator('.bookmark').click()
+  await bookmarks.click()
   await expect(titles).toHaveText(['A', 'Z'])
   await pressShortcut(page, 'nextLibrary')
   await expect(titles).toHaveText(['Z', 'Plan', 'A'])
   await page.reload()
   await expect(titles).toHaveText(['Z', 'Plan', 'A'])
   await expect(page.locator('.noteTitle')).toHaveText('A')
-  await expect(page.locator('.mark.home')).toBeVisible()
+  await expect(page.locator('.bookmark.home')).toBeVisible()
   await pressShortcut(page, 'nextLibrary')
   await expect(titles).toHaveText(['A', 'Z'])
 })
 
-test('earmark drag feedback clears when a drag is cancelled or dropped outside the list', async ({
+test('bookmark drag feedback clears when a drag is cancelled or dropped outside the list', async ({
   page,
 }) => {
-  await page.locator('.mark').click()
+  await page.locator('.bookmark').click()
   const last = page.locator('nav [data-path="Z.md"]')
   await last.click()
-  await page.locator('.mark').click()
-  await page.locator('[data-section="marks"]').click()
+  await page.locator('.bookmark').click()
+  await page.locator('[data-section="bookmarks"]').click()
   const first = page.locator('nav [data-path="A.md"]')
   await previewReorder(first, last, 'A')
   await expect(last).toHaveAttribute('data-drop', 'after')
@@ -1689,7 +1708,7 @@ test('earmark drag feedback clears when a drag is cancelled or dropped outside t
   await expect(page.locator('.noteTitle')).toHaveText('Z')
   await expect(preview).toHaveCount(0)
   await page.locator('[data-section="all"]').click()
-  await expect(page.locator('nav .earmarkHandle')).toHaveCount(0)
+  await expect(page.locator('nav .bookmarkHandle')).toHaveCount(0)
 })
 
 test('sidebar notes keep the title preview when moving to a folder and applying a tag', async ({
@@ -1723,14 +1742,14 @@ test('sidebar notes keep the title preview when moving to a folder and applying 
     .toContain('Strategy')
 })
 
-for (const section of ['marks', 'recent']) {
+for (const section of ['bookmarks', 'recent']) {
   test(
     'dragging from ' + section + ' over All notes reveals tag targets and keeps the preview',
     async ({ page }) => {
-      if (section === 'marks') await page.locator('.mark').click()
+      if (section === 'bookmarks') await page.locator('.bookmark').click()
       const last = page.locator('nav [data-path="Z.md"]')
       await last.click()
-      if (section === 'marks') await page.locator('.mark').click()
+      if (section === 'bookmarks') await page.locator('.bookmark').click()
       await page.locator('[data-section="' + section + '"]').click()
       await last.hover()
       await page.mouse.down()
@@ -1743,7 +1762,7 @@ for (const section of ['marks', 'recent']) {
       await page.mouse.up()
       await expect(page.locator('.orderPreview')).toHaveCount(0)
       await expect(page.locator('nav .inlineNotes .treeLabel')).toHaveText(
-        section === 'marks' ? ['A', 'Z'] : ['Z'],
+        section === 'bookmarks' ? ['A', 'Z'] : ['Z'],
       )
       await expect
         .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))

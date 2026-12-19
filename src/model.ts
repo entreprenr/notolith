@@ -18,7 +18,7 @@ export type Preferences = {
   links: { name: string; url: string }[]
   properties: string[]
   recent: string[]
-  marks: string[]
+  bookmarks: string[]
   home: string
   positions: Record<string, number>
   ai: boolean
@@ -49,7 +49,7 @@ export function defaults(): Preferences {
     links: [],
     properties: ['Author', 'Source'],
     recent: [],
-    marks: [],
+    bookmarks: [],
     home: '',
     positions: {},
     ai: false,

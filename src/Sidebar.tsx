@@ -21,7 +21,7 @@ import { Dropdown } from './Dropdown'
 import { OrderPreview, useOrderDrag } from './OrderPreview'
 import { useRef, useState, useEffect } from 'react'
 import { drop, dropNote, external, hint, label, run } from './commands'
-import { listing, moveEarmark, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
+import { listing, moveBookmark, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
 import { childBranches, key, name, parent, title, under } from './model'
 
 export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabled)') {
@@ -49,7 +49,7 @@ export function Sidebar() {
       const destination = element.closest('button')?.dataset
       if (source.root !== root || !destination) return
       if (destination.tag) void dropNote(root, source.path, destination.tag)
-      else if (expanded === 'marks' && destination.path) moveEarmark(source.path, destination.path)
+      else if (expanded === 'bookmarks' && destination.path) moveBookmark(source.path, destination.path)
     },
   )
   const row = target?.closest('button')?.dataset
@@ -89,7 +89,7 @@ export function Sidebar() {
     }
   }
   function rows(paths: string[], empty: string) {
-    const reorderable = expanded === 'marks' && paths.length > 1
+    const reorderable = expanded === 'bookmarks' && paths.length > 1
     const from = reorderable && dragged?.root === root ? paths.indexOf(dragged.path) : -1
     function dropPosition(path: string, index: number) {
       if (from < 0 || path !== row?.path || from === index) return
@@ -111,7 +111,7 @@ export function Sidebar() {
             onClick={() => openNote(path)}
           >
             {reorderable ? (
-              <span className="earmarkHandle" title={t('Drag to reorder')} aria-hidden="true">
+              <span className="bookmarkHandle" title={t('Drag to reorder')} aria-hidden="true">
                 <GripVertical />
               </span>
             ) : (
@@ -120,7 +120,7 @@ export function Sidebar() {
             <span className="treeLabel">{title(path)}</span>
             {prefs.home === path ? (
               <Pin />
-            ) : prefs.marks.includes(path) ? (
+            ) : prefs.bookmarks.includes(path) ? (
               <Bookmark className="filled" />
             ) : null}
           </button>
@@ -220,7 +220,7 @@ export function Sidebar() {
         </div>
         {root && (
           <nav onKeyDown={(event) => arrow(event)} aria-label={t('Library')}>
-            {(['marks', 'recent', 'all'] as const).map((id, index) => {
+            {(['bookmarks', 'recent', 'all'] as const).map((id, index) => {
               const Icon = [Bookmark, Clock, BookOpen][index]
               const opened = expanded === id || (id === 'all' && !!tag)
               const list = listing(id)
@@ -248,8 +248,8 @@ export function Sidebar() {
                           id === 'all' ? list.filter((path) => !parent(path)) : list,
                           id === 'recent'
                             ? 'No recent notes'
-                            : id === 'marks'
-                              ? 'No earmarked notes'
+                            : id === 'bookmarks'
+                              ? 'No bookmarks'
                               : list.length
                                 ? ''
                                 : 'No notes',

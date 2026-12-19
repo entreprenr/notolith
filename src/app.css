@@ -305,10 +305,10 @@ label .dropdown {
   border-radius: 6px;
   box-shadow: 0 3px 10px #0002;
 }
-nav .earmarkHandle {
+nav .bookmarkHandle {
   display: inline-flex;
 }
-nav .earmarkHandle,
+nav .bookmarkHandle,
 nav .inlineNotes button > svg:first-child {
   touch-action: none;
   cursor: grab;

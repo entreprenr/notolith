@@ -110,7 +110,7 @@ function Menu({ item }: { item: Dialog }) {
                 'tag',
                 ...(wide ? ['clip'] : []),
                 'pin',
-                'mark',
+                'bookmark',
                 'replace',
                 'rename',
                 'move',
@@ -125,12 +125,12 @@ function Menu({ item }: { item: Dialog }) {
     addFolder: 'Add folder',
     clip: 'Clip to the side',
     pin: prefs.home === path ? 'Unpin from home' : 'Pin as home',
-    mark:
+    bookmark:
       prefs.home === path
-        ? 'Remove earmark and unpin'
-        : prefs.marks.includes(path)
-          ? 'Remove earmark'
-          : 'Earmark',
+        ? 'Remove bookmark and unpin'
+        : prefs.bookmarks.includes(path)
+          ? 'Remove bookmark'
+          : 'Add bookmark',
     remove: 'Remove',
     deleteFolder: 'Delete folder',
     forget: 'Remove from recent notes',

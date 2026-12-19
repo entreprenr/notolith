@@ -23,12 +23,12 @@ Scans read files without editing them. A note that cannot be decoded or changes 
 
 ## Opening and reading notes
 
-- Startup selects the last registered library used, falling back to the first. On library activation, the pinned home note wins, then the first earmark, then the first recent note, then the first note in **All notes**. An empty library offers **Add note**.
+- Startup selects the last registered library used, falling back to the first. On library activation, the pinned home note wins, then the first bookmark, then the first recent note, then the first note in **All notes**. An empty library offers **Add note**.
 - The library order in Settings controls both pickers and the cycling shortcut. Cycling wraps around. Reordering leaves the current library open.
 - **All notes** shows root notes directly below the branches. Its count and paging order cover the entire library, sorted by title in the interface language, with path as the tiebreaker.
 - A branch lists and pages through direct matches. Its count includes descendants, counting each note once. For example, a root note tagged only `Projects/Alpha` counts under **Projects** and **Alpha** but appears directly only under **Alpha** and the library root.
 - Selecting a branch with no direct matches follows its first child in sidebar order. This repeats until the first direct matches or an empty leaf. It can stop at an empty leaf even when a sibling has notes.
-- Opening a note outside the current list switches to **All notes**. Recent notes keep up to ten distinct paths, most recently opened first. Clearing recent entries leaves files and earmarks alone. Pinning adds an earmark. Unpinning keeps it, while removing the home earmark also clears the pin.
+- Opening a note outside the current list switches to **All notes**. Recent notes keep up to ten distinct paths, most recently opened first. Clearing recent entries leaves files and bookmarks alone. Pinning adds a bookmark. Unpinning keeps it, while removing the home bookmark also clears the pin.
 - Previous and Next stop at the ends. Plain left and right arrows turn pages outside editable controls and the attachment browser unless rebound. A quick, mostly horizontal one-finger swipe turns a page away from screen edges, controls, focused editors and text selections.
 
 ### Layout and controls
@@ -99,7 +99,7 @@ Names match case-insensitively after Unicode normalization and trimming around s
 - Right-click **All notes** or a physical folder for **Add folder**. Enter one new segment. A duplicate branch, dot folder, reserved root `Attachments` or invalid filename is rejected. Use conversion for an existing virtual tag.
 - Use **Add tag** on a note or enter tags in **Add note**. Type `KB/Guides` to assign the child. Empty segments and `#`, commas, square brackets or newlines inside a tag are invalid. A leading `#` is stripped from input.
 - Arrow keys highlight suggestions. Tab fills a highlighted path, or the first match for typed input, with a trailing slash. Enter assigns a tag. The current folder and already assigned tags are offered as prefixes only. **Add note** reserves three tag rows and floats suggestions next to the field.
-- While dragging from recent notes or earmarks, hover over **All notes** to reveal branches. Drop a note on a physical branch to move the file, or on a virtual branch to add a manual tag. Multiple matching directories prompt for a destination. Cross-library drops are ignored. The folder chip offers a move and a manual tag chip offers removal.
+- While dragging from recent notes or bookmarks, hover over **All notes** to reveal branches. Drop a note on a physical branch to move the file, or on a virtual branch to add a manual tag. Multiple matching directories prompt for a destination. Cross-library drops are ignored. The folder chip offers a move and a manual tag chip offers removal.
 - **Convert to folder** creates the path and can move root notes explicitly tagged with that exact path. The move is off by default. Nested notes stay in place and manual tags remain. **Convert to virtual tag** removes an empty directory. An unused branch then disappears.
 
 ### Renames, merges and deletion
@@ -113,7 +113,7 @@ Names match case-insensitively after Unicode normalization and trimming around s
 | Merge tags | A collision at a changed level prompts with the destination and affected note count. Duplicate destination tags collapse to one per note. Stale notes can be skipped and reported. |
 | Merge folders | Rename to the exact name of an existing physical destination at the highest changed level. Confirm to combine matching subfolders, including hidden items, and remove emptied source directories. A conflicting file or intermediate rename collision stops the merge. |
 
-Merge prompts focus **Cancel**. Cancelling returns to the typed name. Folder operations recheck the relevant directory revisions. In-app moves remap reading positions, earmarks, home, recent paths, the active note and clip, and attempt to repair resolved links. **A move can succeed even when a later link or tag rewrite fails.** Review reported files before retrying.
+Merge prompts focus **Cancel**. Cancelling returns to the typed name. Folder operations recheck the relevant directory revisions. In-app moves remap reading positions, bookmarks, home, recent paths, the active note and clip, and attempt to repair resolved links. **A move can succeed even when a later link or tag rewrite fails.** Review reported files before retrying.
 
 Deleting a note or a nonempty folder requires confirmation. Folder counts include hidden contents, subdirectories and other files. A change to the reviewed inventory can stop deletion. An empty folder can be removed immediately. Deletion uses filesystem removal, bypasses the trash and can leave broken references. Removing a folder does not erase matching tags from surviving notes.
 

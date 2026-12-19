@@ -64,6 +64,12 @@ function matchesDefault(field: unknown, fallback: unknown) {
   return typeof field === typeof fallback
 }
 
+function renameSetting(settings: Record<string, unknown>, previous: string, current: string) {
+  if (!(previous in settings)) return
+  if (!(current in settings)) settings[current] = settings[previous]
+  delete settings[previous]
+}
+
 function validateSettings(value: Settings) {
   if (!isRecord(value) || !isRecord(value.general) || !isRecord(value.preferences))
     throw Error('Invalid settings.json')
@@ -94,6 +100,8 @@ function validateSettings(value: Settings) {
     typeof value.ollama !== 'boolean'
   )
     throw Error('Invalid settings.json')
+  renameSetting(bindings, 'mark', 'bookmark')
+  renameSetting(bindings, 'marks', 'bookmarks')
   const { release } = value
   if (
     release !== null &&
@@ -106,6 +114,7 @@ function validateSettings(value: Settings) {
   const fallback = defaults()
   for (const [root, preferences] of Object.entries(value.preferences)) {
     if (!isRecord(preferences)) throw Error('Invalid preferences: ' + root)
+    renameSetting(preferences, 'marks', 'bookmarks')
     if ('savedTags' in preferences) delete preferences.savedTags
     const merged = { ...defaults(), ...preferences }
     for (const key of Object.keys(fallback) as (keyof Preferences)[]) {

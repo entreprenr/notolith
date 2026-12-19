@@ -10,7 +10,7 @@ import {
   general,
   keepVisible,
   mac,
-  mark,
+  bookmark,
   membership,
   native,
   notice,
@@ -45,7 +45,7 @@ export const commands: Record<string, [string, string]> = {
   cycle: ['Next library', 'Ctrl+Shift+O'],
   all: ['All notes', 'Alt+1'],
   recent: ['Recent notes', 'Alt+2'],
-  marks: ['Earmarked notes', 'Alt+3'],
+  bookmarks: ['Bookmarks', 'Alt+3'],
   files: ['Attachments', 'Alt+4'],
   tags: ['Focus folders and tags', 'Alt+T'],
   notes: ['Focus notes', 'Alt+N'],
@@ -54,7 +54,7 @@ export const commands: Record<string, [string, string]> = {
   convert: ['Convert to folder', 'Alt+Shift+G'],
   tag: ['Add tag', 'Alt+Shift+T'],
   pin: ['Pin as home', 'Alt+Shift+P'],
-  mark: ['Earmark', 'Alt+Shift+E'],
+  bookmark: ['Add bookmark', 'Alt+Shift+E'],
   backlinks: ['Backlinks', 'Alt+Shift+B'],
   property: ['Add property', 'Alt+Shift+M'],
   rename: ['Rename…', 'F2'],
@@ -65,7 +65,7 @@ export const commands: Record<string, [string, string]> = {
   delete: ['Delete note…', 'Alt+Shift+D'],
   previous: ['Previous', 'Alt+←'],
   next: ['Next', 'Alt+→'],
-  ribbon: ['Toggle earmark', 'Alt+Shift+←'],
+  ribbon: ['Toggle bookmark', 'Alt+Shift+←'],
   help: ['Keyboard shortcuts', 'F1'],
   mode0: ['Everything', 'Alt+1'],
   mode1: ['Filenames', 'Alt+2'],
@@ -199,7 +199,7 @@ export function run(id: string, options: Partial<Dialog> = {}) {
   if (!root) return
   if (id === 'search') return dialog(id)
   if (id === 'chat' && eligible() && !files) return patch({ clip: 'chat' })
-  if (['all', 'marks', 'recent'].includes(id)) return select(id)
+  if (['all', 'bookmarks', 'recent'].includes(id)) return select(id)
   if (id === 'files') return patch({ files: true })
   if (id === 'notes' || id === 'tags') {
     if (state().full) void fullscreen()
@@ -248,9 +248,9 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       return dialog(id === 'rename' ? 'branch' : id, { tag, directory })
     }
   }
-  if (id === 'ribbon' && active && !files) return mark(active)
+  if (id === 'ribbon' && active && !files) return bookmark(active)
   if (!path || !current(path)) return
-  if (id === 'pin' || id === 'mark') return mark(path, id === 'pin')
+  if (id === 'pin' || id === 'bookmark') return bookmark(path, id === 'pin')
   if (id === 'clip' && state().wide) return patch({ clip: path })
   if (['property', 'backlinks', 'tag'].includes(id)) {
     if (files) return

@@ -136,25 +136,47 @@ it('serializes library moves against the last saved order and drains them before
   await Promise.all([moving, movingAgain])
 })
 
-it('keeps rapid earmark moves and the home pin through a failed settings save', async () => {
+it('keeps rapid bookmark moves and the home pin through a failed settings save', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  const { patch, moveEarmark, state, flush } = await import('./store')
+  const { patch, moveBookmark, state, flush } = await import('./store')
   const root = '/Notes'
-  const marks = ['One/A.md', 'Two/A.md', 'Z.md']
-  const prefs = { ...state().prefs, marks, home: 'Z.md' }
-  patch({ root, prefs, section: 'marks', active: 'Two/A.md' })
-  moveEarmark('One/A.md', 'Z.md')
-  moveEarmark('Z.md', 'Two/A.md')
-  moveEarmark('Missing.md', 'Z.md')
-  moveEarmark('Z.md', 'Missing.md')
+  const bookmarks = ['One/A.md', 'Two/A.md', 'Z.md']
+  const prefs = { ...state().prefs, bookmarks, home: 'Z.md' }
+  patch({ root, prefs, section: 'bookmarks', active: 'Two/A.md' })
+  moveBookmark('One/A.md', 'Z.md')
+  moveBookmark('Z.md', 'Two/A.md')
+  moveBookmark('Missing.md', 'Z.md')
+  moveBookmark('Z.md', 'Missing.md')
   const order = ['Z.md', 'Two/A.md', 'One/A.md']
-  expect(state().prefs.marks).toEqual(order)
+  expect(state().prefs.bookmarks).toEqual(order)
   expect(state().active).toBe('Two/A.md')
   vi.mocked(invoke).mockRejectedValueOnce(Error('Disk full')).mockResolvedValueOnce('saved')
   await expect(flush()).rejects.toThrow('Disk full')
   await flush()
   expect(invoke).toHaveBeenCalledTimes(2)
-  expect(settings.value.preferences[root]).toMatchObject({ marks: order, home: 'Z.md' })
+  expect(settings.value.preferences[root]).toMatchObject({ bookmarks: order, home: 'Z.md' })
+})
+
+it('migrates bookmark order, home and shortcuts while preferring current settings', async () => {
+  const value = {
+    ...settings.value,
+    general: { bindings: { mark: 'Alt+J', marks: 'Alt+4', bookmarks: 'Alt+9' } },
+    preferences: {
+      '/Notes': { marks: ['Z.md', 'A.md'], home: 'A.md' },
+      '/Other': { marks: ['Private.md'], bookmarks: [] },
+    },
+  }
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ value, revision: '1' })
+    .mockResolvedValueOnce({ value: {}, revision: '1' })
+  await loadSettings()
+  expect(settings.value.general.bindings).toEqual({ bookmark: 'Alt+J', bookmarks: 'Alt+9' })
+  expect(settings.value.preferences['/Notes']).toMatchObject({
+    bookmarks: ['Z.md', 'A.md'],
+    home: 'A.md',
+  })
+  expect(settings.value.preferences['/Notes']).not.toHaveProperty('marks')
+  expect(settings.value.preferences['/Other'].bookmarks).toEqual([])
 })
 
 it('loads Codex-only settings without enabling new accounts or overriding a library', async () => {

@@ -8,8 +8,8 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 - Register local folders, open them from a picker, cycle through them, change their order and remove them from Notolith. Reopen the last library on startup.
 - Browse a combined folder and tag tree with nested branches, note counts, direct matches and empty folders.
-- Page through all notes, one branch, recent notes or earmarks. Use page controls, keyboard shortcuts or horizontal swipes. See the current section and position.
-- Revisit the ten most recent notes, forget an entry or clear the list. Earmark notes, drag them into reading order and pin one as the library’s home.
+- Page through all notes, one branch, recent notes or bookmarks. Use page controls, keyboard shortcuts or horizontal swipes. See the current section and position.
+- Revisit the ten most recent notes, forget an entry or clear the list. Bookmark notes, drag them into reading order and pin one as the library’s home.
 - Save each note’s scroll position. Add and reorder named web links in the sidebar.
 
 ## Reading and editing
@@ -67,10 +67,12 @@ Use Cmd for Ctrl and Option for Alt on macOS. **F1** opens a scrollable list of 
 | Add note, search, ask the library | Ctrl+N, Ctrl+F, Ctrl+K |
 | Replace | Ctrl+H or Cmd+Option+F on macOS |
 | Switch library, cycle to next | Ctrl+O, Ctrl+Shift+O |
-| All notes, recent, earmarked, attachments | Alt+1 through Alt+4 |
+| All notes, recent notes, bookmarks, attachments | Alt+1 through Alt+4 |
 | Focus folders and tags, focus notes | Alt+T, Alt+N |
 | Previous or next note | Alt+←, Alt+→ |
 | Context menu, rename | Shift+F10, F2 |
-| Earmark, pin as home | Alt+Shift+E, Alt+Shift+P |
+| Toggle bookmark, pin as home | Alt+Shift+E, Alt+Shift+P |
+| Toggle bookmark on the active note | Alt+Shift+← |
+| Backlinks | Alt+Shift+B |
 | Settings, toggle sidebar, fullscreen | Ctrl+Comma, Ctrl+Backslash, F11 |
 | Zoom in, zoom out, reset | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |

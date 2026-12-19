@@ -156,7 +156,7 @@ export function useDeskLayout() {
   return useDesk(useShallow(({ notes, drafts, ...layout }) => ({ ...layout, branches: tree() })))
 }
 export function listing(section = state().section) {
-  if (section === 'marks' || section === 'recent') return state().prefs[section]
+  if (section === 'bookmarks' || section === 'recent') return state().prefs[section]
   if (section === 'all') return paths()
   return tree().get(key(section.slice(1)))?.directNotes ?? []
 }
@@ -184,28 +184,28 @@ export function turn(delta: number) {
   const path = list[list.indexOf(state().active) + delta]
   if (path) openNote(path)
 }
-export function membership(field: 'recent' | 'marks', values: string[], home = state().prefs.home) {
+export function membership(field: 'recent' | 'bookmarks', values: string[], home = state().prefs.home) {
   const { active, section, prefs } = state()
-  preference({ [field]: values, home: field === 'marks' && !values.includes(home) ? '' : home })
+  preference({ [field]: values, home: field === 'bookmarks' && !values.includes(home) ? '' : home })
   if (section === field && !values.includes(active))
     patch({ active: values[Math.min(prefs[field].indexOf(active), values.length - 1)] ?? '' })
 }
-export function moveEarmark(path: string, destination: string) {
-  const { marks } = state().prefs
-  const from = marks.indexOf(path)
-  const to = marks.indexOf(destination)
+export function moveBookmark(path: string, destination: string) {
+  const { bookmarks } = state().prefs
+  const from = bookmarks.indexOf(path)
+  const to = bookmarks.indexOf(destination)
   if (from < 0 || to < 0 || from === to) return
-  membership('marks', reordered(marks, from, to))
+  membership('bookmarks', reordered(bookmarks, from, to))
 }
 
-export function mark(path: string, pin = false) {
-  const { marks, home } = state().prefs
-  const next = marks.includes(path)
+export function bookmark(path: string, pin = false) {
+  const { bookmarks, home } = state().prefs
+  const next = bookmarks.includes(path)
     ? pin
-      ? marks
-      : marks.filter((item) => item !== path)
-    : [...marks, path]
-  membership('marks', next, pin ? (home === path ? '' : path) : home)
+      ? bookmarks
+      : bookmarks.filter((item) => item !== path)
+    : [...bookmarks, path]
+  membership('bookmarks', next, pin ? (home === path ? '' : path) : home)
 }
 export function keepVisible() {
   if (!listing().includes(state().active) && current()) patch({ section: 'all' })
@@ -348,12 +348,12 @@ function reconcile(snapshot: Snapshot, initial = false) {
     clip: clip === 'chat' || notes.some((note) => note.path === clip) ? clip : '',
   })
   const available = paths()
-  const marks = [...new Set(prefs.marks)].filter((path) => available.includes(path))
+  const bookmarks = [...new Set(prefs.bookmarks)].filter((path) => available.includes(path))
   const history = recent(prefs.recent, available)
-  const home = marks.includes(prefs.home) ? prefs.home : ''
-  preference({ marks, home, recent: history })
+  const home = bookmarks.includes(prefs.home) ? prefs.home : ''
+  preference({ bookmarks, home, recent: history })
   if (initial) {
-    const section = marks.length ? 'marks' : history.length ? 'recent' : 'all'
+    const section = bookmarks.length ? 'bookmarks' : history.length ? 'recent' : 'all'
     patch({ section, active: home || listing(section)[0] || '' })
   } else {
     if (section.startsWith('#') && !tree().has(key(section))) {
@@ -475,7 +475,7 @@ export async function relocate(
     notes: notes.map((note) => (mapping.has(note.path) ? parseNote(next(note.path), note.text) : note)),
   })
   preference({
-    marks: prefs.marks.map(next),
+    bookmarks: prefs.bookmarks.map(next),
     recent: prefs.recent.map(next),
     home: next(prefs.home),
     positions: Object.fromEntries(
