@@ -5,7 +5,10 @@ import {
   EditorView,
   Decoration,
   WidgetType,
+  RectangleMarker,
+  highlightActiveLine,
   keymap,
+  layer,
   type DecorationSet,
 } from '@codemirror/view'
 import {
@@ -281,6 +284,9 @@ class Preview extends WidgetType {
   eq(other: Preview) {
     return this.source === other.source && this.revision === other.revision
   }
+  ignoreEvent(event: Event) {
+    return event.type !== 'mousedown' || !!(event.target as Element).closest('button,a,input')
+  }
   toDOM(view: EditorView) {
     const block = renderMarkdown(this.source, this.path, {
       offset: () => view.posAtDOM(block),
@@ -292,22 +298,51 @@ class Preview extends WidgetType {
       },
     })
     block.tabIndex = -1
-    block.onmousedown = (event) => {
-      if ((event.target as Element).closest('button,a,input') || event.button !== 0) return
-      event.preventDefault()
-      const range = document.caretRangeFromPoint?.(event.clientX, event.clientY)
-      const offset =
-        range && block.contains(range.startContainer) ? previewOffset(this.source, block, range) : 0
-      const anchor = view.posAtDOM(block) + Math.min(offset, this.source.length)
-      view.focus()
-      view.dispatch({
-        effects: focusChange.of(true),
-        selection: { anchor: Math.min(view.state.doc.length, anchor) },
-      })
-    }
     return block
   }
 }
+
+function pointerPosition(view: EditorView, event: MouseEvent) {
+  const { clientX: x, clientY: y } = event
+  const block = document.elementFromPoint(x, y)?.closest<HTMLElement>('.cm-content > .rendered')
+  if (block && view.contentDOM.contains(block)) {
+    const start = view.posAtDOM(block)
+    const preview = view.lineBlockAt(start).widget
+    const range = document.caretRangeFromPoint?.(x, y)
+    if (preview instanceof Preview && range && block.contains(range.startContainer)) {
+      const offset = previewOffset(preview.source, block, range)
+      return start + Math.min(offset, preview.source.length)
+    }
+  }
+  return view.posAtCoords({ x, y }, false)
+}
+
+const previewSelection = EditorView.mouseSelectionStyle.of((view, event) => {
+  if (event.button !== 0 || event.detail > 1) return null
+  let start = pointerPosition(view, event)
+  let anchor = event.shiftKey ? view.state.selection.main.anchor : start
+  return {
+    get(current) {
+      return EditorSelection.single(anchor, current === event ? start : pointerPosition(view, current))
+    },
+    update(update) {
+      start = update.changes.mapPos(start)
+      anchor = update.changes.mapPos(anchor)
+    },
+  }
+})
+
+const selectionCaret = layer({
+  above: true,
+  update: (update) => update.selectionSet || update.docChanged || update.focusChanged,
+  markers(view) {
+    const selection = view.state.selection.main
+    if (selection.empty || !view.hasFocus) return []
+    const head = EditorSelection.cursor(selection.head, selection.assoc)
+    return RectangleMarker.forRange(view, 'selectionCaret', head)
+  },
+})
+
 const focusChange = StateEffect.define<boolean>(),
   refresh = StateEffect.define<null>()
 function editsActiveLine(transaction: Transaction) {
@@ -328,8 +363,10 @@ function previews(path: string) {
     revision = 0
   function build(state: EditorState) {
     const decorations: DecorationRange<Decoration>[] = []
-    const source = state.doc.toString(),
-      line = state.doc.lineAt(state.selection.main.head)
+    const source = state.doc.toString()
+    const selection = state.selection.main
+    const firstLine = state.doc.lineAt(selection.from)
+    const lastLine = state.doc.lineAt(selection.to)
     let offset = 0
     function preview(from: number, to: number) {
       if (from >= to) return
@@ -346,14 +383,14 @@ function previews(path: string) {
         token.type === 'code' && offset === source.length && hasUnclosedFence(token.raw)
           ? offset
           : start + token.raw.replace(/\n+$/, '').length
-      if (!focused || line.from > end || line.to < start) preview(start, end)
+      if (!focused || firstLine.from > end || lastLine.to < start) preview(start, end)
       else if (token.type === 'heading') {
         const heading = Decoration.line({ class: 'source-h' + token.depth })
         for (let position = start; position <= end; position = state.doc.lineAt(position).to + 1)
           decorations.push(heading.range(position))
       } else if (token.type === 'paragraph') {
-        preview(start, line.from - 1)
-        preview(line.to + 1, end)
+        preview(start, firstLine.from - 1)
+        preview(lastLine.to + 1, end)
       }
     }
     return Decoration.set(decorations)
@@ -362,10 +399,16 @@ function previews(path: string) {
     create: build,
     update(value, transaction) {
       const { doc, selection } = transaction.startState
+      const pointerFocus = !focused && transaction.isUserEvent('select.pointer')
+      if (pointerFocus) focused = true
       let changed =
+        pointerFocus ||
         transaction.docChanged ||
         (transaction.selection &&
-          doc.lineAt(selection.main.head).number !== doc.lineAt(transaction.selection.main.head).number)
+          (doc.lineAt(selection.main.head).number !==
+            doc.lineAt(transaction.selection.main.head).number ||
+            doc.lineAt(selection.main.anchor).number !==
+              doc.lineAt(transaction.selection.main.anchor).number))
       for (const effect of transaction.effects) {
         if (effect.is(focusChange)) {
           focused = effect.value
@@ -403,6 +446,9 @@ export function Editor({ note }: { note: Note }) {
         markdown(),
         history(),
         previews(note.path),
+        previewSelection,
+        selectionCaret,
+        highlightActiveLine(),
         EditorView.contentAttributes.of({ 'aria-label': t('Note') }),
         autocompletion({ override: [completions], activateOnTypingDelay: 80, icons: false }),
         keymap.of([

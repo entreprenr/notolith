@@ -415,6 +415,18 @@ footer .ask {
   margin: 0;
   padding: 0;
 }
+.noteBody .cm-editor:not(.cm-focused) .cm-activeLine {
+  background: transparent;
+}
+.noteBody .cm-focused .cm-activeLine {
+  background: var(--hover, #e6ede2);
+}
+[data-theme='medieval'] .noteBody .cm-focused .cm-activeLine {
+  background: color-mix(in srgb, var(--selected) 65%, transparent);
+}
+.noteBody .selectionCaret {
+  border-left: 2px solid currentColor;
+}
 .cm-editor .cm-scroller {
   font: inherit;
   overflow: visible;
@@ -488,7 +500,7 @@ footer .ask {
   padding: 0;
 }
 [data-theme='medieval'] .noteBody .rendered pre {
-  background: color-mix(in srgb, var(--soft) 75%, transparent);
+  background: color-mix(in srgb, var(--soft) 40%, transparent);
 }
 [data-theme='medieval'] .noteBody .rendered pre code {
   background: transparent;

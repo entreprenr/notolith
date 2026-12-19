@@ -45,7 +45,9 @@ In a dropdown, use arrow keys or type a prefix to highlight an option. Enter, Sp
 
 **Add note** uses the selected physical folder or prefills a selected virtual tag. Choose a folder explicitly when multiple directories match. Enter a title without the extension. Notolith appends `.md`, creates an empty file unless tags require a header, opens it and focuses the editor. Existing paths cannot be overwritten. Click a title to rename the file. Enter or leaving the field commits the change, and Escape cancels.
 
-Click rendered Markdown to edit its source at the line you clicked. A paragraph shows the current line as source. Lists and code blocks show their full source until you move the caret outside the block or leave the editor. Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
+Click rendered Markdown to edit its source at the line you clicked. Drag across rendered text or hold **Shift** and use the arrow keys to select multiple lines. Selected lines show their Markdown source. Lists and code blocks stay open while the caret or any part of the selection is inside them. Leaving the editor restores the preview.
+
+The editor highlights the full line at the moving end of the selection. In the Medieval theme, the page texture shows through the line highlight and rendered code blocks. Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
 
 **Home** and **End** move to the start and end of the current Markdown line, even when it wraps across several rows. Hold **Shift** to select from the caret to that boundary. **Shift+Home** includes any leading spaces.
 

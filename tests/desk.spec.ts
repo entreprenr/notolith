@@ -3810,9 +3810,9 @@ test('table of contents fonts and colors match headings even when the note skips
   }
 })
 
-async function clickPreviewText(container: Locator, word: string) {
+async function textPosition(container: Locator, word: string) {
   await container.scrollIntoViewIfNeeded()
-  const position = await container.evaluate((element, word) => {
+  return container.evaluate((element, word) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     while (walker.nextNode()) {
       const node = walker.currentNode
@@ -3826,8 +3826,97 @@ async function clickPreviewText(container: Locator, word: string) {
     }
     throw new Error('Missing word ' + word)
   }, word)
+}
+
+async function clickPreviewText(container: Locator, word: string) {
+  const position = await textPosition(container, word)
   await container.page().mouse.click(position.x, position.y)
 }
+
+test('dragging from a preview selects Markdown across intervening blocks', async ({ page }) => {
+  const lines = ['Start here', '', '- first', '- second', '', '```', 'code text', '```', 'Finish here']
+  await replaceNoteBody(page, lines)
+  const start = await textPosition(page.locator('.cm-content p').first(), 'here')
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  const finish = await textPosition(page.locator('.cm-content p').last(), 'here')
+  await page.mouse.move(finish.x, finish.y)
+  await page.mouse.up()
+  await expect(page.locator('.cm-activeLine')).toHaveText('Finish here')
+  await expect(page.locator('.cm-content .rendered')).toHaveCount(0)
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+    lines.join('\n').slice('Start '.length, -'here'.length),
+  )
+  await page.keyboard.type('and end ')
+  await expect(page.locator('.cm-line')).toHaveText(['Start and end here'])
+})
+
+test('dragging upward from source into a rendered list selects the clicked item', async ({ page }) => {
+  await replaceNoteBody(page, ['- first', '- second item', '- last', '', 'After list'])
+  await page.locator('.cm-content p').click()
+  const start = await textPosition(page.locator('.cm-activeLine'), 'list')
+  const end = await textPosition(page.locator('.cm-content ul'), 'item')
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y, { steps: 10 })
+  await page.mouse.up()
+  await expect(page.locator('.cm-activeLine')).toHaveText('- second item')
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toContain('- last\n\nAfter ')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.cm-content ul')).toBeVisible()
+})
+
+test('Shift+Up keeps the caret and selected code visible across both fences', async ({ page }) => {
+  const lines = ['Above', '```js', 'one', 'two', '```', 'Below']
+  await replaceNoteBody(page, lines)
+  await page.locator('.cm-content p').filter({ hasText: 'Below' }).click()
+  await page.keyboard.press('Home')
+  const active = page.locator('.cm-activeLine')
+  const caret = page.locator('.selectionCaret')
+  await expect(active).toHaveText('Below')
+  for (const line of lines.slice(0, -1).reverse()) {
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect(active).toHaveText(line)
+    await expect(page.locator('.cm-content pre')).toHaveCount(0)
+    await expect(caret).toBeVisible()
+    await expect
+      .poll(async () => {
+        const row = await active.boundingBox()
+        const cursor = await caret.boundingBox()
+        return row && cursor && cursor.y >= row.y - 1 && cursor.y < row.y + row.height
+      })
+      .toBe(true)
+  }
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+    lines.slice(0, -1).join('\n') + '\n',
+  )
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('.cm-content pre')).toBeVisible()
+  await expect(caret).toHaveCount(0)
+})
+
+test('the caret line fills the editor width in both themes and modes', async ({ page }) => {
+  await replaceNoteBody(page, ['Text'])
+  await page.locator('.cm-content p').click()
+  for (const theme of ['modern', 'medieval']) {
+    for (const mode of ['light', 'dark']) {
+      await page.evaluate(
+        ({ theme, mode }) => Object.assign(document.documentElement.dataset, { theme, mode }),
+        { theme, mode },
+      )
+      const active = page.locator('.cm-activeLine')
+      const color = await active.evaluate((element) => getComputedStyle(element).backgroundColor)
+      expect(color).not.toBe('rgba(0, 0, 0, 0)')
+      if (theme === 'medieval') expect(color).toContain('0.65')
+      expect((await active.boundingBox())!.width).toBeCloseTo(
+        (await page.locator('.cm-content').boundingBox())!.width,
+        0,
+      )
+    }
+  }
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content p')).toBeVisible()
+})
 
 test('clicks in list items and code lines place the caret at the clicked word', async ({ page }) => {
   const list = ['- **first**', '  - nested item', '- [ ] third task', '- fourth', '  continued here']
@@ -3989,7 +4078,7 @@ test('Medieval code blocks let the page show through in both modes', async ({ pa
         context.fillRect(0, 0, 1, 1)
         return context.getImageData(0, 0, 1, 1).data[3] / 255
       })
-      expect(opacity).toBeCloseTo(theme === 'medieval' ? 0.75 : 1)
+      expect(opacity).toBeCloseTo(theme === 'medieval' ? 0.4 : 1)
       if (theme === 'medieval')
         await expect(preview.locator('code')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     }
