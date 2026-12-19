@@ -1,0 +1,73 @@
+# Feature inventory
+
+[Install Notolith](../README.md#install) · [Behavior and examples](behavior.md) · [Architecture](architecture.md) · [Development](development.md)
+
+Editing, browsing, search and PDF export work locally. Chat, remote MCP services and release checks use network connections.
+
+## Libraries and navigation
+
+- Register local folders, open them from a picker, cycle through them, change their order and remove them from Notolith. Reopen the last library on startup.
+- Browse a combined folder and tag tree with nested branches, note counts, direct matches and empty folders.
+- Page through all notes, one branch, recent notes or earmarks. Use page controls, keyboard shortcuts or horizontal swipes. See the current section and position.
+- Revisit the ten most recent notes, forget an entry or clear the list. Earmark notes, drag them into reading order and pin one as the library’s home.
+- Save each note’s scroll position. Add and reorder named web links in the sidebar.
+
+## Reading and editing
+
+- Use a single page in portrait or square windows. In landscape, use the facing page for tags, a clickable table of contents, properties and backlinks. Clip a read-only note there for reference while editing another.
+- Collapse the sidebar, enter fullscreen and zoom the pages from 60% to 200%.
+- Edit Markdown in place with line wrapping, undo and redo. Preview headings, emphasis, strikethrough, horizontal rules, quotations, code, tables and nested lists. Check off tasks in the preview.
+- Create notes with an optional folder and tags, rename from the title or menu, move, delete, copy a relative or absolute path and reveal the file in the system file manager.
+- Autosave edits, restore pending drafts, pick up external changes, resolve competing edits and reveal a recovery copy of the discarded version.
+
+## Organization and links
+
+- Create physical folders and assign nested YAML tags. Complete paths with the keyboard, use tag and folder chips, or drop a note on a branch to tag or move it.
+- Rename and merge branches, convert tags to folders with optional note moves, convert empty folders back to virtual tags and review nonempty folder deletions.
+- Configure and reorder property names for each library. Edit scalar front matter, open URLs in values, view structured fields and inspect file creation and modification times.
+- Follow Markdown links, Wikilinks, aliases, headings, block references, PDF page links and web links. Complete note, alias, attachment, heading and block references. Wrap selected text as a Wikilink.
+- Create a missing Wikilink target, embed notes or excerpts, size inline images, follow incoming references and update resolved links when moving notes or folders.
+
+## Search and replace
+
+- Search across the active library by filename, contents or both, including folder and tag matches in **Everything**. Browse snippets and open notes or matching attachments by keyboard.
+- Find literal text or regular expressions in one note or all note bodies. Review match and file counts, select files, expand capture groups, replace one occurrence or apply a batch.
+- See skipped files and undo the last successful replacement operation while the dialog remains open.
+
+## Attachments and export
+
+- Browse the library’s `Attachments` tree, filter by path, sort by name, modification time or size, identify unreferenced files and open referring notes.
+- View plain text, images and PDFs. Zoom images and PDF pages, navigate PDFs by page and fit to width or page. Open other formats with the system application.
+- Export a note to a multipage PDF with its title, folder, tags, rendered body and properties.
+
+## Preferences and desktop integration
+
+- Choose English, German or the system language. Set Modern or Medieval styling and light or dark appearance per library.
+- Find commands by name or shortcut, reassign keys, check conflicts and reset individual bindings or all shortcuts. Use context menus, keyboard navigation and touch actions.
+- Use native folder and PDF save dialogs, window controls and external URL handling. Linux AppImages register a desktop launcher and icon.
+- View installed and last checked versions, open release notes, control automatic checks, check manually, defer installation or install and restart in updater-enabled builds.
+
+## Optional assistant
+
+- [Sign in to ChatGPT](behavior.md#ask-your-library) with the bundled Codex runtime, enable individual libraries and choose an account model and reasoning effort.
+- Ask about the current note or the whole library. Provide on-demand read access to note text, paths, text attachments, images and PDF pages. Open source files from answers.
+- Keep a conversation and question draft per library, read Markdown answers, cancel a request or clear local history.
+- [Connect Model Context Protocol (MCP) servers](behavior.md#mcp-servers) over Streamable HTTP or trusted local executables. Use the Frankfurter preset, browser authorization, credential refresh and disconnect or removal.
+- Include or exclude connected servers in chat. Inspect tool names, status and result previews for automatic calls to tools advertised as read-only.
+
+## Common default shortcuts
+
+Use Cmd for Ctrl and Option for Alt on macOS. **F1** shows the current bindings. [commands.ts](../src/commands.ts) defines the defaults.
+
+| Action | Shortcut |
+| --- | --- |
+| Add note, search, ask the library | Ctrl+N, Ctrl+F, Ctrl+K |
+| Replace | Ctrl+H or Cmd+Option+F on macOS |
+| Switch library, cycle to next | Ctrl+O, Ctrl+Shift+O |
+| All notes, recent, earmarked, attachments | Alt+1 through Alt+4 |
+| Focus folders and tags, focus notes | Alt+T, Alt+N |
+| Previous or next note | Alt+←, Alt+→ |
+| Context menu, rename | Shift+F10, F2 |
+| Earmark, pin as home | Alt+Shift+E, Alt+Shift+P |
+| Settings, toggle sidebar, fullscreen | Ctrl+Comma, Ctrl+Backslash, F11 |
+| Zoom in, zoom out, reset | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |

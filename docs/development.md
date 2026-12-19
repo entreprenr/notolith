@@ -1,0 +1,181 @@
+# Developing Notolith
+
+[Quick start](../README.md#develop) · [Code map](architecture.md) · [Behavior](behavior.md) · [Issue tracker](https://github.com/entreprenr/notolith/issues)
+
+Jump to [test data](#work-with-disposable-data), [automated checks](#automated-checks), [debugging](#debugging), [packaging](#build-a-desktop-package) or [releases](#versioning-and-releases).
+
+## Set up a checkout
+
+Use Git with SHA-256 repository support, Node.js 24, pnpm 10 (pinned in [package.json](../package.json)), stable Rust with Cargo and the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/). Windows builds use MSVC and WebView2. Install Xcode command line tools on macOS. On Ubuntu 24.04, install the following native build packages.
+
+```sh
+sudo apt-get update
+sudo apt-get install build-essential dpkg-dev pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
+```
+
+Clone the repository if needed. Run the remaining commands from its root.
+
+```sh
+git clone https://github.com/entreprenr/notolith.git
+cd notolith
+```
+
+Install JavaScript dependencies **before Cargo tests or builds**. [build.rs](../src-tauri/build.rs) reads the locked `@openai/codex` package even when AI is disabled. Keep optional dependencies enabled so the platform binaries are available. The pnpm configuration includes x64 alongside the host CPU for Intel macOS builds on Apple Silicon.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm tauri dev
+```
+
+Tauri starts Vite, builds the Rust application and opens a native window. Keep this command running for frontend hot reload and Rust rebuilds. `pnpm dev` alone starts the browser UI without native library access. On Linux, IntelliJ IDEA’s Shell Script plugin can run **Run Notolith** via [scripts/dev.sh](../scripts/dev.sh). This runs the frozen install and development command without replacing an installed AppImage.
+
+## Work with disposable data
+
+Development builds can use the same settings and real libraries as installed builds. Keep a backup and close other instances before testing file operations. On Linux, the following Bash example starts a separate profile with two small libraries. Run it in a dedicated shell after installing dependencies.
+
+```sh
+workspace="$(mktemp -d)"
+export XDG_CONFIG_HOME="$workspace/config"
+export XDG_DATA_HOME="$workspace/data"
+export XDG_CACHE_HOME="$workspace/cache"
+mkdir -p "$workspace/Notes/Team" "$workspace/Notes/Attachments" "$workspace/Other"
+printf '# Start\n\n[[Team/Plan]]\n' > "$workspace/Notes/Home.md"
+printf '%s\n' '---' 'tags: [Work/Next]' '---' '' '# Plan' '- [ ] Review' > "$workspace/Notes/Team/Plan.md"
+printf 'Sample text\n' > "$workspace/Notes/Attachments/Example.txt"
+printf '# Another library\n' > "$workspace/Other/Plan.md"
+printf 'Test folders are under %s\n' "$workspace"
+pnpm tauri dev
+```
+
+Register **Notes** and **Other** separately with **Settings → Libraries → Add library**. The parent contains app data and will be rejected. Reuse the shell for restarts. The directories remain for inspection after closing. XDG overrides do not isolate the OS credential store. Use a separate test account or keyring for authentication tests.
+
+## Trace a change
+
+- For a desk action, start with [commands.ts](../src/commands.ts), then follow the target through the sidebar, page or dialog to [store.ts](../src/store.ts). Check the focused row as well as the active note. Add German labels to [de.ts](../src/de.ts).
+- For Markdown and metadata, compare the full original and saved bytes. Cover the byte order mark, CRLF, comments, unknown fields, aliases, duplicate filenames and heading or block anchors.
+- For disk mutations, follow `invoke` to [main.rs](../src-tauri/src/main.rs) and [library.rs](../src-tauri/src/library.rs). Test a competing edit between preview and commit. Verify source files, destination paths, drafts and references independently.
+- For a preference, check defaults, loading older JSON, validation, scope and restart. Exercise failed writes and switching libraries while a save is pending. Keep browser fixtures in [tests/desk.spec.ts](../tests/desk.spec.ts).
+
+## Automated checks
+
+Stop any dev server on port 1420 before Playwright. The test runner starts its own Vite server with `--mode testdesk` and will not reuse a running server. Install Chromium once per Playwright version or set `CHROME_PATH` to a compatible existing Chrome executable and skip the install line.
+
+```sh
+pnpm test
+pnpm exec playwright install chromium
+pnpm e2e
+pnpm build
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+pnpm tauri build --debug --no-bundle
+```
+
+| Check | What it exercises |
+| --- | --- |
+| `pnpm test` | Vitest tests under `src/` for note, path, link and replacement logic, settings, library tools, module names and Linux packaging scripts |
+| `pnpm e2e` | Playwright drives Chromium with a simulated Tauri IPC bridge, two default in-memory libraries, sample attachments and mock assistant responses. Session storage simulates native JSON files across reloads. |
+| `pnpm build` | TypeScript checks source, tests and root configuration with strict and unused-symbol checks. Vite then builds `dist/`. |
+| `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, bundled Codex and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
+| `pnpm tauri build --debug --no-bundle` | Compiles an unbundled desktop executable under `src-tauri/target/debug/` with built frontend assets |
+
+Run a narrower set while iterating. The following examples use test name or file filters.
+
+```sh
+pnpm exec vitest run src/model.test.ts src/settings.test.ts
+pnpm exec playwright test tests/desk.spec.ts -g 'folder merge' --workers=1
+cargo test --locked --manifest-path src-tauri/Cargo.toml library::tests
+```
+
+[Playwright configuration](../playwright.config.ts) uses two workers, a 15-second test timeout and a 1280×800 default viewport. For a failing case add `--headed`, `--debug` or `--trace on` to the focused Playwright command. Open a saved trace with `pnpm exec playwright show-trace path/to/trace.zip`. Use `pnpm exec prettier --check src tests/desk.spec.ts` to check frontend formatting and `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` for Rust.
+
+### Native smoke tests
+
+Playwright simulates the native boundary. Check these flows in a desktop build on each target platform.
+
+1. Add and reorder libraries, switch immediately after typing, restart and verify the draft or saved file, reading state and preferences in both libraries.
+2. Resize through portrait, square and landscape. Check clips, fullscreen, keyboard focus, title bar controls, both themes, light and dark modes, English and German.
+3. Edit a disposable file externally and watch the desk refresh. Make competing edits, inspect the paused draft, resolve each way and verify the recovery copy. Test a read-only file, a missing file and a duplicate destination.
+4. Move a linked note and verify incoming and outgoing references. Check a folder merge with a collision and a deletion preview containing hidden files. Compare mtimes before and after a read-only rescan.
+5. Exercise the folder picker, file reveal, external URLs, attachment opening, PDF save cancellation and overwrite confirmation. Close the app, move the disposable cache aside and reopen. Verify search rebuilds while preferences and drafts survive.
+
+### Test assistant integrations
+
+The default Rust suite uses [a random-code stdio server](../tests/mcp-example.py) and [a loopback OAuth fixture](../tests/mcp-oauth.py) on Unix. These cover tool filtering, callback state, credential refresh, revocation and changing permissions without a real account. The separate opt-in test contacts public Frankfurter and Notion endpoints for a conversion and sign-in metadata.
+
+```sh
+cargo test --locked --manifest-path src-tauri/Cargo.toml public_servers -- --ignored
+```
+
+For a manual Linux test, use the disposable profile above. Copy the trusted example into its server directory with execute permission.
+
+```sh
+mkdir -p "$XDG_DATA_HOME/notolith/servers"
+install -m 755 tests/mcp-example.py "$XDG_DATA_HOME/notolith/servers/codes"
+```
+
+Open the test library, enable AI, add `stdio:codes` in **Settings → MCP servers** and connect. Connection is independent of ChatGPT sign-in. For a live chat test, [sign in](behavior.md#ask-your-library), ask for a fresh code and compare the receipt with `servers/codes.log`. Uncheck the server, ask again and verify no new call. Test cancellation, disconnect and removal with disposable credentials. Never log real tokens.
+
+Local server identifiers accept ASCII letters, digits and hyphens. The executable must be a regular file in the app data `servers` directory, with `.exe` on Windows. Symlinked launchers and symlinked server directories are rejected. Local processes run as the current user. For a local Streamable HTTP server, use `http://localhost` with the appropriate port and path. Remote connections require HTTPS.
+
+## Debugging
+
+| Symptom | Where to look |
+| --- | --- |
+| Blank library picker in a browser | Launch `pnpm tauri dev` for native IPC. Use the Playwright fixture for simulated libraries. |
+| Vite or Playwright cannot start | Free port 1420. Vite uses a strict port and Playwright owns its test server. |
+| Cargo cannot stage Codex | Rerun the frozen pnpm install with optional packages. Check the target CPU and both `codex` and `codex-code-mode-host` in `src-tauri/target/sidecars/`. Unbundled builds need both executables beside Notolith. |
+| pnpm warns about `core-js` | Only `esbuild` is allowed to run install scripts. The project ignores the `core-js` funding script. For a stale warning after an upgrade, move `node_modules` aside and repeat the frozen install. |
+| Settings fail to load or save | Read the reported pathname. Close all instances, back up [local data](architecture.md#local-storage) and check JSON validity, permissions and concurrent edits. Retry after fixing the cause. |
+| A note is missing or autosave pauses | Check the registered root, extension, hidden ancestors, symlinks, UTF-8, YAML and file permissions. Compare disk contents with the saved base and draft before [resolving a conflict](behavior.md#autosave-and-conflicts). |
+| Search appears stale | Check the active root and scan errors. Reopen the library. With the app closed, move the affected SQLite cache aside to test a clean rebuild. |
+| Chat or a server is unavailable | Verify the active library’s AI permission, account, model discovery, unlocked credential store and tool annotations. Inspect the MCP receipt and reconnect if requested. |
+
+Use the terminal running Tauri for native build errors and launcher diagnostics. For UI problems, inspect the development webview console and follow the command through the [component map](architecture.md#ui-map). A Rust failure can be narrowed with `RUST_BACKTRACE=1 cargo test --locked --manifest-path src-tauri/Cargo.toml -- --nocapture` in a POSIX shell.
+
+## Build a desktop package
+
+After [setting up the checkout](#set-up-a-checkout), run `pnpm tauri build` on the target platform. Output goes under `src-tauri/target/release/bundle/`. Look in `nsis/` for Windows, `dmg/` for macOS or `appimage/` for Linux. Follow the [installation steps](../README.md#install) with the local artifact. Local builds do not receive the release workflow’s signing configuration.
+
+### Linux AppImage workflow
+
+Use **Install AppImage** in IntelliJ IDEA or [scripts/appimage.sh](../scripts/appimage.sh) from the project root.
+
+| Command | Effect |
+| --- | --- |
+| `./scripts/appimage.sh name` | Print the filename for the Cargo version |
+| `./scripts/appimage.sh build` | Build the release image in `src-tauri/target/release/bundle/appimage/` |
+| `./scripts/appimage.sh copy` | Install the existing versioned build in `~/Applications/Notolith/` |
+| `./scripts/appimage.sh install` | Build and then copy on success, keeping other versions intact |
+
+The script checks dependencies and runs Cargo with incremental release compilation. TypeScript uses an incremental cache. Input and output fingerprints allow reuse of the frontend and image. Identical installations skip copying. Move `src-tauri/target/appimage-cache/` aside to force frontend and packaging work. When adding build inputs, review both fingerprint lists. The [Debian package lookup helper](../scripts/appimage-tools/dpkg-query) caches library ownership queries and delegates other requests to the system tool.
+
+The script verifies the packaged Codex binaries against the staged copies in `target/sidecars/`. When changing packaging, check both executables under `Notolith.AppDir/usr/share/notolith/` and exercise a real library read with the bundled helper and no system Codex on `PATH`.
+
+Launch the installed file once. For example, version `0.1.0` installs as `~/Applications/Notolith/Notolith-0.1.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
+
+- `applications/com.entreprenr.notolith.desktop` for the executable path and `StartupWMClass=Notolith`
+- `icons/hicolor/128x128/apps/com.entreprenr.notolith.png` for the icon referenced by the launcher
+
+A newer version refreshes the entry. Launching the same version from a different location repairs its path. Older versions leave a newer launcher intact. GTK registers the matching application ID on the session bus, which can limit concurrent instances. Check the entry with `desktop-file-validate` and on X11 run `xprop WM_CLASS _GTK_APPLICATION_ID _NET_WM_ICON` and select the window. Verify grouping and the icon separately in GNOME.
+
+## Versioning and releases
+
+Edit only `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml). Build once without `--locked` to refresh [Cargo.lock](../src-tauri/Cargo.lock) and commit both changes. Use three components for Cargo and the matching tag, such as `0.1.0` and `v0.1.0`. The AppImage script omits a zero patch component for plain versions, so `0.1.1` keeps all three parts.
+
+The [Desktop workflow](../.github/workflows/desktop.yml) is configured for pull requests, pushes to `main` or `master`, `v*` tags and manual dispatch. The project records it as paused. Check **Actions → Desktop** for the live state. **Enable workflow** resumes automation if disabled. Choose **Run workflow** on a branch for verification alone. Both jobs use `actions/checkout@v7` for this repository’s SHA-256 Git object format and 64-character commit IDs.
+
+1. **Verify** runs the checks above on Ubuntu 24.04, Windows and macOS. A version tag can start **draft** only after verification succeeds. A manual run targeting a tag can also enter that job.
+2. **Draft** uses the `release` environment and [tauri-action](https://github.com/tauri-apps/tauri-action). Protect that environment. The job checks the exact tag and public key, injects the updater configuration and builds Linux x64, Windows x64, macOS Apple Silicon and macOS Intel sequentially.
+3. Before publishing the draft, test the AppImage, signed NSIS installer and notarized DMGs on their target systems. Inspect `latest.json` for the matching version, platform and architecture entries, version-specific HTTPS URLs and signatures against the uploaded packages.
+4. Test an upgrade from the preceding stable build with a disposable library. Cover offline checks, invalid signatures, automatic checks disabled, deferral, pending edits and restored state after relaunch. Publishing the draft is a separate step.
+
+| Purpose | Release environment configuration |
+| --- | --- |
+| Tauri updater | Variable `TAURI_UPDATER_PUBLIC_KEY` and secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` |
+| Windows signing | Secrets `WINDOWS_PFX` (base64) and `WINDOWS_PFX_PASSWORD` |
+| Apple signing and notarization | Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` |
+
+Keep private signing material outside the repository. The updater uses the latest GitHub release’s `latest.json` and version links use the `vX.Y.Z` tag convention.
+
+## Licensing and credits
+
+Notolith is distributed under [GPL v3](../LICENSE). Retain the [Codex license and notice](../src-tauri/licenses/codex/) and the [Cormorant Garamond and Lora font notices](../public/FONT-LICENSES.txt). The binding artwork, typography and base styles come from the supplied design study.

@@ -1,0 +1,103 @@
+# Architecture
+
+Notolith runs a React application in a Tauri desktop window. The library folder holds the authoritative documents. The webview works with a snapshot plus pending edits. Rust owns filesystem operations, watches the active library and maintains a disposable search index. Normal editing requires neither a server nor a user account.
+
+## Runtime and build
+
+| Layer | Implementation | Responsibility |
+| --- | --- | --- |
+| Desktop | Tauri 2, Rust 2021, Serde | Native commands and events, window lifecycle, file dialogs, system opener, updater and relaunch |
+| UI | React 19, strict TypeScript, Zustand, Lucide, CSS | Reading desk, dialogs, interaction state and preferences |
+| Editor | CodeMirror 6, Marked, DOMPurify, `yaml` | Source editing, preview, sanitized rendering and front matter |
+| Files and search | `notify`, `tempfile`, BLAKE3, bundled SQLite via `rusqlite` | Recursive watching, staged writes, revisions and FTS5 |
+| Attachments and export | PDF.js, Canvas, html2canvas, jsPDF | PDF page rendering, image previews and rasterized export |
+| Optional integrations | Bundled Codex App Server, Tokio, `rmcp`, Reqwest, OAuth2, `keyring` | Chat sessions, MCP transport, authorization and credentials |
+
+[package.json](../package.json) and [Cargo.toml](../src-tauri/Cargo.toml) declare dependencies. The pnpm and Cargo lockfiles pin the resolved builds. [Vite](../vite.config.ts) serves port 1420 in development and targets ES2022 in `dist/`. [Tauri configuration](../src-tauri/tauri.conf.json) connects the dev server and production assets to the main window. Linux and Windows use custom controls. The [macOS override](../src-tauri/tauri.macos.conf.json) enables native decorations with an overlay title bar.
+
+## Startup and ownership
+
+1. [main.rs](../src-tauri/src/main.rs) registers plugins, typed commands and two managed states. `Desk` owns the active canonical root and recursive watcher under a mutex. `Assistant` owns permissions, a child process and pending requests. Linux prepares its WebKit profile before creating the window.
+2. [main.tsx](../src/main.tsx) mounts React. [store.ts](../src/store.ts) loads and validates settings and drafts, fetches the library registry, installs native event handlers and activates the saved library or the first registered root. Failed settings initialization shows a retry screen.
+3. `scan(activate: true)` checks the registry and replaces the watcher. `Desk::with_library` compares the requested root with the active path before processing library commands. This rejects stale requests after a switch.
+4. Rust returns note texts and metadata, attachment metadata, folder inventories and scan errors. The frontend overlays drafts, parses notes, sorts them and reconciles selection and reading state. Responses for a different root are discarded.
+5. Once startup resolves, the frontend registers keyboard handling, synchronizes assistant permissions and schedules updates. The Playwright fixture supplies a separate [test environment](development.md#automated-checks).
+
+### UI map
+
+| Source | Role |
+| --- | --- |
+| [store.ts](../src/store.ts) | Zustand state, selectors, dialog stack, serialized file work, autosave, reconciliation and path remapping |
+| [model.ts](../src/model.ts), [noteText.ts](../src/noteText.ts) | Note parsing, YAML updates, path and tag rules, branch construction and search ranking |
+| [commands.ts](../src/commands.ts) | Command names and bindings, focused targets, menu actions, navigation and drops |
+| [Sidebar.tsx](../src/Sidebar.tsx), [OrderPreview.tsx](../src/OrderPreview.tsx) | Library navigation, note drag targets and reordering feedback |
+| [Book.tsx](../src/Book.tsx), [Editor.tsx](../src/Editor.tsx) | Reading pages, details, clips, scroll restoration, CodeMirror and completion |
+| [Dialogs.tsx](../src/Dialogs.tsx), [Dropdown.tsx](../src/Dropdown.tsx) | Modal focus, action forms, confirmations and choice navigation |
+| [Settings.tsx](../src/Settings.tsx), [Updates.tsx](../src/Updates.tsx) | Preference panels, shortcut editing and updater state |
+| [de.ts](../src/de.ts), [app.css](../src/app.css), [desk.css](../src/desk.css) | German translations with English fallback, theme variables, responsive desk and controls |
+
+A note is identified by its exact slash-separated relative path within a canonical root. Two files with the same title remain distinct. Folder and tag lookup instead uses normalized keys. A branch holds physical directory paths, direct note matches and inclusive descendant matches. The store reuses the tree on body-only edits when the note prefix is unchanged.
+
+## File lifecycle
+
+### Discovery and search
+
+[library.rs](../src-tauri/src/library.rs) traverses sorted entries. Its traversal modes distinguish normal notes, the root attachment tree and destructive-operation inventories. Normal scans skip dot directory contents and do not follow symlinks. Note reads compare size and modification metadata before and after reading. Folder revisions incorporate entry names, metadata, child revisions and Markdown contents. Full inventories include hidden content that the normal scan skips.
+
+The native watcher emits `library-change` for relevant events and errors. The frontend debounces rescans by 400 ms and schedules a fallback scan every 60 seconds. Events trigger a fresh snapshot instead of patching the tree from individual filesystem events.
+
+[index.rs](../src-tauri/src/index.rs) opens a SQLite database named for the BLAKE3 hash of the library root. A transaction updates changed texts and removes unseen paths using a temporary table. FTS5 uses trigram tokenization with an unindexed path column. The cache contains plaintext note content.
+
+[Search.tsx](../src/Search.tsx) asks Rust for quoted phrase hits for native queries at least three characters long. The frontend still matches against current notes, branches and attachment names. Index hits influence ordering, so short queries, pending edits and a failed index query can still produce results.
+
+### Writes and conflict detection
+
+1. An editor or metadata change calls `edit`. The store updates the parsed note and retains `{ base, text }` in the draft map. The base comes from the last known disk version. Draft persistence and Markdown autosave use separate timers.
+2. A promise queue orders saves, scans and mutations. The `change` command accepts a tagged `Change` enum. Rust validates the root, path segments, attachment boundary, symlink status and operation-specific file type. Before replacing a note it checks the expected text. An already matching result needs no write.
+3. `atomic_write` stages a temporary file in the destination directory, preserves permissions on replacement, syncs the file and rechecks the expected contents before persisting. Creation uses a no-clobber operation. A save that finishes during more typing advances the newer draft’s base.
+4. Reconciliation compares disk, base and draft independently. Conflicting or missing notes retain their drafts. Resolution rescans the reviewed file and writes the losing text under `recovery/`. See [autosave and conflicts](behavior.md#autosave-and-conflicts).
+
+Moves use platform-specific no-replace operations. Same-depth folder renames proceed deepest first. A folder merge checks visible and full revisions for source and destination, plans collisions before moving and attempts to roll back failed filesystem steps. `relocate` then remaps preferences and applies individual link and tag edits. These later writes are outside the directory rollback. Bulk replacement and tag changes use `batch`, returning separate successful and skipped paths. There is no library-wide transaction.
+
+## Editing and rendering
+
+- `splitNoteText` separates the byte order mark, header, newline convention and body. CodeMirror edits the body with LF internally. `withBody` restores the prefix and separator. General metadata edits use a YAML document. Tag renames use scalar ranges and source tokens to limit changes to the original text.
+- CodeMirror decorations replace inactive Markdown ranges with preview widgets. Edits confined to the active line can map existing decorations forward. [outline.worker.ts](../src/outline.worker.ts) refreshes headings after edits, and [replace.worker.ts](../src/replace.worker.ts) isolates [pattern matching](../src/matches.ts) so a slow scan can be terminated.
+- [links.ts](../src/links.ts) masks code, records link offsets, resolves paths and anchors, builds incoming references and rewrites affected paths. [markdown.ts](../src/markdown.ts) substitutes link markers before parsing, sanitizes Marked output with an allowlist and then builds controlled links and embeds. A visited path list limits recursion. Chat uses a separate renderer that drops raw HTML and replaces image syntax with its label.
+- [Attachments.tsx](../src/Attachments.tsx) requests bytes on demand over IPC. Images use blob URLs and PDF.js renders pages onto a canvas. [export.ts](../src/export.ts) loads html2canvas and jsPDF on demand, renders a temporary sheet, then sends PDF bytes to Rust for destination selection and replacement confirmation.
+
+## Local storage
+
+On Linux, the base directories below default to `~/.config`, `~/.local/share` and `~/.cache`. `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` override them respectively.
+
+| Linux path | Contents |
+| --- | --- |
+| `~/.config/notolith/libraries.json` | Ordered array of canonical library paths |
+| `~/.config/notolith/settings.json` | General settings, last library, release information, sign-in flag and preferences keyed by root, including chat and reading state |
+| `~/.local/share/notolith/drafts.json` | Original and edited text keyed by root and relative path |
+| `~/.local/share/notolith/recovery/` | Markdown copies from conflict resolution |
+| `~/.local/share/notolith/codex/` | Dedicated Codex profile and empty working directory |
+| `~/.local/share/notolith/servers/` | User-supplied local MCP executables |
+| `~/.cache/notolith/*.sqlite` | Rebuildable per-library indexes |
+| `~/.cache/notolith/WebKitCache/` and `CacheStorage/` | WebKit caches linked from the persistent data profile |
+
+On other platforms, Rust uses Tauri’s `config_dir()/notolith` and `cache_dir()/notolith` for configuration and indexes, and `app_data_dir()` for durable data. [data.rs](../src-tauri/src/data.rs) handles the Linux-specific WebKit layout. Wry uses one profile base for persistent state and cache, so Notolith redirects the cache directories before creating the window. If both an existing real directory and its cache destination already exist, it keeps the original directory.
+
+[settingsStorage.ts](../src/settingsStorage.ts) validates loaded documents, fills defaults and serializes pending JSON writes. Settings schedule a write after 100 ms. Drafts debounce for 120 ms with a 500 ms deadline. [settings.rs](../src-tauri/src/settings.rs) compares BLAKE3 revisions before saving. Registry changes compare the previous ordered list and a reorder must preserve its members. Missing documents initialize from defaults. Invalid JSON is reported without overwriting the input.
+
+Close Notolith before editing JSON or clearing caches. A scan rebuilds a missing index. Treat settings, drafts, indexes and recovery copies as private data. Unregistering a library does not purge them.
+
+## Assistant and external access
+
+[assistant.tsx](../src/assistant.tsx) synchronizes the enabled root, account state and allowed server URLs with [assistant.rs](../src-tauri/src/assistant.rs). A permission change cancels the previous token, stops the child and invalidates late responses in the webview. A request lock prevents overlapping provider and connection requests.
+
+- **Codex** runs as a bundled App Server process over standard I/O. It uses an app-specific `CODEX_HOME` and keyring authentication. The launcher removes OpenAI and Codex API key variables, sets an empty working directory and disables shell, web search and other built-in tools. Each question starts an ephemeral read-only thread with explicit dynamic tools. [models.rs](../src-tauri/src/assistant/models.rs) rechecks model and effort choices. Only a completed, nonempty answer is accepted.
+- **Local tools** run through a Tauri channel and a `tool_result` reply matched by call ID. [libraryTools.ts](../src/libraryTools.ts) captures the permitted notes and paths at send time. Search returns up to 50 hits per page. Text reads return up to 16,000 UTF-16 units at a time. Attachments load on demand. PDF reads extract a page’s text or render an image when text is absent. Successful reads populate the source list.
+- **MCP** stays in Rust. [external.rs](../src-tauri/src/assistant/external.rs) maps discovered tools to unique function names and records status and up to 2,000 characters of result text per call. [mcp.rs](../src-tauri/src/mcp.rs) rejects empty or duplicate names, filters annotations, re-lists tools and checks the original input schema and current access before calling. These checks rely on server-supplied descriptions of behavior.
+- **Authorization** uses [OAuth discovery and loopback sign-in](../src-tauri/src/mcp/oauth.rs). [Credentials](../src-tauri/src/mcp/credentials.rs) are scoped by a hash of the root and server URL in the system credential store. Cancellation and serialized keyring access guard against late refreshes after disconnect.
+
+The [main window capability](../src-tauri/capabilities/main.json) grants window controls, URL opening, updater access and restart. The content security policy restricts webview connections to self and IPC and image loading to local, data and blob sources. Native commands handle filesystem access, approved URL opening and external services.
+
+## Distribution
+
+[build.rs](../src-tauri/build.rs) stages both Codex executables from the target-specific pnpm package. Windows and macOS use Tauri external binaries. The [Linux override](../src-tauri/tauri.linux.conf.json) places the unmodified musl binaries under `usr/share/notolith` in the AppImage to avoid ELF rewriting by linuxdeploy. [desktop.rs](../src-tauri/src/desktop.rs) installs a version-aware Linux launcher. The release workflow injects the updater public key and enables signed artifacts. See [packaging and release checks](development.md#build-a-desktop-package).

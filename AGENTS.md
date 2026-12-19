@@ -2,7 +2,8 @@
 
 ## README
 
-Please always keep the README.md up-to-date.
+Please always keep the README.md and its associated docs/*.md files up-to-date.
+Keep the README.md itself short and concise.
 
 ## Code Style
 

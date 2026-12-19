@@ -1,0 +1,195 @@
+# How Notolith behaves
+
+[Feature inventory](features.md) · [Storage locations](architecture.md#local-storage) · [Troubleshooting](development.md#debugging)
+
+Jump to [navigation](#opening-and-reading-notes), [editing](#editing-and-metadata), [folders and tags](#folders-and-tags), [links](#links-and-embeds), [conflicts](#autosave-and-conflicts), [search](#search-and-replace), [attachments](#attachments-and-pdf-export), [updates](#settings-and-updates), [chat](#ask-your-library) or [MCP](#mcp-servers).
+
+## Libraries and file discovery
+
+**Add library** opens the system folder picker. Notolith resolves the chosen folder to its canonical path, ignores duplicate registrations and opens a newly added library. A folder containing Notolith’s configuration, data or cache directory is rejected. Choose a dedicated notes folder.
+
+| Inside the library | What appears |
+| --- | --- |
+| `Plan.md`, `Team/Plan.MD`, `Team/.draft.md` | Separate UTF-8 notes. Titles come from filenames without the extension. |
+| `Team/Empty/` | A folder, even if it has no notes |
+| `Attachments/Plan.md`, `Attachments/Scans/a.pdf` | Attachments, regardless of extension. The top-level folder name is case-insensitive. |
+| `Team/Attachments/Plan.md` | A note, because only the top-level attachment tree is reserved |
+| `.obsidian/`, `Team/.cache/`, `Attachments/.private/` | Contents excluded from normal scans, search and library tools |
+| Symlinks and other files outside the attachment tree | No note or attachment entry. Symlinks are not followed. |
+
+Scans read files without editing them. A note that cannot be decoded or changes size or modification time during a read can be omitted with an error. A directory read failure can interrupt the scan. An external sync client can propagate any changes made here.
+
+**Remove** in **Settings → Libraries** unregisters the folder after confirmation. Files remain on disk. Removing the active library opens the first remaining library or the empty desk. Local preferences, drafts, history, recovery copies, credentials and search data can outlive registration. Disconnect servers and clear chat first if needed.
+
+## Opening and reading notes
+
+- Startup selects the last registered library used, falling back to the first. On library activation, the pinned home note wins, then the first earmark, then the first recent note, then the first note in **All notes**. An empty library offers **Add note**.
+- The library order in Settings controls both pickers and the cycling shortcut. Cycling wraps around. Reordering leaves the current library open.
+- **All notes** shows root notes directly below the branches. Its count and paging order cover the entire library, sorted by title in the interface language, with path as the tiebreaker.
+- A branch lists and pages through direct matches. Its count includes descendants, counting each note once. For example, a root note tagged only `Projects/Alpha` counts under **Projects** and **Alpha** but appears directly only under **Alpha** and the library root.
+- Selecting a branch with no direct matches follows its first child in sidebar order. This repeats until the first direct matches or an empty leaf. It can stop at an empty leaf even when a sibling has notes.
+- Opening a note outside the current list switches to **All notes**. Recent notes keep up to ten distinct paths, most recently opened first. Clearing recent entries leaves files and earmarks alone. Pinning adds an earmark. Unpinning keeps it, while removing the home earmark also clears the pin.
+- Previous and Next stop at the ends. Plain left and right arrows turn pages outside editable controls and the attachment browser unless rebound. A quick, mostly horizontal one-finger swipe turns a page away from screen edges, controls, focused editors and text selections.
+
+### Layout and controls
+
+Landscape shows the current note on the left and its details on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. Portrait and square windows show tags above the editor and properties and backlinks below. Chat overlays the page there and closes when opening a note. Narrow windows collapse the sidebar when a note opens.
+
+Page zoom starts at 100% and changes in ten-point steps. It scales both pages independently of the surrounding controls. The attachment viewer has separate zoom controls. The reading page restores its saved scroll position for each library and path.
+
+Right-click, long-press or use **Shift+F10** on a row for actions. Note shortcuts target the focused row when available, otherwise the displayed note. Escape dismisses a dialog and returns focus to its opener when available. Outside dialogs, Escape leaves an editable field, closes a clip or chat, then exits fullscreen on successive presses. Tab can leave the editor without inserting text.
+
+In a dropdown, use arrow keys or type a prefix to highlight an option. Enter, Space or a click commits the highlighted choice. Escape, Tab or leaving the dropdown closes it without changing the value.
+
+## Editing and metadata
+
+**Add note** uses the selected physical folder or prefills a selected virtual tag. Choose a folder explicitly when multiple directories match. Enter a title without the extension. Notolith appends `.md`, creates an empty file unless tags require a header, opens it and focuses the editor. Existing paths cannot be overwritten. Click a title to rename the file. Enter or leaving the field commits the change, and Escape cancels.
+
+Click rendered Markdown to edit its source. In a paragraph the current line is exposed, while a list opens as a block. Leaving the editor restores the preview. Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
+
+For example, this file contributes a nested tag, an alias suggestion, a property and a heading.
+
+```markdown
+---
+tags: [Projects/Alpha]
+aliases: [Kickoff]
+Author: Maya
+---
+
+## Decisions
+
+- [ ] Review [[Plan]]
+```
+
+- A front matter block starts at the beginning of the file after an optional byte order mark. It opens with `---` and closes with `---` or `...`. One optional blank separator is hidden with the header. Body edits preserve the prefix and use the note’s newline convention.
+- Front matter must be a YAML mapping or empty. A malformed or unterminated header raises **Invalid YAML**. Metadata changes reject it and autosave pauses for an invalid base. Repair the file externally and review pending edits before retrying.
+- **Settings → Properties** starts with **Author** and **Source**. Configured names appear first when present, then other fields. Removing a name from Settings leaves existing values in notes. `tags` is reserved. Structured values display read-only. Edited scalar values are written as quoted strings and clearing a value removes the field. Metadata edits can reformat YAML.
+- Recognized web addresses in scalar properties open externally. Created and Modified come from the filesystem and can be unavailable.
+
+## Folders and tags
+
+A folder is a directory on disk. A manual tag comes from the `tags` scalar or list in YAML. A note’s containing folder contributes an implicit tag without a YAML write. A virtual branch exists while a note uses that tag or a descendant. Removing the last use also removes it from suggestions unless a physical folder or child branch remains.
+
+Names match case-insensitively after Unicode normalization and trimming around slashes. Internal spaces matter, so `Sales & Marketing` and `Sales&Marketing` stay separate. Existing manual tags retain their spelling until edited. A branch can represent multiple physical paths, for example on a case-sensitive disk. File operations use the actual path.
+
+- Right-click **All notes** or a physical folder for **Add folder**. Enter one new segment. A duplicate branch, dot folder, reserved root `Attachments` or invalid filename is rejected. Use conversion for an existing virtual tag.
+- Use **Add tag** on a note or enter tags in **Add note**. Type `KB/Guides` to assign the child. Empty segments and `#`, commas, square brackets or newlines inside a tag are invalid. A leading `#` is stripped from input.
+- Arrow keys highlight suggestions. Tab fills a highlighted path, or the first match for typed input, with a trailing slash. Enter assigns a tag. The current folder and already assigned tags are offered as prefixes only. **Add note** reserves three tag rows and floats suggestions next to the field.
+- While dragging from recent notes or earmarks, hover over **All notes** to reveal branches. Drop a note on a physical branch to move the file, or on a virtual branch to add a manual tag. Multiple matching directories prompt for a destination. Cross-library drops are ignored. The folder chip offers a move and a manual tag chip offers removal.
+- **Convert to folder** creates the path and can move root notes explicitly tagged with that exact path. The move is off by default. Nested notes stay in place and manual tags remain. **Convert to virtual tag** removes an empty directory. An unused branch then disappears.
+
+### Renames, merges and deletion
+
+| Operation | Effect |
+| --- | --- |
+| Rename `Research/Guides` to `R&D/KB` | At equal depth, both levels change. Parent notes and sibling branches such as `Research/Lab` follow the parent. Descendants of `Guides` follow `KB`. |
+| Rename `Research/Guides` to `KB` | Adding or removing levels moves only the selected branch and its descendants. |
+| Rename a folder | Moves physical contents and updates matching manual tags throughout the library, including on notes outside the folder. |
+| Rename a virtual tag | Updates matching YAML tags and descendants. Files stay where they are. |
+| Merge tags | A collision at a changed level prompts with the destination and affected note count. Duplicate destination tags collapse to one per note. Stale notes can be skipped and reported. |
+| Merge folders | Rename to the exact name of an existing physical destination at the highest changed level. Confirm to combine matching subfolders, including hidden items, and remove emptied source directories. A conflicting file or intermediate rename collision stops the merge. |
+
+Merge prompts focus **Cancel**. Cancelling returns to the typed name. Folder operations recheck the relevant directory revisions. In-app moves remap reading positions, earmarks, home, recent paths, the active note and clip, and attempt to repair resolved links. **A move can succeed even when a later link or tag rewrite fails.** Review reported files before retrying.
+
+Deleting a note or a nonempty folder requires confirmation. Folder counts include hidden contents, subdirectories and other files. A change to the reviewed inventory can stop deletion. An empty folder can be removed immediately. Deletion uses filesystem removal, bypasses the trash and can leave broken references. Removing a folder does not erase matching tags from surviving notes.
+
+## Links and embeds
+
+Type `[[` to see titles, aliases and attachment names with their paths. Selecting an alias inserts the target and a display label. Typing `[` with text selected wraps it in double brackets.
+
+| Example | Result |
+| --- | --- |
+| `[[Team/Plan]]` or `[Plan](../Team/Plan.md)` | Open a library note |
+| `[[Plan#Decisions\|Summary]]` | Show “Summary” and jump to Decisions |
+| `[[#Decisions#Budget]]` | Find Budget inside Decisions in the current note |
+| `[[Plan#^item-1]]` | Jump to the line ending in `^item-1` |
+| `![[Plan#Decisions]]` | Render the section through the next equal or higher-level heading |
+| `![[Attachments/map.png\|320]]` | Embed a local image with a requested width of 320 pixels |
+| `[[Attachments/report.pdf#page=3]]` | Open the PDF on page three |
+
+After a target, type `#` for headings or `#^` for blocks. Start with `[[##` or `[[^^` to search across notes. **Choosing a block without an ID can edit the target note** by appending a generated ID.
+
+Markdown paths prefer a location relative to the source and support URL encoding. Ordinary Wikilinks try the library-root path first, then the relative path and finally a unique suffix. Use a longer path for ambiguous names. A missing heading or block opens the note with a notice. Cycles and deep embed chains fall back to links.
+
+Click a missing, valid note Wikilink to open **Add note** with the linked title and source folder. You can change both. Creation retargets only the clicked occurrence if necessary, keeping its label and anchors. Cancelling or a filename collision leaves the link unchanged. Missing ordinary Markdown links and non-note files do not trigger creation.
+
+Backlinks count each referring note once and omit self-references. Link discovery skips code spans, indented code and fenced code. Moves rewrite paths for recognized links that would otherwise stop resolving to the same file. Unresolved links, front matter and file changes made outside Notolith do not receive this repair.
+
+## Autosave and conflicts
+
+Edits appear immediately and create a local draft containing both the original text and the edit. Notolith schedules a note save after 450 ms of inactivity. It watches the active folder and also schedules a scan every minute. An external rename can look like a missing file plus a new note.
+
+| State at rescan | Result |
+| --- | --- |
+| No draft | Show the disk version. If the current note disappears, try a nearby position in the list. |
+| Disk matches the draft | Drop the redundant draft. |
+| Draft matches its original and the file exists | Drop the draft and use disk contents. |
+| Disk still matches the original | Keep the pending edit available to save. |
+| Both versions changed | Pause autosave for that path and offer resolution. |
+| File missing or unreadable | Keep the pending draft and pause saving. Restore access or the original file before retrying. |
+
+Choose **Resolve** on a paused note. **Retry** rescans and checks the original before saving. For competing edits, **Use version on disk** keeps the disk file and saves the draft as a recovery copy. **Keep my version** saves a copy of the disk text before overwriting it. Notolith rechecks the reviewed version and offers **Reveal recovery copy** after resolution. There is no automatic text merge.
+
+Switching libraries or closing attempts to save notes and flush local state. A paused draft can survive either action. If settings fail to save on close, Notolith first tries to persist drafts and can ask whether to close without saving settings. An update installation requires the active library’s drafts to be cleared.
+
+## Search and replace
+
+**Search** uses case-insensitive substring matching across the open library, including pending edits. Use Up and Down to select a result, Enter to open it and Escape to dismiss the dialog. Alt+1 through Alt+3 change modes inside Search.
+
+| Mode | Matches |
+| --- | --- |
+| Everything | Note filenames and text, folder and tag paths, attachment filenames |
+| Filenames | Note and attachment basenames, including extensions |
+| Contents | Full note text including YAML, excluding attachment contents |
+
+Exact, prefix and partial note titles take priority in filename-aware searches. Indexed text hits help rank remaining matches. Branch-only matches usually follow direct hits. A trailing slash such as `Projects/` promotes matches on whole branch segments. Attachment results follow notes.
+
+**Replace** starts on the targeted note. **All notes** expands the scope to the library. Only note bodies participate, including Markdown syntax, link targets and code. YAML and filenames are excluded.
+
+- **Regular** matches literal text case-insensitively. **Regex** uses case-sensitive JavaScript global, multiline and Unicode matching. Replacement supports `$&`, `$1` through `$99`, `$<name>` and `$$`. Invalid patterns, searches exceeding 100,000 matches and scans taking longer than 1.6 seconds report errors.
+- **Replace next** uses checked files if any are checked, otherwise all results, starting with the targeted note when it matches. **Replace in … files** reviews only checked rows. **Replace all** includes unchecked files too. The review shows totals and an example.
+- Changed, invalid, paused or unwritable notes can be skipped. Successful writes stand. **Undo** reverses the last successful operation in this dialog and checks each file again. Closing the dialog discards this undo history.
+
+## Attachments and PDF export
+
+Place files under the library’s top-level `Attachments` folder using the filesystem. **Attachments** filters on the full path. Click a column header to sort and click again to reverse. The link icon opens referring notes. An unused indicator means no recognized incoming reference was found.
+
+- `.txt` opens as plain text. PNG, GIF, JPEG, WebP, AVIF, BMP and SVG open in the image viewer. At 100% an image fits the viewer.
+- PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. An out-of-range integer page is clamped to the document.
+- Other files open with the system’s default application. Open only files you trust.
+- **Export to PDF** renders the current note into fixed-height image slices, so text can cross a page boundary and is not exported as selectable text. Choose a destination in the native dialog. Notolith forces a `.pdf` extension and asks before replacing an existing PDF.
+
+## Settings and updates
+
+Language, shortcut overrides, page zoom, automatic updates, the ChatGPT account and model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
+
+Themes, appearance, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts are library-specific and stored on this device. New libraries start in Modern light mode with AI disabled. Changing the library selector in a settings panel lets you edit another library’s preferences without switching the desk.
+
+In packaged builds, automatic checks default to on at startup and every 24 hours. **Settings → General → Check for updates** starts a manual check even when automatic checks are off. A successful check records the version and time and links to its GitHub release. An available update downloads before the prompt. **Later** defers installation. **Install and restart** flushes edits, installs and relaunches. A failed check can be retried. Local builds lack the release verification key by default.
+
+## Ask your library
+
+Desktop builds bundle Codex, the only chat provider. Sign-in needs internet access, a browser, an unlocked system credential store and a ChatGPT account with Codex access. You do not need a separate Codex installation, Node.js or an API key to use a packaged build.
+
+1. Under **Settings → AI integration**, choose **Sign in to ChatGPT** and complete browser sign-in. Select **Enable AI** for each library you want to use.
+2. Optionally choose **Model** and **Reasoning effort**. **Default** follows the account’s recommended model and prefers low effort when supported. Unavailable choices fall back to the recommended model or a supported effort.
+3. Open **Ask your library** from the notes desk with Ctrl+K or Cmd+K. The active library needs at least one note, attachment or enabled server. Select the scope and review the checked servers before sending.
+4. Press Enter to send or Shift+Enter for a newline. Follow source paths below an answer to open files that the assistant read.
+
+**Entire library** is the initial scope. OpenAI receives the question, active note path, up to four recent exchanges from this library and requested tool results. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
+
+**Current note** requires an active note. It omits prior exchanges and limits local reads to that note. **Checked MCP servers remain available in either scope.** Uncheck any server you want to exclude. The scope and checkboxes belong to the open chat view. Review them again after reopening it.
+
+Closing chat keeps the conversation. Cancel stops a pending question and leaves the draft available. Switching libraries or disabling AI also stops an in-flight question. **Clear chat** asks for confirmation, stops a pending reply and deletes this library’s local history. It preserves unsent text but clears a question already in progress. A failed clear restores the previous history. **Sign out** affects all libraries and leaves local history and MCP connections in place.
+
+## MCP servers
+
+1. Open the library, enable AI and go to **Settings → MCP servers**. You can connect while signed out of ChatGPT.
+2. Choose **Add Frankfurter** for [public exchange rates](https://frankfurter.dev/mcp/) or add a name and Streamable HTTP endpoint such as `https://mcp.notion.com/mcp`. Use HTTPS without embedded credentials or a fragment. Keep secrets out of URLs because settings store them.
+3. Choose **Connect**. If prompted, finish authorization in the browser. Notolith uses dynamic client registration and a temporary loopback callback. Servers requiring a preassigned client ID or hosted client metadata document are unsupported.
+4. Sign in to ChatGPT, check the server in chat and try “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” For Notion, try looking up a unique phrase on a disposable page by title.
+5. Expand **MCP** below the answer to check the server, tool name, status and result preview. Multiple calls share a summary. An answer alone does not establish that a lookup succeeded.
+
+Only connect trusted servers. Calls run automatically. Notolith checks for an explicit read-only annotation without a conflicting destructive hint, but the server supplies these declarations. Arguments can disclose details from the question or library. OpenAI receives tool descriptions and results. Local history includes result previews. [Local executable servers](development.md#test-assistant-integrations) run with your user permissions.
+
+Notolith attempts credential refresh. If authorization expires, other sources can remain available. Reconnect in Settings. **Disconnect** disables the server and clears this library’s stored grant. **Remove** also deletes the entry. For OAuth grants, both request revocation of refresh and access tokens when supported. If revocation is unavailable or fails, follow the warning and revoke access on the service’s website. The service controls whether an authorization entry remains.
