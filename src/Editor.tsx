@@ -21,7 +21,7 @@ import {
   type Transaction,
 } from '@codemirror/state'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import {
   cursorLineEnd,
   cursorLineStart,
@@ -158,15 +158,23 @@ function hasUnclosedFence(source: string) {
   return !closing || closing[1].length < opening[1].length
 }
 
-function startsUnclosedCodeBlock(doc: EditorState['doc'], from: number) {
-  let offset = 0
-  // Marked needs a newline to recognize a fence immediately after a paragraph at EOF.
-  for (const token of marked.lexer(doc.toString() + '\n')) {
-    if (offset === from) return token.type === 'code' && hasUnclosedFence(token.raw)
-    offset += token.raw.length
-    if (offset > from) break
+function needsClosingFence(state: EditorState, from: number) {
+  const marker = ensureSyntaxTree(state, from + 1)?.resolveInner(from, 1)
+  if (marker?.name !== 'CodeMark' || marker.parent?.from !== from) return false
+  const closing = marker.parent.lastChild
+  if (closing?.name !== 'CodeMark' || closing.from === from) return true
+
+  // A new opener can make the parser borrow a fence from a later block.
+  // Pair bare fences up to the next explicit opener. Only a spare one can close this block.
+  const openingWidth = marker.to - marker.from
+  let unpairedWidth = 0
+  for (const text of state.doc.iterLines(state.doc.lineAt(from).number + 1)) {
+    const fence = /^ {0,3}(`{3,})([^`]*)$/.exec(text)
+    if (!fence || fence[1].length < Math.max(openingWidth, unpairedWidth)) continue
+    if (fence[2].trim()) break
+    unpairedWidth = unpairedWidth ? 0 : fence[1].length
   }
-  return false
+  return unpairedWidth === 0
 }
 
 function closeCodeFence(view: EditorView, completion?: { from: number; value: string }) {
@@ -178,7 +186,7 @@ function closeCodeFence(view: EditorView, completion?: { from: number; value: st
   if (!opening) return false
 
   const [, indent, fence] = opening
-  const needsClosing = startsUnclosedCodeBlock(doc, line.from)
+  const needsClosing = needsClosingFence(view.state, line.from + indent.length)
   if (!needsClosing && !completion) return false
   const from = completion?.from ?? line.to
   const language = completion?.value ?? ''

@@ -4474,13 +4474,68 @@ test('Medieval code blocks let the page show through in both modes', async ({ pa
   }
 })
 
+for (const laterFence of ['```', '```sql']) {
+  test('Enter pairs a new fence before a block starting with ' + laterFence, async ({ page }) => {
+    await replaceNoteBody(page, [
+      'Before',
+      '',
+      '',
+      'Between',
+      '',
+      laterFence,
+      'SELECT 1',
+      '```',
+      '',
+      '````',
+      'Last',
+      '```',
+      '````',
+    ])
+    await clickPreviewText(page.locator('.cm-content p').first(), 'Before')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('```')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('New')
+    await expect(page.locator('.cm-activeLine')).toHaveText('New')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.cm-content pre')).toHaveText(['New', 'SELECT 1', 'Last\n```'])
+    await expect(page.locator('.cm-content p')).toHaveText(['Before', 'Between'])
+  })
+}
+
+test('language completion pairs a new fence between existing code blocks', async ({ page }) => {
+  await replaceNoteBody(page, ['```', 'First', '```', '', 'Middle', '', '```', 'Last', '```'])
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```pyt')
+  await page.getByRole('option', { name: 'Python' }).click()
+  await page.keyboard.type('pass')
+  await expect(page.locator('.cm-activeLine .codeKeyword')).toHaveText('pass')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content pre')).toHaveText(['First', 'pass', 'Last'])
+})
+
 test('Enter preserves an existing closing fence', async ({ page }) => {
-  await replaceNoteBody(page, ['```ts', 'example', '```'])
-  await page.locator('.cm-content pre').click()
+  await replaceNoteBody(page, [
+    '```ts',
+    'example',
+    '```',
+    '```',
+    'Second',
+    '```',
+    '```sql',
+    'SELECT 1',
+    '```',
+  ])
+  await page.locator('.cm-content pre').first().click()
   await page.keyboard.press('ControlOrMeta+Home')
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await expect(page.locator('.cm-line')).toHaveText(['```ts', '', 'example', '```'])
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content pre')).toHaveText(['example', 'Second', 'SELECT 1'])
 })
 
 test('heading sizes match the preview while editing in both themes', async ({ page }) => {
