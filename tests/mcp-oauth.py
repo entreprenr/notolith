@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -25,7 +26,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.path == "/.well-known/oauth-protected-resource/mcp":
             self.send({"resource": resource, "authorization_servers": [origin]})
         elif path.path == "/.well-known/oauth-authorization-server":
-            self.send({
+            metadata = {
                 "issuer": origin,
                 "authorization_endpoint": origin + "/authorize",
                 "registration_endpoint": origin + "/register",
@@ -34,7 +35,12 @@ class Handler(BaseHTTPRequestHandler):
                 "authorization_response_iss_parameter_supported": True,
                 "response_types_supported": ["code"],
                 "token_endpoint_auth_methods_supported": ["none"],
-            })
+            }
+            if mode != "unsupported":
+                metadata["revocation_endpoint"] = origin + "/revoke"
+            self.send(metadata)
+        elif path.path == "/revocations":
+            self.send(server.revocations)
         elif path.path == "/authorize":
             params = parse_qs(path.query)
             assert params["client_id"] == ["test-client"]
@@ -58,8 +64,18 @@ class Handler(BaseHTTPRequestHandler):
             assert server.redirect.startswith("http://127.0.0.1:")
             self.send({"client_id": "test-client", "redirect_uris": [server.redirect]}, 201)
         elif self.path == "/revoke":
-            server.revoked = True
-            self.send(status=204)
+            assert self.headers["Content-Type"] == "application/x-www-form-urlencoded"
+            params = parse_qs(body.decode())
+            assert params["client_id"] == ["test-client"]
+            hint = params["token_type_hint"][0]
+            prefix = {"refresh_token": "refresh", "access_token": "token"}[hint]
+            assert params["token"] == [f"{prefix}-{server.version}"]
+            server.revocations.append(hint)
+            if mode == "failure":
+                self.send(status=503)
+            else:
+                server.revoked = True
+                self.send(status=200)
         elif self.path == "/token":
             if server.revoked:
                 self.send({"error": "invalid_grant"}, 400)
@@ -108,6 +124,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 server = HTTPServer(("127.0.0.1", 0), Handler)
+mode = sys.argv[1] if len(sys.argv) > 1 else "supported"
+server.revocations = []
 server.version = 0
 server.called = False
 server.revoked = False

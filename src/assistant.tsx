@@ -288,11 +288,12 @@ export function Servers({ root }: { root: string }) {
   }
   async function disconnect(server: Server, remove: boolean) {
     const disabled = { name: server.name, url: server.url, enabled: false }
+    let warning: string | null = null
     if (server.oauth) {
       patch({ assistantAction: 'disconnect' })
       update(servers.map((item) => (item === server ? { ...server, enabled: false } : item)))
       try {
-        await invoke('forget_mcp', { root, url: server.url })
+        warning = await invoke<string | null>('forget_mcp', { root, url: server.url })
       } catch (error) {
         setError(t(String(error)))
         return
@@ -305,6 +306,7 @@ export function Servers({ root }: { root: string }) {
         ? servers.filter((item) => item !== server)
         : servers.map((item) => (item === server ? disabled : item)),
     )
+    if (warning) setError(server.name + ' · ' + t(warning))
   }
   return (
     <>

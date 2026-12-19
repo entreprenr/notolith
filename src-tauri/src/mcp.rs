@@ -309,14 +309,16 @@ pub async fn sign_in(
 }
 
 #[tauri::command]
-pub async fn forget_mcp(app: tauri::AppHandle, root: String, url: String) -> crate::Result<()> {
+pub async fn forget_mcp(
+    app: tauri::AppHandle,
+    root: String,
+    url: String,
+) -> crate::Result<Option<&'static str>> {
     if !crate::libraries(app)?.contains(&root) {
         return Err("Unknown library".into());
     }
-    Credentials::new(&root, &url, CancellationToken::new())
-        .clear()
-        .await
-        .map_err(|_| STORE_ERROR.into())
+    let store = Credentials::new(&root, &url, CancellationToken::new());
+    oauth::disconnect(&url, store).await
 }
 
 #[cfg(test)]

@@ -1,4 +1,6 @@
 use super::{credentials::STORE_ERROR, Failure};
+use oauth2::TokenResponse;
+use rmcp::transport::auth::StoredCredentials;
 use rmcp::transport::auth::{
     AuthError, AuthorizationManager, AuthorizationRequest, AuthorizationSession, CredentialStore,
     InMemoryCredentialStore,
@@ -136,4 +138,76 @@ async fn read_callback(stream: &mut TcpStream, address: &str, state: &str) -> Op
 async fn respond(stream: &mut TcpStream, status: &str, body: &str) {
     let response = format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len());
     let _ = stream.write_all(response.as_bytes()).await;
+}
+
+const MANUAL: &str = "Disconnected locally. Revoke access on the service’s website.";
+const FAILED: &str =
+    "Disconnected locally. Could not confirm revocation. Check access on the service’s website.";
+
+pub async fn disconnect(
+    url: &str,
+    store: impl CredentialStore,
+) -> crate::Result<Option<&'static str>> {
+    let saved = store.load().await.map_err(|_| STORE_ERROR)?;
+    store.clear().await.map_err(|_| STORE_ERROR)?;
+    let Some(credentials) = saved else {
+        return Ok(Some(MANUAL));
+    };
+    match timeout(Duration::from_secs(10), revoke(url, credentials)).await {
+        Ok(Ok(())) => Ok(None),
+        Ok(Err(warning)) => Ok(Some(warning)),
+        Err(_) => Ok(Some(FAILED)),
+    }
+}
+
+async fn revoke(url: &str, credentials: StoredCredentials) -> Result<(), &'static str> {
+    let resource = super::endpoint(url).map_err(|_| FAILED)?;
+    let mut manager = AuthorizationManager::new(resource.clone())
+        .await
+        .map_err(|_| FAILED)?;
+    manager
+        .set_expected_issuer(credentials.issuer.ok_or(FAILED)?)
+        .map_err(|_| FAILED)?;
+    let metadata = manager
+        .resolve_metadata()
+        .await
+        .map_err(|_| FAILED)?
+        .metadata;
+    let target = metadata
+        .additional_fields
+        .get("revocation_endpoint")
+        .ok_or(MANUAL)?;
+    let target = super::endpoint(target.as_str().ok_or(FAILED)?).map_err(|_| FAILED)?;
+    if target.scheme() != "https" && target.origin() != resource.origin() {
+        return Err(FAILED);
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| FAILED)?;
+    let tokens = credentials.token_response.ok_or(MANUAL)?;
+    let send = |token: &str, hint: &str| {
+        client
+            .post(target.clone())
+            .form(&[
+                ("client_id", credentials.client_id.as_str()),
+                ("token", token),
+                ("token_type_hint", hint),
+            ])
+            .send()
+    };
+    let refresh = match tokens.refresh_token() {
+        Some(token) => send(token.secret(), "refresh_token")
+            .await
+            .is_ok_and(|response| response.status().is_success()),
+        None => true,
+    };
+    let access = send(tokens.access_token().secret(), "access_token")
+        .await
+        .is_ok_and(|response| response.status().is_success());
+    if refresh && access {
+        Ok(())
+    } else {
+        Err(FAILED)
+    }
 }

@@ -44,10 +44,11 @@ fn only_https_localhost_or_trusted_executables_are_permitted() {
 }
 
 #[cfg(unix)]
-async fn oauth_fixture() -> (tokio::process::Child, String) {
+async fn oauth_fixture(mode: &str) -> (tokio::process::Child, String) {
     use tokio::io::{AsyncBufReadExt, BufReader};
     let mut fixture = Command::new("python3")
         .arg("../tests/mcp-oauth.py")
+        .arg(mode)
         .stdout(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
@@ -70,7 +71,7 @@ fn redirect_uri(authorization: &Url) -> String {
 #[cfg(unix)]
 #[tokio::test]
 async fn cancelling_login_closes_the_loopback_listener() {
-    let (_fixture, url) = oauth_fixture().await;
+    let (_fixture, url) = oauth_fixture("supported").await;
     let profile = tempfile::tempdir().unwrap();
     let cancellation = CancellationToken::new();
     let mut redirect = None;
@@ -93,7 +94,7 @@ async fn cancelling_login_closes_the_loopback_listener() {
 #[cfg(unix)]
 #[tokio::test]
 async fn oauth_registers_notolith_rejects_wrong_state_restores_and_refreshes() {
-    let (_fixture, url) = oauth_fixture().await;
+    let (_fixture, url) = oauth_fixture("supported").await;
     let profile = tempfile::tempdir().unwrap();
     let saved = InMemoryCredentialStore::new();
     let mut browser = None;
@@ -130,15 +131,13 @@ async fn oauth_registers_notolith_rejects_wrong_state_restores_and_refreshes() {
     assert!(connection.call("read", &json!({}), || true).await.is_err());
     let refreshed = saved.load().await.unwrap().unwrap();
     assert!(refreshed.token_received_at.unwrap() > 1);
-    let revoke = Url::parse(&url).unwrap().join("/revoke").unwrap();
-    reqwest::Client::new()
-        .post(revoke)
-        .body("")
-        .send()
-        .await
-        .unwrap()
-        .error_for_status()
-        .unwrap();
+    assert_eq!(oauth::disconnect(&url, saved.clone()).await.unwrap(), None);
+    assert!(saved.load().await.unwrap().is_none());
+    assert_eq!(
+        revocations(&url).await,
+        json!(["refresh_token", "access_token"])
+    );
+    saved.save(refreshed).await.unwrap();
     assert!(matches!(
         Connection::open(profile.path(), &url, Some(saved.clone())).await,
         Err(Failure::Authorization(_))
@@ -148,6 +147,50 @@ async fn oauth_registers_notolith_rejects_wrong_state_restores_and_refreshes() {
         Connection::open(profile.path(), &url, Some(saved)).await,
         Err(Failure::Authorization(_))
     ));
+}
+
+#[cfg(unix)]
+async fn revocations(url: &str) -> Value {
+    let status = Url::parse(url).unwrap().join("/revocations").unwrap();
+    let data = reqwest::get(status).await.unwrap().bytes().await.unwrap();
+    serde_json::from_slice(&data).unwrap()
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn disconnect_clears_local_tokens_even_when_revocation_is_unavailable() {
+    for mode in ["unsupported", "failure", "wrong-issuer", "offline"] {
+        let (mut fixture, url) = oauth_fixture(mode).await;
+        if mode == "offline" {
+            fixture.kill().await.unwrap();
+        }
+        let issuer = if mode == "wrong-issuer" {
+            "https://other.example"
+        } else {
+            url.strip_suffix("/mcp").unwrap()
+        };
+        let store = InMemoryCredentialStore::new();
+        let credentials = serde_json::from_value(json!({
+            "client_id":"test-client", "issuer":issuer,
+            "token_response":{"access_token":"token-0","token_type":"Bearer"}
+        }))
+        .unwrap();
+        store.save(credentials).await.unwrap();
+        assert!(oauth::disconnect(&url, store.clone())
+            .await
+            .unwrap()
+            .is_some());
+        assert!(store.load().await.unwrap().is_none());
+        if mode == "offline" {
+            continue;
+        }
+        let expected = if mode == "failure" {
+            json!(["access_token"])
+        } else {
+            json!([])
+        };
+        assert_eq!(revocations(&url).await, expected);
+    }
 }
 
 #[tokio::test]

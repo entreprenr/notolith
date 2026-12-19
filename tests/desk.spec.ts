@@ -132,7 +132,7 @@ test.beforeEach(async ({ page }) => {
           return
         case 'forget_mcp':
           sessionStorage.setItem('forgotten', JSON.stringify(parameters))
-          return
+          return sessionStorage.getItem('revokeWarning')
         case 'connect_mcp':
         case 'provider':
           if (sessionStorage.getItem('pause') === (command === 'connect_mcp' ? 'connect' : action))
@@ -2117,10 +2117,17 @@ test('MCP sign-in is independent of ChatGPT and disconnect forgets only this lib
   await page.getByRole('button', { name: 'Disconnect' }).click()
   await expect(connect).toBeEnabled()
   expect(await forgotten()).toEqual({ root: '/Notes', url })
-  await page.evaluate(() => sessionStorage.removeItem('forgotten'))
+  await page.evaluate(() => {
+    sessionStorage.removeItem('forgotten')
+    sessionStorage.setItem(
+      'revokeWarning',
+      'Disconnected locally. Revoke access on the service’s website.',
+    )
+  })
   await connect.click()
   await page.getByRole('button', { name: 'Remove' }).click()
-  await expect(settings).not.toContainText('Private')
+  await expect(settings).not.toContainText(url)
+  await expect(settings.getByRole('alert')).toContainText('Private · Disconnected locally.')
   expect(await forgotten()).toEqual({ root: '/Notes', url })
 })
 

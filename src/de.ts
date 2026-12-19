@@ -64,6 +64,10 @@ export const german: Record<string, string> = {
   'Reconnect this server in MCP settings': 'Verbinde diesen Server in den MCP-Einstellungen erneut',
   'Could not access the system credential store':
     'Zugriff auf den Anmeldedatenspeicher des Systems fehlgeschlagen',
+  'Disconnected locally. Revoke access on the service’s website.':
+    'Lokal getrennt. Widerrufe den Zugriff auf der Website des Dienstes.',
+  'Disconnected locally. Could not confirm revocation. Check access on the service’s website.':
+    'Lokal getrennt. Der Widerruf konnte nicht bestätigt werden. Prüfe den Zugriff auf der Website des Dienstes.',
   'MCP sign-in failed': 'MCP-Anmeldung fehlgeschlagen',
   'MCP sign-in timed out': 'Zeitüberschreitung bei der MCP-Anmeldung',
   'Could not discover MCP sign-in settings': 'MCP-Anmeldeeinstellungen konnten nicht ermittelt werden',
