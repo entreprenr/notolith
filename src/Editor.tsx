@@ -21,6 +21,7 @@ import {
   type Transaction,
 } from '@codemirror/state'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { syntaxTree } from '@codemirror/language'
 import {
   cursorLineEnd,
   cursorLineStart,
@@ -42,7 +43,23 @@ import { current, edit, files, paths, state, t } from './store'
 import { type Note, name, title } from './model'
 import { headings, resolve, shortest } from './links'
 import { addLinkedNote, renderMarkdown, validNoteTarget } from './markdown'
-import { highlightSource } from './codeHighlight'
+import { highlightSource, languageSuggestions } from './codeHighlight'
+
+function completeLanguage(context: CompletionContext) {
+  const line = context.state.doc.lineAt(context.pos)
+  if (context.pos !== line.to) return null
+  const match = /^ {0,3}`{3,}[ \t]*([^\s`]+)$/.exec(line.text)
+  if (!match || syntaxTree(context.state).resolveInner(context.pos, -1).name !== 'CodeInfo') return null
+  const options = languageSuggestions(match[1]).map<Completion>(({ label, value }) => ({
+    label,
+    detail: label.toLowerCase() === value.toLowerCase() ? undefined : value,
+    apply(view, _completion, from) {
+      closeCodeFence(view, { from, value })
+    },
+  }))
+  if (!options.length) return null
+  return { from: context.pos - match[1].length, options, filter: false }
+}
 
 function completions(context: CompletionContext) {
   const match = context.matchBefore(/\[\[[^\]\n]*/)
@@ -152,20 +169,26 @@ function startsUnclosedCodeBlock(doc: EditorState['doc'], from: number) {
   return false
 }
 
-function closeCodeFence(view: EditorView) {
+function closeCodeFence(view: EditorView, completion?: { from: number; value: string }) {
   const { doc, selection } = view.state
   const cursor = selection.main
   const line = doc.lineAt(cursor.head)
   if (!cursor.empty || selection.ranges.length !== 1 || cursor.head !== line.to) return false
   const opening = /^( {0,3})(`{3,})[^`]*$/.exec(line.text)
-  if (!opening || !startsUnclosedCodeBlock(doc, line.from)) return false
+  if (!opening) return false
 
   const [, indent, fence] = opening
+  const needsClosing = startsUnclosedCodeBlock(doc, line.from)
+  if (!needsClosing && !completion) return false
+  const from = completion?.from ?? line.to
+  const language = completion?.value ?? ''
+  const newline = '\n' + indent
+  const insert = needsClosing ? language + newline + newline + fence : language
   view.dispatch({
-    changes: { from: line.to, insert: '\n' + indent + '\n' + indent + fence },
-    selection: { anchor: line.to + 1 + indent.length },
+    changes: { from, to: line.to, insert },
+    selection: { anchor: from + language.length + (needsClosing ? newline.length : 0) },
     scrollIntoView: true,
-    userEvent: 'input.type',
+    userEvent: completion ? 'input.complete' : 'input.type',
   })
   return true
 }
@@ -480,7 +503,11 @@ export function Editor({ note }: { note: Note }) {
         selectionCaret,
         highlightActiveLine(),
         EditorView.contentAttributes.of({ 'aria-label': t('Note') }),
-        autocompletion({ override: [completions], activateOnTypingDelay: 80, icons: false }),
+        autocompletion({
+          override: [completeLanguage, completions],
+          activateOnTypingDelay: 80,
+          icons: false,
+        }),
         keymap.of([
           ...completionKeymap,
           { key: 'Enter', run: closeCodeFence },

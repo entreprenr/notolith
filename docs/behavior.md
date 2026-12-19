@@ -55,7 +55,9 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 Start a line with three backticks, optionally followed by a language name, and press **Enter**. Notolith adds a matching closing fence if needed and places the caret on a blank line inside. To continue writing below the block, press **Enter** at the end of the closing fence. You can erase the block from the bottom up with **Backspace** without the closing fence reappearing.
 
-To turn on syntax highlighting, put a language name after the opening backticks. For example, this block uses SQL.
+To turn on syntax highlighting, start typing a language name after the opening backticks. Use **Up** and **Down** to browse matches. Press **Enter** or click a suggestion to complete the name and start writing inside a new block. If a closing fence already exists, only the language name changes. **Escape** dismisses the suggestions and keeps what you typed.
+
+For example, type ```` ```sq ```` and choose **SQL**.
 
 ````markdown
 ```sql

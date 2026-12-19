@@ -4261,6 +4261,88 @@ test('blank lines in an unfinished code block keep the source open', async ({ pa
   await expect(page.locator('.cm-line')).toHaveText(['```js', 'example', 'next'])
 })
 
+test('language suggestions filter by prefix and Enter opens the selected code block', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['Before'])
+  await page.clock.install()
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```Sq')
+  const popup = page.locator('.cm-tooltip-autocomplete')
+  const selected = popup.locator('[aria-selected=true] .cm-completionLabel')
+  await expect(selected).toHaveText('SQL')
+  await expect(popup).not.toContainText('MySQL')
+  await page.clock.fastForward(100)
+  await page.keyboard.press('ArrowDown')
+  await expect(selected).toHaveText('SQLite')
+  await page.keyboard.press('Enter')
+  await expect(popup).toHaveCount(0)
+  await page.keyboard.type('SELECT 1')
+  await expect(page.locator('.cm-line')).toHaveText(['```sqlite', 'SELECT 1', '```'])
+  await expect(page.locator('.cm-activeLine .codeKeyword')).toHaveText('SELECT')
+})
+
+test('language suggestions accept aliases and preserve an existing block', async ({ page }) => {
+  await replaceNoteBody(page, ['```', 'const n = 1', '```'])
+  await page.locator('.cm-content pre').click()
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.press('End')
+  await page.keyboard.type('js')
+  const popup = page.locator('.cm-tooltip-autocomplete')
+  await popup.getByRole('option').filter({ hasText: 'JavaScript' }).click()
+  await expect(popup).toHaveCount(0)
+  await expect(page.locator('.cm-line')).toHaveText(['```js', 'const n = 1', '```'])
+  await expect(page.locator('.cm-line .codeKeyword')).toHaveText('const')
+})
+
+test('a complete language tag keeps its casing and Tab still leaves the editor', async ({ page }) => {
+  await replaceNoteBody(page, ['Before'])
+  await page.clock.install()
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```SQL')
+  const popup = page.locator('.cm-tooltip-autocomplete')
+  await expect(popup).toContainText('SQL')
+  await page.clock.fastForward(100)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.cm-line')).toHaveText(['```SQL', '', '```'])
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('L')
+  await expect(popup).toContainText('SQLite')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content')).not.toBeFocused()
+  await expect(popup).toHaveCount(0)
+})
+
+test('language suggestions can be dismissed and ignore inline and nested backticks', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['Before'])
+  await page.clock.install()
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  const popup = page.locator('.cm-tooltip-autocomplete')
+  await page.keyboard.type(' ```pyt')
+  await page.clock.fastForward(300)
+  await expect(popup).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('````pyt')
+  await expect(popup).toContainText('Python')
+  await page.keyboard.press('Escape')
+  await expect(popup).toHaveCount(0)
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('```pyt')
+  await page.clock.fastForward(300)
+  await expect(popup).toHaveCount(0)
+  await expect(page.locator('.cm-line')).toHaveText(['````pyt', '```pyt', '````'])
+})
+
 test('typing a language fence loads syntax coloring without changing code or indentation', async ({
   page,
 }) => {

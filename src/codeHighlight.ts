@@ -15,13 +15,35 @@ const colors = tagHighlighter([
   { tag: tags.comment, class: 'codeComment' },
 ])
 
+const fenceLanguages = languages.map((language) => ({
+  language,
+  tag: language.name.toLowerCase().replaceAll(' ', '-'),
+  aliases: [...language.alias, ...language.extensions].filter((name) => !name.includes(' ')),
+}))
+
 function codeLanguage(info: string) {
   const name = info.trim().split(/\s+/, 1)[0].toLowerCase()
   if (!name) return
   return (
     LanguageDescription.matchLanguageName(languages, name, false) ??
-    languages.find((language) => language.extensions.includes(name))
+    languages.find((language) => language.extensions.includes(name)) ??
+    fenceLanguages.find((entry) => entry.tag === name)?.language
   )
+}
+
+export function languageSuggestions(prefix: string) {
+  const typed = prefix.toLowerCase()
+  const matches = []
+  for (const { language, tag, aliases } of fenceLanguages) {
+    const match = tag.startsWith(typed)
+      ? tag
+      : aliases.find((name) => name.startsWith(typed) && codeLanguage(name) === language)
+    if (!match) continue
+    const value = match === typed ? prefix : match
+    const priority = match === typed ? 0 : match === tag ? 1 : 2
+    matches.push({ label: language.name, value, priority })
+  }
+  return matches.sort((a, b) => a.priority - b.priority || a.label.localeCompare(b.label))
 }
 
 export async function highlightPreview(element: HTMLElement, info: string) {
