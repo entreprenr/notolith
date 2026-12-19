@@ -1147,6 +1147,23 @@ test.describe('touch zoom', () => {
   })
 })
 
+test('F1 focuses the filter and lets the shortcut list scroll under the header', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 480 })
+  await page.keyboard.press('F1')
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  const filter = dialog.getByRole('searchbox')
+  const lastShortcut = dialog.locator('kbd').last()
+  await expect(filter).toBeFocused()
+  await expect(dialog.getByRole('heading', { level: 2 })).toHaveCSS('outline-style', 'none')
+  await expect(lastShortcut).not.toBeInViewport()
+  await dialog.hover()
+  await page.mouse.wheel(0, 5000)
+  await expect(lastShortcut).toBeInViewport()
+  await expect(filter).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})
+
 test('plain arrows turn notes in the desk and fullscreen alongside the Alt shortcuts', async ({
   page,
 }) => {

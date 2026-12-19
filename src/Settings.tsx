@@ -319,6 +319,8 @@ function Keys({ help = false }: { help?: boolean }) {
   }
   return (
     <div
+      className={help ? 'shortcutList' : undefined}
+      tabIndex={help ? 0 : undefined}
       onKeyDown={(event) => {
         if (!recording) return
         event.preventDefault()
@@ -330,6 +332,7 @@ function Keys({ help = false }: { help?: boolean }) {
       <div className="keyTools">
         <input
           type="search"
+          data-initial={help || undefined}
           aria-label={t('Filter shortcuts')}
           placeholder={t('Find a command…')}
           value={filter}
@@ -377,9 +380,7 @@ export function Help() {
   return (
     <>
       <div className="line">
-        <h2 data-initial tabIndex={-1}>
-          {t('Keyboard shortcuts')}
-        </h2>
+        <h2>{t('Keyboard shortcuts')}</h2>
         <button aria-label={t('Close')} onClick={dismiss}>
           <X />
         </button>

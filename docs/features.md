@@ -60,7 +60,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Common default shortcuts
 
-Use Cmd for Ctrl and Option for Alt on macOS. **F1** shows the current bindings. [commands.ts](../src/commands.ts) defines the defaults.
+Use Cmd for Ctrl and Option for Alt on macOS. **F1** opens a scrollable list of current bindings. Start typing to filter it. [commands.ts](../src/commands.ts) defines the defaults.
 
 | Action | Shortcut |
 | --- | --- |
