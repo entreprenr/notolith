@@ -419,6 +419,17 @@ footer .ask {
 .cm-content > .rendered {
   display: flow-root;
 }
+.reading .cm-content > .rendered > h1 {
+  padding-right: 0;
+}
+html[data-theme='medieval'] .paper .cm-content :is(.source-h1, .rendered > h1) {
+  margin: 0;
+  padding-bottom: 10px;
+}
+html[data-theme='medieval'] .paper .cm-content :is(.source-h2, .rendered > h2) {
+  margin: 0;
+  padding-block: 0.75em 0.3em;
+}
 .noteBody .cm-editor:not(.cm-focused) .cm-activeLine {
   background: transparent;
 }
@@ -503,8 +514,49 @@ footer .ask {
 .rendered pre code {
   padding: 0;
 }
-[data-theme='medieval'] .noteBody .rendered pre {
-  background: color-mix(in srgb, var(--soft) 60%, transparent);
+.noteBody {
+  --codeBackground: var(--soft, #eef1eb);
+}
+[data-theme='medieval'] .noteBody {
+  --codeBackground: color-mix(in srgb, var(--soft) 60%, transparent);
+}
+.noteBody .rendered pre {
+  background: var(--codeBackground);
+}
+.noteBody .cm-editor .cm-content :is(.cm-line.sourceCode, pre.fencedCode) {
+  margin: 0;
+  padding-inline: 12px;
+  font: 0.88em/1.5 monospace;
+  white-space: break-spaces;
+  background-color: var(--codeBackground);
+}
+.noteBody .cm-content pre.fencedCode {
+  padding-block: 0;
+}
+/* WebKit rounds line boxes and line-height-based padding differently. */
+.noteBody .fencedCode::before,
+.noteBody .fencedCode[data-closing]::after {
+  display: block;
+  visibility: hidden;
+  content: attr(data-opening);
+}
+.noteBody .fencedCode[data-closing]::after {
+  content: attr(data-closing);
+}
+.noteBody .cm-content pre.fencedCode code {
+  font: inherit;
+  background: transparent;
+}
+.noteBody .cm-content .codeStart {
+  border-radius: 4px 4px 0 0;
+}
+.noteBody .cm-content .codeEnd {
+  border-end-start-radius: 4px;
+  border-end-end-radius: 4px;
+}
+.noteBody .cm-focused .cm-line.sourceCode.cm-activeLine {
+  --codeHighlight: color-mix(in srgb, var(--selected, #a2c4a2) 45%, transparent);
+  background-image: linear-gradient(var(--codeHighlight), var(--codeHighlight));
 }
 [data-theme='medieval'] .noteBody .rendered pre code {
   background: transparent;

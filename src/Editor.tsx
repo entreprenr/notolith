@@ -151,11 +151,13 @@ function completions(context: CompletionContext) {
   return { from: match.from + 2, options: matches, filter: false }
 }
 
+const codeOpening = /^ {0,3}(`{3,}|~{3,})/
+
 function hasUnclosedFence(source: string) {
-  const opening = /^ {0,3}(`{3,})/.exec(source)
+  const opening = codeOpening.exec(source)
   if (!opening) return false
-  const closing = /\n {0,3}(`{3,})[ \t]*\n*$/.exec(source)
-  return !closing || closing[1].length < opening[1].length
+  const closing = /\n {0,3}(`{3,}|~{3,})[ \t]*\n*$/.exec(source)
+  return !closing?.[1].startsWith(opening[1])
 }
 
 function needsClosingFence(state: EditorState, from: number) {
@@ -198,6 +200,23 @@ function closeCodeFence(view: EditorView, completion?: { from: number; value: st
     scrollIntoView: true,
     userEvent: completion ? 'input.complete' : 'input.type',
   })
+  return true
+}
+
+function moveToLineStart(view: EditorView) {
+  const { state } = view
+  const cursor = state.selection.main
+  const line = state.doc.lineAt(cursor.head)
+  const prefix = /^([ \t]*)(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?/.exec(line.text)
+  if (!prefix || state.selection.ranges.length > 1) return cursorLineStart(view)
+  const marker = line.from + prefix[1].length
+  const start = line.from + prefix[0].length
+  if (
+    cursor.head === start ||
+    ensureSyntaxTree(state, marker + 1)?.resolveInner(marker, 1).name !== 'ListMark'
+  )
+    return cursorLineStart(view)
+  view.dispatch({ selection: { anchor: start }, scrollIntoView: true, userEvent: 'select' })
   return true
 }
 
@@ -314,6 +333,23 @@ function previewOffset(source: string, block: HTMLElement, range: Range) {
   return prefix.toString().length + Math.max(0, first)
 }
 
+function alignCodePreview(block: HTMLElement, source: string) {
+  if (!codeOpening.test(source)) return
+  const preview = block.querySelector(':scope > pre')
+  const code = preview?.querySelector('code')
+  if (!preview || !code) return
+  const start = source.indexOf('\n') + 1
+  const unfinished = hasUnclosedFence(source)
+  const end = unfinished ? source.length : source.lastIndexOf('\n') + 1
+  preview.classList.add('fencedCode')
+  preview.setAttribute('data-opening', start ? source.slice(0, start - 1) : source)
+  if (!unfinished) preview.setAttribute('data-closing', source.slice(end))
+
+  // Keep the indentation and trailing blank lines that Markdown normally trims.
+  const body = start ? source.slice(start, end) + (unfinished ? '\n' : '') : ''
+  if (code.textContent !== body) code.textContent = body
+}
+
 class Preview extends WidgetType {
   constructor(
     readonly source: string,
@@ -338,6 +374,7 @@ class Preview extends WidgetType {
         view.dispatch({ changes: { from, to: from + 1, insert: task[1] === ' ' ? 'x' : ' ' } })
       },
     })
+    alignCodePreview(block, this.source)
     block.tabIndex = -1
     return block
   }
@@ -436,9 +473,12 @@ function previews(path: string) {
         Decoration.replace({ widget: new Preview(body, path, revision), block: true }).range(from, to),
       )
     }
-    for (const token of marked.lexer(source)) {
+    // Marked needs a newline to recognize a fence immediately after a paragraph at EOF.
+    const last = state.doc.line(state.doc.lines)
+    const markdown = codeOpening.test(last.text) ? source + '\n' : source
+    for (const token of marked.lexer(markdown)) {
       const start = offset
-      offset += token.raw.length
+      offset = Math.min(source.length, offset + token.raw.length)
       const end =
         token.type === 'code' && offset === source.length && hasUnclosedFence(token.raw)
           ? offset
@@ -448,6 +488,15 @@ function previews(path: string) {
         const heading = Decoration.line({ class: 'source-h' + token.depth })
         for (let position = start; position <= end; position = state.doc.lineAt(position).to + 1)
           decorations.push(heading.range(position))
+      } else if (token.type === 'code' && codeOpening.test(token.raw)) {
+        for (let position = start; position <= end;) {
+          const line = state.doc.lineAt(position)
+          let style = 'sourceCode'
+          if (position === start) style += ' codeStart'
+          if (line.to === end) style += ' codeEnd'
+          decorations.push(Decoration.line({ class: style }).range(position))
+          position = line.to + 1
+        }
       } else if (token.type === 'paragraph') {
         preview(start, firstLine.from - 1)
         preview(lastLine.to + 1, end)
@@ -519,7 +568,7 @@ export function Editor({ note }: { note: Note }) {
         keymap.of([
           ...completionKeymap,
           { key: 'Enter', run: closeCodeFence },
-          { key: 'Home', run: cursorLineStart, shift: selectLineStart, preventDefault: true },
+          { key: 'Home', run: moveToLineStart, shift: selectLineStart, preventDefault: true },
           { key: 'End', run: cursorLineEnd, shift: selectLineEnd, preventDefault: true },
           { key: 'ArrowUp', run: moveSourceLine(-1), shift: moveSourceLine(-1, true) },
           { key: 'ArrowDown', run: moveSourceLine(1), shift: moveSourceLine(1, true) },

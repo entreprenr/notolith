@@ -4103,16 +4103,32 @@ test('Shift arrows preserve the initial horizontal position across short lines a
   ]
   await replaceNoteBody(page, lines)
   await clickPreviewText(page.locator('.cm-content p').first(), 'third')
+  const caretLeft = () =>
+    page.evaluate(() => {
+      const selection = window.getSelection()!
+      const range = document.createRange()
+      range.setStart(selection.focusNode!, selection.focusOffset)
+      range.collapse(true)
+      return range.getBoundingClientRect().left
+    })
+  const initialLeft = await caretLeft()
   let index = 2
   for (const target of [1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2]) {
     await page.keyboard.press(target < index ? 'Shift+ArrowUp' : 'Shift+ArrowDown')
     index = target
     await expect(page.locator('.cm-activeLine')).toHaveText(lines[index])
-    const offset = await page.evaluate(() => {
-      const selection = window.getSelection()!
-      return selection.focusOffset
-    })
-    expect(offset, lines[index]).toBe(Math.min(lines[index].length, 7))
+    if (index === 4 || index === 6) {
+      const width = await page.locator('.cm-activeLine').evaluate((line) => {
+        const range = document.createRange()
+        range.setStart(line.firstChild!, 0)
+        range.setEnd(line.firstChild!, 1)
+        return range.getBoundingClientRect().width
+      })
+      expect(Math.abs((await caretLeft()) - initialLeft)).toBeLessThanOrEqual(width / 2 + 1)
+    } else {
+      const offset = await page.evaluate(() => window.getSelection()!.focusOffset)
+      expect(offset, lines[index]).toBe(Math.min(lines[index].length, 7))
+    }
   }
 })
 
@@ -4150,6 +4166,30 @@ test('clicking repeated list text or a blank code line preserves the row', async
   await code.click({ position: { x: 22, y: 12 + height * 1.5 } })
   await page.keyboard.type('X')
   await expect(page.locator('.cm-line')).toHaveText(['', '```', 'above', 'X', 'below', '```'])
+})
+
+test('Home visits the list text before the line start and skips markers only in lists', async ({
+  page,
+}) => {
+  const items = ['- Parent', '  - [ ] Child', '  - [X] Checked', '1. Numbered', '2. [x] Done']
+  await replaceNoteBody(page, [...items, '', '```', '- [ ] Literal', '```'])
+  const offset = () => page.evaluate(() => window.getSelection()?.focusOffset)
+  for (const item of items) {
+    const word = item.split(' ').at(-1)!
+    await clickPreviewText(page.locator('.cm-content .rendered').filter({ hasText: word }), word)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Home')
+    expect(await offset(), item).toBe(item.indexOf(word))
+    await page.keyboard.press('Home')
+    expect(await offset(), item).toBe(0)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Home')
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(item)
+    await page.keyboard.press('Tab')
+  }
+  await clickPreviewText(page.locator('.cm-content pre'), 'Literal')
+  await page.keyboard.press('Home')
+  expect(await offset()).toBe(0)
 })
 
 test('Home and End span the full source line when it wraps', async ({ page }) => {
@@ -4217,10 +4257,15 @@ test('Enter pairs code fences and keeps the whole block editable until the caret
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await page.keyboard.type('```')
+  const source = page.locator('.cm-line.sourceCode')
+  await expect(source).toHaveText(['```'])
+  const background = await source.evaluate((element) => getComputedStyle(element).backgroundColor)
   await page.keyboard.press('Enter')
   const lines = page.locator('.cm-line')
   const preview = page.locator('.cm-content pre')
   await expect(lines).toHaveText(['```', '', '```'])
+  await expect(source).toHaveCount(3)
+  await expect(page.locator('.cm-activeLine')).toHaveCSS('background-color', background)
   await page.keyboard.type('first')
   await page.keyboard.press('Enter')
   await page.keyboard.type('second')
@@ -4231,6 +4276,7 @@ test('Enter pairs code fences and keeps the whole block editable until the caret
   await page.keyboard.press('Enter')
   await page.keyboard.type('After')
   await expect(preview).toHaveText('first\nsecond')
+  await expect(preview).toHaveCSS('background-color', background)
   await expect(lines).toHaveText(['After'])
   await preview.click()
   await expect(lines).toHaveText(['```', 'first', 'second', '```'])
@@ -4538,17 +4584,71 @@ test('Enter preserves an existing closing fence', async ({ page }) => {
   await expect(page.locator('.cm-content pre')).toHaveText(['example', 'Second', 'SELECT 1'])
 })
 
-test('heading sizes match the preview while editing in both themes', async ({ page }) => {
-  const headings = Array.from({ length: 6 }, (_, index) => '#'.repeat(index + 1) + ' Heading')
-  await replaceNoteBody(page, headings)
+test('fenced code keeps its text, background and surrounding layout in both themes', async ({
+  page,
+}) => {
+  const lines = ['  alpha', '', '  omega']
+  await replaceNoteBody(page, ['Before', '  ```js', ...lines, '  ```', 'After'])
   for (const theme of ['Modern', 'Medieval']) {
     await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
+    const preview = page.locator('.cm-content pre')
+    const following = page.locator('.cm-content p').last()
+    const before = await textPosition(following, 'After')
+    const first = await textPosition(preview, 'alpha')
+    const last = await textPosition(preview, 'omega')
+    const background = await preview.evaluate((element) => getComputedStyle(element).backgroundColor)
+    await clickPreviewText(preview, 'alpha')
+    const source = page.locator('.cm-content .sourceCode')
+    await expect(source).toHaveText(['  ```js', ...lines, '  ```'])
+    for (const row of await source.all()) await expect(row).toHaveCSS('background-color', background)
+    expect(await textPosition(source.nth(1), 'alpha')).toEqual(first)
+    expect(await textPosition(source.nth(3), 'omega')).toEqual(last)
+    expect(await textPosition(following, 'After')).toEqual(before)
+    await page.keyboard.press('Tab')
+    expect(await textPosition(preview, 'alpha')).toEqual(first)
+  }
+})
+
+test('heading hashes can be clicked, added and removed in both themes', async ({ page }) => {
+  await replaceNoteBody(page, ['## Heading'])
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    await page.locator('.cm-content h2').click()
+    const heading = page.locator('.cm-activeLine')
+    await clickPreviewText(heading, '# Heading')
+    expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(1)
+    await page.keyboard.press('Backspace')
+    await expect(heading).toHaveText('# Heading')
+    await page.keyboard.press('Tab')
+    await page.locator('.cm-content h1').click()
+    await page.keyboard.press('Home')
+    await page.keyboard.type('#')
+    await expect(heading).toHaveText('## Heading')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.cm-content h2')).toHaveText('Heading')
+  }
+})
+
+test('heading sizes and vertical positions match the preview while editing in both themes', async ({
+  page,
+}) => {
+  const headings = Array.from({ length: 6 }, (_, index) => '#'.repeat(index + 1) + ' Heading')
+  await replaceNoteBody(page, [...headings, 'Following'])
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
     for (const [index, heading] of headings.entries()) {
       const preview = page.locator('.rendered h' + (index + 1))
       const size = await preview.evaluate((element) => getComputedStyle(element).fontSize)
+      const position = await textPosition(preview, 'Heading')
+      const following = page.locator('.cm-content p')
+      const before = await textPosition(following, 'Following')
       await preview.click()
       await expect(page.locator('.cm-line').first()).toHaveText(heading)
       await expect(page.locator('.cm-line').first()).toHaveCSS('font-size', size)
+      expect((await textPosition(page.locator('.cm-activeLine'), 'Heading')).y).toBe(position.y)
+      expect(await textPosition(following, 'Following')).toEqual(before)
       await page.keyboard.press('Shift+Tab')
       await expect(preview).toBeVisible()
     }
