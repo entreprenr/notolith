@@ -1,13 +1,14 @@
 import { withBody } from './noteText'
 import { describe, it, expect } from 'vitest'
 import {
+  branchRenames,
   branches,
   canonicalTag,
-  folderRenames,
   renamedPath,
   renamedTag,
   renameTags,
   tagChoices,
+  tagMergeDestination,
   key,
   metadata,
   orderedProperties,
@@ -126,8 +127,8 @@ describe('discovery and metadata', () => {
       { value: 'Project Ideas/Next Steps', folder: false },
     ])
   })
-  it('uses the most specific changed folder for every affected path', () => {
-    const renames = folderRenames('Work/Research/Docs/Guides', 'Work/R&D/Docs/KB')
+  it('uses the most specific changed branch for every affected path', () => {
+    const renames = branchRenames('Work/Research/Docs/Guides', 'Work/R&D/Docs/KB')
     expect(renames).toEqual([
       { from: 'Work/Research/Docs/Guides', to: 'Work/R&D/Docs/KB' },
       { from: 'Work/Research', to: 'Work/R&D' },
@@ -138,11 +139,24 @@ describe('discovery and metadata', () => {
     expect(renamedTag('#work/research/Docs/Guides/Test', renames)).toBe('#Work/R&D/Docs/KB/Test')
     expect(renamedTag('Work/Research/Archive', renames)).toBe('Work/R&D/Archive')
     expect(renamedTag('Work/Research', renames)).toBe('Work/R&D')
-    expect(folderRenames('Work/Research', 'Team/Research')).toEqual([{ from: 'Work', to: 'Team' }])
+    expect(branchRenames('Work/Research', 'Team/Research')).toEqual([{ from: 'Work', to: 'Team' }])
   })
-  it('moves just the selected folder when adding or removing levels', () => {
-    expect(folderRenames('A/B', 'X/Y/Z')).toEqual([{ from: 'A/B', to: 'X/Y/Z' }])
-    expect(folderRenames('A/B', 'X')).toEqual([{ from: 'A/B', to: 'X' }])
+  it('moves just the selected branch when adding or removing levels', () => {
+    expect(branchRenames('A/B', 'X/Y/Z')).toEqual([{ from: 'A/B', to: 'X/Y/Z' }])
+    expect(branchRenames('A/B', 'X')).toEqual([{ from: 'A/B', to: 'X' }])
+    const note = parseNote('Index.md', '---\ntags: [A, A/B/C, A/D]\n---\n')
+    expect(renameTags(note, branchRenames('A/B', 'X/Y/Z'))).toContain('tags: [A, X/Y/Z/C, A/D]')
+  })
+  it('detects merges with siblings moving under a renamed parent and preserves existing names', () => {
+    const note = parseNote('Index.md', '---\ntags: [A/Docs/Guides, A/Docs/KB, A/Lab, Team/Plans]\n---\n')
+    const tree = branches([note], [])
+    expect(tagMergeDestination(tree, 'A/Docs/Guides', 'X/Docs/kb')).toBe('X/Docs/KB')
+    expect(tagMergeDestination(tree, 'a/Docs/Guides', 'a/Docs/kb')).toBe('a/Docs/KB')
+    expect(tagMergeDestination(tree, 'A/Docs/Guides', 'X/lab/Notes')).toBe('X/Lab/Notes')
+    expect(tagMergeDestination(tree, 'A/Docs/Guides', 'team/New/Notes')).toBe('Team/New/Notes')
+    expect(tagMergeDestination(tree, 'A/Docs/Guides', 'A/DOCS/GUIDES')).toBeUndefined()
+    expect(tagMergeDestination(tree, 'A/Docs/Guides', 'Team/New')).toBeUndefined()
+    expect(tagMergeDestination(tree, 'A/Docs/Guides', 'team/plans')).toBe('Team/Plans')
   })
   it('renames the matching tag prefix and preserves suffixes, hashes, comments and body', () => {
     const folder = 'Sales & Marketing/Knowledge Base'
@@ -171,6 +185,34 @@ describe('discovery and metadata', () => {
     expect(updated.body).toBe(note.body)
     expect(text).toContain('# retain\r\n')
     expect(text.startsWith('\uFEFF---\r\n')).toBe(true)
+  })
+  it('merges matching tags and children without touching unrelated values in a flow sequence', () => {
+    const note = parseNote(
+      'A.md',
+      '---\ntags: [Old, New, "#New/Sub", Old/sub, Oldish, Keep, Keep, OLD] # list\n---\nOld',
+    )
+    expect(renameTags(note, [{ from: 'Old', to: 'New' }])).toBe(
+      '---\ntags: [New, "#New/Sub", Oldish, Keep, Keep] # list\n---\nOld',
+    )
+  })
+  it('merges a block sequence in place and preserves the rest of the front matter', () => {
+    const note = parseNote(
+      'A.md',
+      '\uFEFF---\r\ntags:\r\n  - R&D # keep\r\n  - Research\r\n  - Research/KB\r\n  - R&D/KB\r\naliases: [Research]\r\n---\r\nResearch',
+    )
+    expect(renameTags(note, [{ from: 'Research', to: 'R&D' }])).toBe(
+      '\uFEFF---\r\ntags:\r\n  - R&D # keep\r\n  - R&D/KB\r\naliases: [Research]\r\n---\r\nResearch',
+    )
+  })
+  it('retains comments attached to a removed duplicate', () => {
+    const note = parseNote(
+      'A.md',
+      '---\ntags:\n  - Old\n  # context\n  - New # reference\n  - Other\n---\nText',
+    )
+    const text = renameTags(note, [{ from: 'Old', to: 'New' }])
+    expect(parseNote(note.path, text).manual).toEqual(['New', 'Other'])
+    expect(text).toContain('# context')
+    expect(text).toContain('# reference')
   })
   it('keeps a single YAML tag scalar and quotes ambiguous new names', () => {
     const note = parseNote('A.md', '---\ntags: Team Work # keep\n---\nText')

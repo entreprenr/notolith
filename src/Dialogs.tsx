@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { ChevronRight, X } from 'lucide-react'
 import { Dropdown } from './Dropdown'
@@ -6,10 +6,10 @@ import { arrow } from './Sidebar'
 import { TagInput } from './Book'
 import { emptyFolder, focus, label, moveNote, renameNote, run, shortcut } from './commands'
 import {
+  branchRenames,
   canonicalTag,
   clean,
   distinct,
-  folderRenames,
   join,
   key,
   metadata,
@@ -19,10 +19,13 @@ import {
   renamedPath,
   renamedTag,
   renameTags,
+  tagMergeDestination,
   title,
+  under,
   validPath,
   validTag,
   type Inventory,
+  type PathRename,
   type Snapshot,
 } from './model'
 import {
@@ -301,14 +304,17 @@ async function convert(tag: string, directory: string, move: boolean, eligible: 
       }
   })
 }
-async function renameTag(tag: string, value: string) {
-  const changes = state()
+function tagChanges(renames: PathRename[]) {
+  return state()
     .notes.map((note) => ({
       path: note.path,
       before: note.text,
-      after: renameTags(note, [{ from: tag, to: value }]),
+      after: renameTags(note, renames),
     }))
     .filter(({ before, after }) => before !== after)
+}
+
+async function saveTagChanges(changes: ReturnType<typeof tagChanges>) {
   const result = await batch(changes)
   if (result.skipped.length) throw Error(t('Skipped') + ' ' + result.skipped.join(', '))
 }
@@ -321,14 +327,17 @@ function folderRevisions(directory: string) {
   return revisions
 }
 
-type MergeCheck = { source: string; destination: string; visible: string }
+type FolderCheck = { source: string; destination: string; visible: string }
+type MergePreview =
+  | { kind: 'folder'; check: FolderCheck }
+  | { kind: 'tag'; destination: string; changes: ReturnType<typeof tagChanges> }
 
-async function previewMerge(
+async function previewFolderMerge(
   root: string,
   from: string,
   to: string,
   visible: string,
-): Promise<MergeCheck> {
+): Promise<FolderCheck> {
   const inventory = (path: string) => invoke<Inventory>('deletion_inventory', { root, path })
   const [source, destination] = await Promise.all([inventory(from), inventory(to)])
   return { source: source.revision, destination: destination.revision, visible }
@@ -336,7 +345,7 @@ async function previewMerge(
 
 function Action({ item }: { item: Dialog }) {
   const { kind, path = '', tag = '', directory = '' } = item
-  const { snapshot, prefs, root, section } = useDesk()
+  const { snapshot, prefs, root, section, notes } = useDesk()
   const [value, setValue] = useState(
     kind === 'rename' ? title(path) : kind === 'branch' ? directory || tag : '',
   )
@@ -353,7 +362,7 @@ function Action({ item }: { item: Dialog }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [move, setMove] = useState(false)
-  const [merge, setMerge] = useState<MergeCheck>()
+  const [merge, setMerge] = useState<MergePreview>()
   const cancel = useRef<HTMLButtonElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
@@ -384,6 +393,7 @@ function Action({ item }: { item: Dialog }) {
   const [revision, setRevision] = useState(snapshot.notes[path]?.text)
   const conflict = state().paused[path] === 'conflict'
   const danger = ['clearChat', 'deleteFolder', 'delete', 'conflict', 'convert'].includes(kind)
+  const mergeTitle = directory ? 'Merge folders?' : 'Merge tags?'
   const names: Record<string, string> = {
     clearChat: 'Clear chat?',
     addFolder: 'Add folder',
@@ -391,7 +401,7 @@ function Action({ item }: { item: Dialog }) {
     move: 'Move note…',
     deleteFolder: 'Delete folder',
     delete: 'Delete note…',
-    branch: merge ? 'Merge folders?' : directory ? 'Rename folder…' : 'Rename tag…',
+    branch: merge ? mergeTitle : directory ? 'Rename folder…' : 'Rename tag…',
     rename: 'Rename…',
     conflict: 'Note changed on disk',
     convert: directory ? 'Convert to virtual tag' : 'Convert to folder',
@@ -402,7 +412,7 @@ function Action({ item }: { item: Dialog }) {
     addFolder: 'Create',
     move: 'Move',
     rename: 'Rename',
-    branch: merge ? 'Merge folders' : 'Rename',
+    branch: merge ? (directory ? 'Merge folders' : 'Merge tags') : 'Rename',
     delete: 'Delete',
     deleteFolder: 'Delete',
     convert: names.convert,
@@ -412,12 +422,16 @@ function Action({ item }: { item: Dialog }) {
     item.paths ??
     ['', ...Object.keys(snapshot.folders)].filter((value) => kind !== 'move' || value !== parent(path))
   const branchPath = directory || tag
-  const next = directory ? value : clean(value)
-  const renames =
-    kind === 'branch' && directory ? folderRenames(directory, next) : [{ from: tag, to: next }]
+  const next = merge?.kind === 'tag' ? merge.destination : directory ? value : clean(value)
+  const renames = kind === 'branch' ? branchRenames(branchPath, next) : []
   const affected = renames.at(-1)?.from ?? branchPath
-  const destinationFolder = renames.at(-1)?.to ?? next
-  const count = tree().get(key(affected))?.notes.length ?? 0
+  const destinationBranch = renames.at(-1)?.to ?? next
+  const count = useMemo(() => {
+    if (kind !== 'branch') return 0
+    if (directory) return tree().get(key(affected))?.notes.length ?? 0
+    if (merge?.kind === 'tag') return merge.changes.length
+    return notes.filter((note) => note.manual.some((value) => under(value, affected))).length
+  }, [kind, directory, affected, merge, notes, snapshot.folders])
   async function apply() {
     if (kind === 'clearChat') return clearChat()
     if (kind === 'addFolder') return createFolder(directory, value)
@@ -469,25 +483,24 @@ function Action({ item }: { item: Dialog }) {
     if (kind === 'convert' && !directory) await convert(tag, target, move, eligible)
     if (kind === 'branch') {
       if (
-        !validPath(next) ||
+        (directory && !validPath(next)) ||
         !validTag(next) ||
         next === branchPath ||
-        key(next).startsWith(key(branchPath) + '/') ||
-        (!directory && key(next) !== key(branchPath) && tree().has(key(next)))
+        key(next).startsWith(key(branchPath) + '/')
       )
         throw Error(t('Invalid path'))
       if (directory) {
         const sourceRevision = revisions.get(affected)
         if (!sourceRevision || name(next).startsWith('.')) throw Error(t('Invalid path'))
-        if (key(affected).startsWith(key(destinationFolder) + '/')) throw Error(t('Invalid path'))
+        if (key(affected).startsWith(key(destinationBranch) + '/')) throw Error(t('Invalid path'))
         for (const { from, to } of renames) {
           const target = from === affected ? to : join(parent(from), name(to))
           if (key(target) === key(from) || !tree().has(key(target))) continue
           if (from !== affected || !Object.hasOwn(snapshot.folders, target))
             throw Error(t('Already exists'))
           if (!merge) {
-            const check = await previewMerge(root, from, target, snapshot.folders[target].revision)
-            setMerge(check)
+            const check = await previewFolderMerge(root, from, target, snapshot.folders[target].revision)
+            setMerge({ kind: 'folder', check })
             return 'confirm' as const
           }
         }
@@ -503,16 +516,32 @@ function Action({ item }: { item: Dialog }) {
               change(directory, {
                 kind: 'moveDirectory',
                 revision: sourceRevision,
-                merge,
+                merge: merge?.kind === 'folder' ? merge.check : undefined,
                 destination: next,
               }),
             renames,
           ),
         )
-      } else await renameTag(tag, next)
+      } else if (merge?.kind === 'tag') {
+        await saveTagChanges(merge.changes)
+      } else {
+        const destination = tagMergeDestination(tree(), tag, next)
+        if (destination) {
+          setMerge({
+            kind: 'tag',
+            destination,
+            changes: tagChanges(branchRenames(tag, destination)),
+          })
+          return 'confirm' as const
+        }
+        await saveTagChanges(tagChanges(renames))
+      }
       if (section.startsWith('#')) {
         const renamed = renamedTag(section, renames)
-        if (renamed !== section) select(renamed, state().active)
+        if (renamed !== section) {
+          const branch = tree().get(key(renamed))
+          select(branch ? '#' + branch.path : renamed, state().active)
+        }
       }
     }
   }
@@ -616,16 +645,26 @@ function Action({ item }: { item: Dialog }) {
       )}
       {kind === 'branch' && (
         <p>
-          {affected !== branchPath && (
-            <>
-              {affected} → {destinationFolder}
-              <br />
-            </>
-          )}
-          {branchPath} → {value} · {count} {t('notes')}
+          {renames
+            .filter(({ from }) => from !== branchPath)
+            .reverse()
+            .map(({ from, to }) => (
+              <span key={from}>
+                {from} → {to}
+                <br />
+              </span>
+            ))}
+          {branchPath} → {next} · {count} {t('notes')}
         </p>
       )}
-      {merge && (
+      {merge?.kind === 'tag' && (
+        <p>
+          {t(
+            'Merge matching tags and their child tags? Each note will keep one copy of each matching tag.',
+          )}
+        </p>
+      )}
+      {merge?.kind === 'folder' && (
         <p>
           {t(
             'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.',

@@ -229,6 +229,10 @@ export const german: Record<string, string> = {
   'Remove earmark': 'Eselsohr entfernen',
   'Remove earmark and unpin': 'Eselsohr und Fixierung entfernen',
   'Remove from recent notes': 'Aus „Zuletzt geöffnet“ entfernen',
+  'Merge tags?': 'Tags zusammenführen?',
+  'Merge tags': 'Tags zusammenführen',
+  'Merge matching tags and their child tags? Each note will keep one copy of each matching tag.':
+    'Übereinstimmende Tags und ihre Untertags zusammenführen? Jede Notiz behält jeden übereinstimmenden Tag nur einmal.',
   'Merge folders?': 'Ordner zusammenführen?',
   'Merge folders': 'Ordner zusammenführen',
   'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.':

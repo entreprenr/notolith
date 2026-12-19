@@ -75,6 +75,19 @@ test.beforeEach(async ({ page }) => {
       libraries['/Notes']['A.md'] =
         '---\ntags: [Research & Development, Research & Development/Knowledge Base/Test, Research & Development/Lab/Shared, Keep]\n---\n[Overview](Research%20%26%20Development/Overview.md)'
     }
+    if (sessionStorage.getItem('nestedTagRename')) {
+      libraries['/Notes']['A.md'] =
+        '---\ntags: [Research & Development, Research&Development/Other]\n---\nOverview'
+      libraries['/Notes']['Team Work/Plan.md'] = '---\ntags: [Research & Development/Lab]\n---\nPlan'
+      libraries['/Notes']['Z.md'] =
+        '---\ntags: [Research & Development/Knowledge Base, Research & Development/Knowledge Base/Guide]\n---\nGuide'
+    }
+    if (sessionStorage.getItem('mergeTags')) {
+      libraries['/Notes']['A.md'] =
+        '---\ntags: [Research, R&D, Research/Knowledge Base, R&D/Knowledge Base, Keep]\n---\nResearch'
+      libraries['/Notes']['Team Work/Plan.md'] = '---\ntags: [Research/Lab]\n---\nPlan'
+      libraries['/Notes']['Z.md'] = '---\ntags: [R&D]\n---\nExisting'
+    }
     if (sessionStorage.getItem('mergeFolders')) {
       folders['R&D'] = { notes: 1, others: 0, folders: 1, revision: 'destination' }
       folders['R&D/Lab'] = { notes: 1, others: 0, folders: 0, revision: 'existing' }
@@ -644,6 +657,106 @@ test('renaming a parent and child together moves every affected note and updates
   expect(library['R&D/KB/Guide.md']).toContain('R&D/KB/Intro')
   expect(library['A.md']).toContain('tags: [R&D, R&D/KB/Test, R&D/Lab/Shared, Keep]')
   expect(library['A.md']).toContain('[Overview](R&D/Overview.md)')
+})
+
+test('renaming a nested tag updates its parent, siblings and children across folders', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('nestedTagRename', 'yes'))
+  await page.reload()
+  await page.locator('nav [data-tag="Research & Development"]').click()
+  await page.locator('nav [data-tag="Research & Development/Lab"]').click()
+  await page.locator('nav [data-tag="Research & Development/Knowledge Base"]').click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const input = page.getByLabel('Name', { exact: true })
+  await input.fill('R&D/KB')
+  await expect(page.locator('#noteForm')).toContainText('Research & Development → R&D')
+  await expect(page.locator('#noteForm')).toContainText('3 notes')
+  await input.press('Enter')
+  await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', 'R&D/Lab')
+  await expect(page.locator('nav [data-tag="Research & Development"]')).toHaveCount(0)
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual({
+    'A.md': '---\ntags: [R&D, Research&Development/Other]\n---\nOverview',
+    'Team Work/Plan.md': '---\ntags: [R&D/Lab]\n---\nPlan',
+    'Z.md': '---\ntags: [R&D/KB, R&D/KB/Guide]\n---\nGuide',
+  })
+})
+
+test('a nested tag rename asks before merging a parent even when the child name is new', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('mergeTags', 'yes'))
+  await page.reload()
+  await page.locator('nav [data-tag="Research"]').click()
+  const child = page.locator('nav [data-tag="Research/Knowledge Base"]')
+  await child.click()
+  await child.click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const input = page.getByLabel('Name', { exact: true })
+  await input.fill('r&d/KB')
+  await input.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Merge tags?' })).toBeVisible()
+  await expect(page.locator('#noteForm')).toContainText('Research → R&D')
+  await expect(page.locator('#noteForm')).toContainText('Research/Knowledge Base → R&D/KB · 2 notes')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(input).toHaveValue('r&d/KB')
+  await expect(child).toBeVisible()
+  await input.press('Enter')
+  await page.getByRole('button', { name: 'Merge tags', exact: true }).click()
+  await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', 'R&D/KB')
+  const library = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(library['A.md']).toContain('tags: [R&D, R&D/KB, R&D/Knowledge Base, Keep]')
+  expect(library['Team Work/Plan.md']).toContain('tags: [R&D/Lab]')
+})
+
+async function requestTagMerge(page: Page) {
+  await page.evaluate(() => sessionStorage.setItem('mergeTags', 'yes'))
+  await page.reload()
+  const source = page.locator('nav [data-tag="Research"]')
+  await source.click()
+  await page.locator('nav [data-tag="Research/Knowledge Base"]').click()
+  await source.click({ button: 'right' })
+  await page.locator('[data-action="rename"]').click()
+  const input = page.getByLabel('Name', { exact: true })
+  await input.fill('r&d')
+  await input.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Merge tags?' })).toBeVisible()
+}
+
+test('merging tags asks first and combines matching children without duplicate entries', async ({
+  page,
+}) => {
+  await requestTagMerge(page)
+  await expect(page.locator('#noteForm')).toContainText('Research → R&D · 2 notes')
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  const before = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(before['A.md']).toContain('Research/Knowledge Base')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  const input = page.getByLabel('Name', { exact: true })
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('r&d')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
+  await input.press('Enter')
+  await page.getByRole('button', { name: 'Merge tags', exact: true }).click()
+  await expect(page.locator('nav [data-tag].on')).toHaveAttribute('data-tag', 'R&D/Knowledge Base')
+  await expect(page.locator('nav [data-tag="Research"]')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual({
+    ...before,
+    'A.md': '---\ntags: [R&D, R&D/Knowledge Base, Keep]\n---\nResearch',
+    'Team Work/Plan.md': '---\ntags: [R&D/Lab]\n---\nPlan',
+  })
+})
+
+test('a tag merge skips and reports a note edited after the preview', async ({ page }) => {
+  await requestTagMerge(page)
+  await page.evaluate(() => {
+    ;(window as any).libraries['/Notes']['Team Work/Plan.md'] = 'External edit'
+  })
+  await page.getByRole('button', { name: 'Merge tags', exact: true }).click()
+  await expect(page.locator('#noteForm [role="alert"]')).toContainText('Skipped Team Work/Plan.md')
+  const library = await page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(library['Team Work/Plan.md']).toBe('External edit')
 })
 
 async function requestFolderMerge(page: Page) {

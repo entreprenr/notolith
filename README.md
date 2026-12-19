@@ -87,7 +87,11 @@ Renaming a folder in Notolith updates matching tags throughout the library, incl
 
 When you edit several names in a folder path, each renamed folder keeps all its contents. Changing `Research & Development/Knowledge Base` to `R&D/KB` also moves the parent’s own notes and other subfolders under `R&D`. Adding or removing path levels moves only the selected folder.
 
+Nested tags follow the same rule. Renaming `Research & Development/Knowledge Base` to `R&D/KB` also changes the parent tag to `R&D`, `Research & Development/Lab` to `R&D/Lab`, and `Research & Development/Knowledge Base/Guide` to `R&D/KB/Guide`. Adding or removing levels moves only the selected tag and its children. Notolith asks before merging at any changed level, even when only the parent name already exists.
+
 To combine two folders, rename one to the exact name of the other. For example, rename `Research & Development` to `R&D`, then choose **Merge folders**. **Cancel** returns to the name field without moving anything. Notolith combines matching subfolders, moves hidden items too, and removes the emptied source folder. If two files would share a path, the merge stops. Rename one of the conflicting files before trying again.
+
+To combine tags, rename a tag to an existing tag’s name. Review the destination and affected note count, then choose **Merge tags** or **Cancel**. Child tags follow the renamed tag. If a note already has both `Research/KB` and `R&D/KB`, merging `Research` into `R&D` leaves one `R&D/KB` tag. Notes stay in their folders.
 
 Page through the entire library in **All notes**. In a folder or tag, page turns stay within its direct matches. If there are none, Notolith opens the first child in sidebar order and repeats until it finds direct notes or reaches an empty leaf.
 

@@ -1,4 +1,4 @@
-import { isMap, isScalar, isSeq, parseDocument, Scalar, stringify } from 'yaml'
+import { CST, isMap, isScalar, isSeq, parseDocument, Scalar, stringify } from 'yaml'
 import { splitNoteText } from './noteText'
 
 export type Info = { created: number | null; modified: number | null; size: number }
@@ -96,9 +96,9 @@ export function distinct(values: string[]) {
     return true
   })
 }
-export function front(text: string) {
+export function front(text: string, keepSourceTokens = false) {
   const { bom, raw, header, newline, yaml, body } = splitNoteText(text)
-  const document = parseDocument(yaml, { schema: 'core', prettyErrors: false })
+  const document = parseDocument(yaml, { schema: 'core', prettyErrors: false, keepSourceTokens })
   const invalid = !!(
     document.errors.length ||
     (document.contents && !isMap(document.contents)) ||
@@ -141,15 +141,42 @@ export function metadata(text: string, field: string, value: string | string[] |
   return bom + '---' + newline + content + '---' + newline + newline + body
 }
 
+function tagEntryComments(entry: CST.CollectionItem) {
+  const value = entry.value
+  if (!CST.isScalar(value)) throw Error('Invalid YAML')
+  const trailing = value.type === 'block-scalar' ? value.props : (value.end ?? [])
+  const tokens = [...entry.start, ...trailing]
+  if (!tokens.some((token) => token.type === 'comment')) return ''
+  return tokens
+    .filter(({ type }) => type === 'space' || type === 'comment' || type === 'newline')
+    .map((token) => CST.stringify(token))
+    .join('')
+}
+
 function replaceTagValues(text: string, changes: Map<string, string>) {
-  const { document, invalid, bom, header } = front(text)
+  const { document, invalid, bom, header } = front(text, true)
   if (invalid) throw Error('Invalid YAML')
   const tags = document.get('tags', true)
+  const sequence = isSeq(tags) ? tags.srcToken : undefined
   const items = isSeq(tags) ? tags.items : [tags]
   const offset = bom.length + header.indexOf('\n') + 1
-  for (const item of [...items].reverse()) {
+  const destinations = new Set([...changes.values()].map(key))
+  const seen = new Set<string>()
+  let result = ''
+  let cursor = 0
+  for (const [index, item] of items.entries()) {
     if (!isScalar(item) || !item.range) continue
     const next = changes.get(String(item.value))
+    const id = key(next ?? String(item.value))
+    if (destinations.has(id) && seen.has(id)) {
+      if (!CST.isCollection(sequence) || item.anchor) throw Error('Invalid YAML')
+      const entry = sequence.items[index]
+      const start = offset + entry.start[0].offset
+      result += text.slice(cursor, start) + tagEntryComments(entry)
+      cursor = start + CST.stringify(entry).length
+      continue
+    }
+    seen.add(id)
     if (!next) continue
     const start = offset + item.range[0]
     const end = offset + item.range[1]
@@ -157,9 +184,10 @@ function replaceTagValues(text: string, changes: Map<string, string>) {
     if (item.type === Scalar.QUOTE_SINGLE || item.type === Scalar.QUOTE_DOUBLE) scalar.type = item.type
     const value = stringify(scalar, { collectionStyle: 'flow', lineWidth: 0 }).trimEnd()
     const ending = text.slice(start, end).match(/(?:\r?\n)+$/)?.[0] ?? ''
-    text = text.slice(0, start) + value + ending + text.slice(end)
+    result += text.slice(cursor, start) + value + ending
+    cursor = end
   }
-  return text
+  return result + text.slice(cursor)
 }
 
 export function parseNote(path: string, text: string) {
@@ -274,13 +302,16 @@ type Branch = {
 
 export type PathRename = { from: string; to: string }
 
-export function folderRenames(from: string, to: string) {
-  if (from.split('/').length !== to.split('/').length) return [{ from, to }]
+export function branchRenames(from: string, to: string) {
+  const source = from.split('/')
+  const destination = to.split('/')
+  if (source.length !== destination.length) return [{ from, to }]
   const renames: PathRename[] = []
-  while (from !== to) {
-    if (name(from) !== name(to)) renames.push({ from, to })
-    from = parent(from)
-    to = parent(to)
+  while (source.length) {
+    if (source.at(-1) !== destination.at(-1))
+      renames.push({ from: source.join('/'), to: destination.join('/') })
+    source.pop()
+    destination.pop()
   }
   return renames
 }
@@ -315,6 +346,26 @@ export function canonicalTag(tree: Map<string, Branch>, value: string) {
     path = tree.get(key(next))?.path ?? next
   }
   return path
+}
+
+export function tagMergeDestination(tree: Map<string, Branch>, from: string, to: string) {
+  const source = from.split('/')
+  const destination = to.split('/')
+  if (source.length !== destination.length) return tree.get(key(to))?.path
+
+  let firstMerge: number | undefined
+  for (const [index, part] of destination.entries()) {
+    if (key(source[index]) === key(part)) continue
+    const sibling = [...source.slice(0, index), part].join('/')
+    const existing = tree.get(key(sibling))
+    if (existing) {
+      destination[index] = existing.path.split('/')[index]
+      firstMerge ??= index
+    }
+  }
+  if (firstMerge === undefined) return
+  const canonical = canonicalTag(tree, destination.join('/')).split('/')
+  return [...destination.slice(0, firstMerge), ...canonical.slice(firstMerge)].join('/')
 }
 
 export function tagChoices(
