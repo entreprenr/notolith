@@ -26,30 +26,35 @@ let generation = 0
 function permission() {
   generation++
   const { root, connected, prefs } = state()
-  const enabled = connected && prefs.ai
-  const servers = enabled
-    ? prefs.servers.filter((server) => server.enabled).map((server) => server.url)
-    : []
-  void invoke('permission', { root: enabled ? root : '', servers }).catch(notice)
+  const enabled = prefs.ai
+  const servers =
+    enabled && connected
+      ? prefs.servers.filter((server) => server.enabled).map((server) => server.url)
+      : []
+  void invoke('permission', { root: enabled ? root : '', servers, chat: !!connected }).catch(notice)
 }
 
 async function request<T = string>(
   action: string,
-  servers: Pick<Server, 'name' | 'url'>[] = [],
+  servers: Server[] = [],
   prompt?: object,
   library?: ReturnType<typeof libraryTools>,
+  reconnect?: Set<string>,
 ) {
-  const scoped = ['connect', 'ask'].includes(action)
+  const scoped = action === 'ask'
   if (scoped && (!state().prefs.ai || !state().connected)) throw Error(t('AI disabled'))
   if (state().assistantAction) throw Error(t('Request already in progress'))
   const token = generation
   const root = scoped ? state().root : ''
   const current = () => token === generation && eligible() && root === state().root
-  const tools = new Channel<ToolCall | { kind: 'mcpUnavailable'; url: string }>(async (call) => {
+  const tools = new Channel<
+    ToolCall | { kind: 'mcpUnavailable'; url: string; message: string; reconnect: boolean }
+  >(async (call) => {
     if (!library || !current()) return
     if ('kind' in call) {
       const server = state().prefs.servers.find((item) => item.url === call.url)
-      return notice((server?.name ?? call.url) + ' · ' + t('MCP server unavailable'))
+      if (call.reconnect) reconnect?.add(call.url)
+      return notice((server?.name ?? call.url) + ' · ' + t(call.message))
     }
     const result = await library.execute(call)
     if (current()) await invoke('tool_result', { callId: call.callId, result }).catch(notice)
@@ -64,19 +69,20 @@ async function request<T = string>(
   }
 }
 export function startAssistant() {
+  if (!native && import.meta.env.MODE !== 'testdesk') return
+  permission()
   useDesk.subscribe((next, previous) => {
     if (
-      (next.connected &&
-        (next.root !== previous.root ||
-          next.prefs.ai !== previous.prefs.ai ||
-          next.prefs.servers !== previous.prefs.servers)) ||
+      next.root !== previous.root ||
+      next.prefs.ai !== previous.prefs.ai ||
+      next.prefs.servers !== previous.prefs.servers ||
       next.connected !== previous.connected
     ) {
       permission()
     }
     if (!eligible() && next.clip === 'chat') patch({ clip: '' })
   })
-  if ((native || import.meta.env.MODE === 'testdesk') && savedSettings.value.codex)
+  if (savedSettings.value.codex)
     void request('account')
       .then((connected) => patch({ connected }))
       .catch(notice)
@@ -251,61 +257,83 @@ const example = { name: 'Frankfurter', url: 'https://mcp.frankfurter.dev/', enab
 
 export function Servers({ root }: { root: string }) {
   const { servers, ai } = preferences(root)
-  const { assistantAction, connected, root: active } = useDesk()
+  const { assistantAction, root: active } = useDesk()
   const [error, setError] = useState('')
   const [connecting, setConnecting] = useState('')
-  const available = root === active && ai && connected
-  const busy = assistantAction === 'connect'
+  const available = root === active && ai
+  const busy = assistantAction === 'connect' || assistantAction === 'disconnect'
   function update(items: Server[]) {
     setError('')
     preference({ servers: items }, root)
   }
   async function connect(server: Server) {
     const token = generation
+    patch({ assistantAction: 'connect' })
     setConnecting(server.url)
     setError('')
     try {
-      await request<void>('connect', [server])
+      const oauth = await invoke<boolean>('connect_mcp', { root, url: server.url })
       if (token === generation && root === state().root)
         update(
           preferences(root).servers.map((item) =>
-            item.url === server.url ? { ...item, enabled: true } : item,
+            item.url === server.url ? { ...item, enabled: true, oauth, reconnect: false } : item,
           ),
         )
     } catch (error) {
       if (token === generation) setError(t(String(error)))
     } finally {
+      patch({ assistantAction: '' })
       setConnecting('')
     }
+  }
+  async function disconnect(server: Server, remove: boolean) {
+    const disabled = { name: server.name, url: server.url, enabled: false }
+    if (server.oauth) {
+      patch({ assistantAction: 'disconnect' })
+      update(servers.map((item) => (item === server ? { ...server, enabled: false } : item)))
+      try {
+        await invoke('forget_mcp', { root, url: server.url })
+      } catch (error) {
+        setError(t(String(error)))
+        return
+      } finally {
+        patch({ assistantAction: '' })
+      }
+    }
+    update(
+      remove
+        ? servers.filter((item) => item !== server)
+        : servers.map((item) => (item === server ? disabled : item)),
+    )
   }
   return (
     <>
       <p>
         {t(
-          'Codex can automatically call tools that connected servers mark as read-only. Servers receive the tool arguments. Results go to OpenAI. Connect only servers you trust.',
+          'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and OpenAI receives results. Connect only servers you trust.',
         )}
       </p>
-      <p className="subtext">
-        {t('Codex handles sign-in for Notolith. The authorization page may show Codex as the app name.')}
-      </p>
-      {!available && <p>{t('Open this library, enable AI and sign in to ChatGPT to connect.')}</p>}
+      {servers.some(
+        (server) => server.enabled && server.oauth === undefined && !server.url.startsWith('stdio:'),
+      ) && (
+        <p className="subtext">
+          {t('If you signed in through Codex, disconnect and connect again to authorize Notolith.')}
+        </p>
+      )}
+      {!available && <p>{t('Open this library and enable AI to connect.')}</p>}
       {servers.map((server) => (
         <div key={server.url} className="prefRow">
           <div className="detail">
             <strong>{server.name}</strong>
             <p className="copyable">{server.url}</p>
             {server.enabled && <p className="badge">{t('Connected')}</p>}
+            {server.reconnect && <p>{t('Sign in again to use this server.')}</p>}
             {connecting === server.url && (
               <p role="status">{t('Checking tools… Complete sign-in in your browser if prompted.')}</p>
             )}
           </div>
           {server.enabled ? (
-            <button
-              disabled={busy}
-              onClick={() =>
-                update(servers.map((item) => (item === server ? { ...item, enabled: false } : item)))
-              }
-            >
+            <button disabled={busy} onClick={() => void disconnect(server, false)}>
               {t('Disconnect')}
             </button>
           ) : (
@@ -313,12 +341,12 @@ export function Servers({ root }: { root: string }) {
               {t('Connect')}
             </button>
           )}
-          <button disabled={busy} onClick={() => update(servers.filter((item) => item !== server))}>
+          <button disabled={busy} onClick={() => void disconnect(server, true)}>
             {t('Remove')}
           </button>
         </div>
       ))}
-      {busy && <button onClick={permission}>{t('Cancel')}</button>}
+      {assistantAction === 'connect' && <button onClick={permission}>{t('Cancel')}</button>}
       {!servers.some((server) => serverAddress(server.url) === example.url) && (
         <div className="prefRow">
           <div className="detail">
@@ -431,6 +459,7 @@ export function Chat() {
     if (!eligible() || busy || !question || (!all && !active)) return
     const token = generation
     const { notes, snapshot } = state()
+    const reconnect = new Set<string>()
     const library = libraryTools(root, notes, snapshot, all ? undefined : active)
     try {
       const history = all
@@ -442,7 +471,13 @@ export function Chat() {
         scope: all ? 'library' : 'current note',
         history,
       }
-      const { answer, calls: results } = await request<ChatResult>('ask', selected, prompt, library)
+      const { answer, calls: results } = await request<ChatResult>(
+        'ask',
+        selected,
+        prompt,
+        library,
+        reconnect,
+      )
       const calls = results.map(({ url, ...result }) => ({
         ...result,
         server: selected.find((server) => server.url === url)?.name ?? 'MCP',
@@ -452,6 +487,13 @@ export function Chat() {
         preference({ history: [...prefs.history, { question, answer, sources, calls }], question: '' })
     } catch (error) {
       if (token === generation) notice(error)
+    } finally {
+      if (token === generation && reconnect.size)
+        preference({
+          servers: prefs.servers.map((server) =>
+            reconnect.has(server.url) ? { ...server, enabled: false, reconnect: true } : server,
+          ),
+        })
     }
   }
   return (

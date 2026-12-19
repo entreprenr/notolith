@@ -22,13 +22,16 @@ it('rejects invalid zoom levels without overwriting the settings file', async ()
   expect(invoke).toHaveBeenCalledTimes(1)
 })
 
-it('rejects malformed MCP permissions without enabling a server or overwriting settings', async () => {
-  const server = { name: 'Test', url: 'https://example.org/', enabled: 'false' }
-  const value = { ...settings.value, preferences: { '/Notes': { servers: [server] } } }
-  vi.mocked(invoke).mockResolvedValueOnce({ value, revision: '1' })
-  await expect(loadSettings()).rejects.toThrow('Invalid preference: servers')
-  expect(invoke).toHaveBeenCalledTimes(1)
-})
+it.each([{ enabled: 'false' }, { oauth: 'true' }, { reconnect: 1 }])(
+  'rejects malformed MCP permissions %j without overwriting settings',
+  async (invalid) => {
+    const server = { name: 'Test', url: 'https://example.org/', enabled: true, ...invalid }
+    const value = { ...settings.value, preferences: { '/Notes': { servers: [server] } } }
+    vi.mocked(invoke).mockResolvedValueOnce({ value, revision: '1' })
+    await expect(loadSettings()).rejects.toThrow('Invalid preference: servers')
+    expect(invoke).toHaveBeenCalledTimes(1)
+  },
+)
 
 it('serializes rapid changes and drains the last write before closing', async () => {
   const file = new JsonFile('settings', { language: 'en' })

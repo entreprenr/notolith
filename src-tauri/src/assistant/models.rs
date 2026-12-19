@@ -122,7 +122,7 @@ mod tests {
             ("other", "high", Some("other"), "high"),
             ("other", "low", Some("other"), "medium"),
         ] {
-            let mut options = super::super::thread_options(false, json!({}));
+            let mut options = super::super::thread_options(false);
             Selection {
                 model: model.into(),
                 effort: effort.into(),

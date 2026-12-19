@@ -10,7 +10,7 @@ Notolith is a desktop Markdown editor for local folders, built with Tauri.
 - Library-wide search and replace
 - Image and PDF viewing, plus PDF export for notes
 - Optional Codex assistant with per-library access controls
-- Optional read-only access to MCP servers for the Codex assistant
+- Built-in MCP client with browser sign-in and read-only tools for chat
 
 This is an initial development build. Start with a disposable copy of a library. Renames, moves, edits and confirmed deletions affect real files and can propagate through a sync client. Keep backups.
 
@@ -63,7 +63,7 @@ pnpm exec playwright install chromium
 pnpm e2e
 ```
 
-Set `CHROME_PATH` to an existing Chrome executable to use that instead of downloading Chromium. Playwright supplies a test IPC bridge and two in-memory libraries. Rust tests operate on temporary directories. On Linux and macOS, the MCP test uses Python 3 to run [a local test server](tests/mcp-example.py). It checks the random code against the server log and verifies that writable and unmarked tools are blocked. Verify native file dialogs, permissions and window behavior on each shipping platform.
+Set `CHROME_PATH` to an existing Chrome executable to use that instead of downloading Chromium. Playwright supplies a test IPC bridge and two in-memory libraries. Rust tests operate on temporary directories. On Linux and macOS the MCP tests use Python 3 to run [a local random-code server](tests/mcp-example.py) and [a loopback OAuth server](tests/mcp-oauth.py). They verify tool filtering, callback state, token refresh and permission changes without an account. To separately check a live Frankfurter conversion and Notion’s public sign-in metadata, run `cargo test --locked --manifest-path src-tauri/Cargo.toml public_servers -- --ignored`. Verify native file dialogs, permissions and window behavior on each shipping platform.
 
 ## Local data
 
@@ -104,20 +104,27 @@ By default, Notolith uses the model Codex recommends for your account and reques
 
 **Entire library** lets Codex list folders, search note text and paths, and read files on demand. This includes nested Markdown notes with front matter and current edits, plus files under the root `Attachments` folder. Codex can read UTF-8 text, common images and PDF pages. Other binary formats are listed by path. The usual library exclusions for dot folders and symlinks apply. Access is read-only.
 
-Questions, the active note path, up to four recent exchanges from the same library and requested search results or file contents go to OpenAI. Switch **Entire library** to **Current note** before sending to restrict reads to that note and omit prior chat. Switching libraries or disabling AI stops a pending question. **Sign out** disconnects all libraries. Chat history stays in local settings.
+Questions, the active note path, up to four recent exchanges from the same library and requested search results or file contents go to OpenAI. Switch **Entire library** to **Current note** before sending to restrict reads to that note and omit prior chat. Switching libraries or disabling AI stops a pending question. **Sign out** signs out of ChatGPT for all libraries. MCP connections remain available. Chat history stays in local settings.
 
 Each library has one chat. Closing it keeps the conversation. New and saved answers display Markdown headings, lists, tables, quotes, code and web links. Questions and MCP result previews stay in plain text. Choose **Clear chat** (the trash icon beside the close button) and confirm to delete that library’s local history and stop any pending reply. Unsent text and other libraries’ chats stay intact. The next question starts without prior chat context.
 
 ### MCP servers
 
-1. With the library open and AI enabled, go to **Settings → MCP servers**. Choose **Add Frankfurter** to try [public exchange rates](https://frankfurter.dev/mcp/) without an API key, or enter a name and an HTTPS MCP endpoint.
-2. Select **Connect**. Complete browser sign-in if prompted. Codex handles OAuth for Notolith, so the consent screen may name Codex. Notolith checks which tools the server marks [read-only](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations). It excludes writable and unmarked tools and checks the list again for each question. Before each call, Notolith verifies that the tool is still marked read-only.
-3. Open **Ask your library**. Leave Frankfurter checked and ask “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” Codex can call the selected servers automatically while answering.
-4. Expand the **MCP** line under the answer to inspect the result. For multiple calls, the summary shows a count and any failures. Expand it to see the individual calls, then expand a call to inspect its result. These entries come from Codex’s tool completion events. An answer alone does not confirm a lookup.
+Notolith manages MCP connections per library, independently of the AI provider. You can connect a server while signed out of ChatGPT. Changing models or signing back in to ChatGPT keeps the same connections. Codex is currently the only chat provider.
 
-Connect only servers you trust. The server supplies the read-only label. Codex sends tool arguments automatically, which may share details from your question or library with that server. Tool results go to OpenAI. Notolith saves server URLs in settings and keeps result previews in local chat history. Keep secrets out of URLs. Codex uses the OS credential store for OAuth.
+1. Open the library, check **Enable AI** under **Settings → AI integration**, then open **Settings → MCP servers**.
+2. Choose **Add Frankfurter** for [public exchange rates](https://frankfurter.dev/mcp/), or enter a name and a Streamable HTTP endpoint such as `https://mcp.notion.com/mcp`.
+3. Select **Connect**. If prompted, finish authorization in the browser. Notolith registers as **Notolith** with servers supporting OAuth dynamic client registration. It uses a temporary loopback callback and stores credentials in the OS credential store. Servers requiring a preassigned client ID or a hosted client metadata document are currently unsupported.
+4. Sign in to ChatGPT to use **Ask your library**. Leave the server checked. For example, ask “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” For Notion, create a page with a unique phrase and ask for the phrase by page title.
+5. Expand the **MCP** line under the answer to inspect the tool name, status and result preview recorded by Notolith. Multiple calls share a summary. An answer alone does not confirm a lookup.
 
-Uncheck a server in chat to leave it out of a question. **Disconnect** disables it for this library and **Remove** also deletes the saved entry. Revoke OAuth grants with the provider if needed. For local testing, use an HTTP endpoint on `localhost` or `stdio:NAME` for a trusted executable in the app data folder’s `servers` directory. A local executable runs with your user permissions.
+**Upgrading from Codex-managed MCP connections** — Public servers continue working. For each authenticated server, choose **Disconnect** and then **Connect** once to authorize Notolith. If the server already asks for sign-in, choose **Connect**. Notolith does not import credentials from Codex. You can revoke the old grant on the service’s website.
+
+Notolith refreshes credentials when possible. If a server asks for authorization during chat, the other sources remain available. Reconnect in Settings to sign in again. Uncheck a server in chat to leave it out of a question. **Disconnect** disables the server and deletes its Notolith credentials for this library. **Remove** also deletes the saved entry. Revoke the grant with the service to end access there.
+
+Connect only servers you trust. Notolith exposes only tools explicitly marked [read-only](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations) without a conflicting destructive hint. It checks the server’s declarations again before each call. The server supplies those hints. Tool calls run automatically and their arguments may include details from your question or library. OpenAI receives tool descriptions and results. Notolith saves URLs in settings and keeps previews in local chat history. Keep secrets out of URLs.
+
+For local testing, use an HTTP endpoint on `localhost` or `stdio:NAME` for a trusted executable in the app data folder’s `servers` directory. A local executable runs with your user permissions.
 
 ## Direct distribution
 

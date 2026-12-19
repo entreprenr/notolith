@@ -6,6 +6,7 @@ mod data;
 mod desktop;
 mod index;
 mod library;
+mod mcp;
 mod settings;
 
 use library::{Change, Info, Snapshot};
@@ -332,6 +333,8 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             assistant::permission,
+            assistant::connect_mcp,
+            mcp::forget_mcp,
             assistant::provider,
             assistant::tool_result,
             settings::load_document,

@@ -45,10 +45,10 @@ export const german: Record<string, string> = {
   'Collapse sidebar': 'Seitenleiste einklappen',
   'Confirm removal': 'Entfernen bestätigen',
   Connect: 'Verbinden',
-  'Codex can automatically call tools that connected servers mark as read-only. Servers receive the tool arguments. Results go to OpenAI. Connect only servers you trust.':
-    'Codex kann Werkzeuge automatisch aufrufen, die verbundene Server als schreibgeschützt kennzeichnen. Die Server erhalten die Argumente, OpenAI die Ergebnisse. Verbinde nur Server, denen du vertraust.',
-  'Open this library, enable AI and sign in to ChatGPT to connect.':
-    'Öffne diese Bibliothek, aktiviere die KI und melde dich bei ChatGPT an, um eine Verbindung herzustellen.',
+  'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and OpenAI receives results. Connect only servers you trust.':
+    'Notolith verbindet diese Bibliothek unabhängig von deinem KI-Konto mit Servern. Nur als schreibgeschützt gekennzeichnete Werkzeuge können automatisch ausgeführt werden. Die Server erhalten die Argumente, OpenAI die Ergebnisse. Verbinde nur Server, denen du vertraust.',
+  'Open this library and enable AI to connect.':
+    'Öffne diese Bibliothek und aktiviere die KI, um eine Verbindung herzustellen.',
   'Checking tools… Complete sign-in in your browser if prompted.':
     'Werkzeuge werden geprüft… Melde dich bei Bedarf im Browser an.',
   'Try public exchange rates without an API key.':
@@ -58,8 +58,17 @@ export const german: Record<string, string> = {
   Connected: 'Verbunden',
   calls: 'Aufrufe',
   failed: 'fehlgeschlagen',
-  'Codex handles sign-in for Notolith. The authorization page may show Codex as the app name.':
-    'Codex übernimmt die Anmeldung für Notolith. Auf der Autorisierungsseite kann Codex als App-Name erscheinen.',
+  'If you signed in through Codex, disconnect and connect again to authorize Notolith.':
+    'Wenn du dich über Codex angemeldet hast, trenne die Verbindung und verbinde dich erneut, um Notolith zu autorisieren.',
+  'Sign in again to use this server.': 'Melde dich erneut an, um diesen Server zu verwenden.',
+  'Reconnect this server in MCP settings': 'Verbinde diesen Server in den MCP-Einstellungen erneut',
+  'Could not access the system credential store':
+    'Zugriff auf den Anmeldedatenspeicher des Systems fehlgeschlagen',
+  'MCP sign-in failed': 'MCP-Anmeldung fehlgeschlagen',
+  'MCP sign-in timed out': 'Zeitüberschreitung bei der MCP-Anmeldung',
+  'Could not discover MCP sign-in settings': 'MCP-Anmeldeeinstellungen konnten nicht ermittelt werden',
+  'Could not register Notolith with this MCP server':
+    'Notolith konnte nicht bei diesem MCP-Server registriert werden',
   Failed: 'Fehlgeschlagen',
   'MCP server unavailable': 'MCP-Server nicht erreichbar',
   'No tools marked read-only': 'Keine Werkzeuge als schreibgeschützt gekennzeichnet',

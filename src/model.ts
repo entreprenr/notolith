@@ -24,7 +24,13 @@ export type Preferences = {
   history: Message[]
   question: string
 }
-export type Server = { name: string; url: string; enabled: boolean }
+export type Server = {
+  name: string
+  url: string
+  enabled: boolean
+  oauth?: boolean
+  reconnect?: boolean
+}
 export type McpCall = { server: string; tool: string; success: boolean; preview: string }
 export type Message = { question: string; answer: string; sources: string[]; calls?: McpCall[] }
 export function defaults(): Preferences {

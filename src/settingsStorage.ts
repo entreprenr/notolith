@@ -92,7 +92,9 @@ function validateSettings(value: Settings) {
         !isRecord(server) ||
         typeof server.name !== 'string' ||
         typeof server.url !== 'string' ||
-        typeof server.enabled !== 'boolean'
+        typeof server.enabled !== 'boolean' ||
+        ('oauth' in server && typeof server.oauth !== 'boolean') ||
+        ('reconnect' in server && typeof server.reconnect !== 'boolean')
       )
         throw Error('Invalid preference: servers')
       if ('tools' in server) delete server.tools

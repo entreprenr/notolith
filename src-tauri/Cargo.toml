@@ -21,3 +21,12 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 blake3 = "1"
 libc = "0.2"
 semver = "1"
+rmcp = { version = "3.16", default-features = false, features = [
+    "client", "auth", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"
+] }
+reqwest = { version = "0.13", default-features = false }
+tokio = { version = "1", features = ["macros", "net", "io-util", "time"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+keyring = "4.2"
+async-trait = "0.1"

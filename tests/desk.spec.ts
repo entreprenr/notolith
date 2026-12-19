@@ -130,8 +130,12 @@ test.beforeEach(async ({ page }) => {
         case 'tool_result':
           sessionStorage.setItem(parameters.callId, JSON.stringify(parameters.result))
           return
+        case 'forget_mcp':
+          sessionStorage.setItem('forgotten', JSON.stringify(parameters))
+          return
+        case 'connect_mcp':
         case 'provider':
-          if (sessionStorage.getItem('pause') === action)
+          if (sessionStorage.getItem('pause') === (command === 'connect_mcp' ? 'connect' : action))
             return new Promise((resolve, reject) => {
               cancel = () => {
                 if (sessionStorage.getItem('lateReply')) resolve({ answer: 'Late reply', calls: [] })
@@ -152,11 +156,11 @@ test.beforeEach(async ({ page }) => {
               },
             ]
           }
-          if (action === 'connect') {
-            if (!root || root !== permitted || parameters.servers.length !== 1)
-              throw Error('Invalid scope')
-            if (parameters.servers[0].url === 'stdio:empty') throw 'No tools marked read-only'
-            return null
+          if (command === 'connect_mcp') {
+            if (!root || root !== permitted) throw Error('Invalid scope')
+            if (parameters.url === 'stdio:empty') throw 'No tools marked read-only'
+            sessionStorage.setItem('connectedMcp', JSON.stringify(parameters))
+            return parameters.url === 'https://example.org/mcp'
           }
           if (action === 'ask') {
             const servers: string[] = parameters.servers.map((server: { url: string }) => server.url)
@@ -2068,6 +2072,93 @@ test('MCP tools run automatically, keep receipts and respect the selected librar
   await expect(page.locator('.reply')).toHaveCount(5)
   expect(await selection()).toEqual('[]')
   await expect(page.locator('.mcpReceipt')).toHaveCount(2)
+})
+
+test('MCP sign-in is independent of ChatGPT and disconnect forgets only this library’s grant', async ({
+  page,
+}) => {
+  await page.locator('#settings').click()
+  const integration = page.getByRole('tab', { name: 'AI integration' })
+  const servers = page.getByRole('tab', { name: 'MCP servers' })
+  await integration.click()
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await servers.click()
+  const settings = page.locator('#preferences')
+  const url = 'https://example.org/mcp'
+  await settings.getByLabel('Name', { exact: true }).fill('Private')
+  await settings.getByLabel('URL', { exact: true }).fill(url)
+  await settings.getByRole('button', { name: 'Add server' }).click()
+  const connect = settings.getByRole('button', { name: 'Connect', exact: true })
+  await connect.click()
+  const connected = settings.getByText('Connected', { exact: true })
+  await expect(connected).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('connectedMcp')!))).toEqual({
+    root: '/Notes',
+    url,
+  })
+  await integration.click()
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await servers.click()
+  await expect(connected).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(sessionStorage.getItem('settings')!).value.preferences['/Notes'].servers[0],
+      ),
+    )
+    .toMatchObject({ enabled: true, oauth: true })
+  await page.reload()
+  await page.locator('#settings').click()
+  await servers.click()
+  await expect(connected).toBeVisible()
+  const forgotten = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('forgotten') ?? 'null'))
+  expect(await forgotten()).toBeNull()
+  await page.getByRole('button', { name: 'Disconnect' }).click()
+  await expect(connect).toBeEnabled()
+  expect(await forgotten()).toEqual({ root: '/Notes', url })
+  await page.evaluate(() => sessionStorage.removeItem('forgotten'))
+  await connect.click()
+  await page.getByRole('button', { name: 'Remove' }).click()
+  await expect(settings).not.toContainText('Private')
+  expect(await forgotten()).toEqual({ root: '/Notes', url })
+})
+
+test('a legacy OAuth challenge prompts for reconnection without losing the chat answer', async ({
+  page,
+}) => {
+  await openSavedChat(page)
+  await page.evaluate(() => {
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    const url = 'https://example.org/mcp'
+    settings.value.preferences['/Notes'].servers = [
+      { name: 'Private', url, enabled: true, tools: ['read'] },
+    ]
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+    sessionStorage.setItem(
+      'toolCalls',
+      JSON.stringify([
+        {
+          kind: 'mcpUnavailable',
+          url,
+          reconnect: true,
+          message: 'Reconnect this server in MCP settings',
+        },
+      ]),
+    )
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Look up a phrase')
+  await message.press('Enter')
+  await expect(page.locator('.reply').last()).toContainText('A test response')
+  await expect(page.getByRole('checkbox', { name: 'Private' })).toHaveCount(0)
+  expect(await page.evaluate(() => sessionStorage.getItem('connectedMcp'))).toBeNull()
+  await openServerSettings(page)
+  await expect(page.getByText('Sign in again to use this server.')).toBeVisible()
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible()
 })
 
 test('MCP connections validate endpoints, reject empty discovery and support cancellation', async ({
