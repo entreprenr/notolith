@@ -53,7 +53,9 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 **Home** and **End** move to the start and end of the current Markdown line, even when it wraps across several rows. In a list, **Home** first moves to the text after the bullet, number or checkbox. Press **Home** again to reach the start of the line. **Shift+Home** selects all the way to the start, including indentation and list markers. **Shift+End** selects to the end.
 
-When editing a heading, you can add or remove leading hashes to change its level. The hashes appear on the same line as the title. Fenced code uses the same background, font and spacing in both modes. The preview reserves space for the hidden fences so the code stays in place.
+When editing a heading, you can add or remove leading hashes to change its level. Blank lines in the Markdown control the spacing above and below headings in both themes. The note title separator provides the gap before the first line.
+
+Fenced code uses the same background, font and spacing in both modes. The preview reserves space for the hidden fences so the code stays in place.
 
 Start a line with three backticks, optionally followed by a language name, and press **Enter**. Notolith adds a matching closing fence if needed and places the caret on a blank line inside. Starting a new block above existing blocks keeps them separate, even when they have no language names. To continue writing below the block, press **Enter** at the end of the closing fence. You can erase the block from the bottom up with **Backspace** without the closing fence reappearing.
 

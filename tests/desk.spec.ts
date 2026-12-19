@@ -1059,6 +1059,10 @@ test('note titles and text stay compact in tall and wide windows in both themes'
       await expect(divider).toHaveCSS('border-bottom-width', '1px')
       await expect(divider).toHaveCSS('padding-bottom', '20px')
       await expect(divider).toHaveCSS('margin-bottom', '20px')
+      await expect(page.locator('.reading > .prose')).toHaveCSS('margin-top', '0px')
+      const title = (await divider.boundingBox())!
+      const heading = (await page.locator('.cm-content h2').boundingBox())!
+      expect(heading.y - title.y - title.height).toBe(20)
       await expect(page.locator('.reading')).toHaveCSS(
         'padding-top',
         theme === 'Modern' ? '28px' : '16px',
@@ -4630,6 +4634,25 @@ test('heading hashes can be clicked, added and removed in both themes', async ({
   }
 })
 
+test('blank lines set the spacing around headings in both themes', async ({ page }) => {
+  await replaceNoteBody(page, ['Before', '', '## Heading', '', '', 'After'])
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
+    const paragraphs = page.locator('.cm-content p')
+    const before = (await paragraphs.first().boundingBox())!
+    const after = (await paragraphs.last().boundingBox())!
+    const blank = (await page.locator('.cm-line').first().boundingBox())!
+    const heading = page.locator('.cm-content h2')
+    const bounds = (await heading.boundingBox())!
+    expect(bounds.y - before.y - before.height).toBe(blank.height)
+    expect(after.y - bounds.y - bounds.height).toBe(2 * blank.height)
+    await heading.click()
+    expect(await page.locator('.cm-activeLine').boundingBox()).toEqual(bounds)
+    await page.keyboard.press('Tab')
+  }
+})
+
 test('heading sizes and vertical positions match the preview while editing in both themes', async ({
   page,
 }) => {
@@ -4640,6 +4663,8 @@ test('heading sizes and vertical positions match the preview while editing in bo
     await page.evaluate(() => document.fonts.ready)
     for (const [index, heading] of headings.entries()) {
       const preview = page.locator('.rendered h' + (index + 1))
+      await expect(preview).toHaveCSS('margin', '0px')
+      await expect(preview).toHaveCSS('padding', '0px')
       const size = await preview.evaluate((element) => getComputedStyle(element).fontSize)
       const position = await textPosition(preview, 'Heading')
       const following = page.locator('.cm-content p')
@@ -4647,6 +4672,8 @@ test('heading sizes and vertical positions match the preview while editing in bo
       await preview.click()
       await expect(page.locator('.cm-line').first()).toHaveText(heading)
       await expect(page.locator('.cm-line').first()).toHaveCSS('font-size', size)
+      await expect(page.locator('.cm-activeLine')).toHaveCSS('margin', '0px')
+      await expect(page.locator('.cm-activeLine')).toHaveCSS('padding', '0px')
       expect((await textPosition(page.locator('.cm-activeLine'), 'Heading')).y).toBe(position.y)
       expect(await textPosition(following, 'Following')).toEqual(before)
       await page.keyboard.press('Shift+Tab')
