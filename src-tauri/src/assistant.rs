@@ -1,3 +1,4 @@
+mod claude;
 mod external;
 mod mistral;
 mod models;
@@ -10,7 +11,7 @@ use external::External;
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{mpsc, Mutex},
     time::Duration,
@@ -23,6 +24,24 @@ use tokio_util::sync::CancellationToken;
 pub enum Provider {
     Codex,
     Mistral,
+    Claude,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum AppServer {
+    Codex,
+    Vibe,
+}
+
+fn bundled_binary(_app: &AppHandle, name: &str) -> Result<PathBuf> {
+    let executable = std::env::current_exe().map_err(message)?;
+    #[cfg(target_os = "linux")]
+    if let Some(directory) = _app.env().appdir {
+        if executable.starts_with(&directory) {
+            return Ok(Path::new(&directory).join("usr/share/notolith").join(name));
+        }
+    }
+    Ok(executable.with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
 }
 
 #[derive(Default)]
@@ -118,7 +137,7 @@ pub fn tool_result(assistant: State<'_, Assistant>, call_id: String, result: Val
 }
 
 struct Session<'a> {
-    provider: Provider,
+    server: AppServer,
     credential_update: &'a Mutex<()>,
     input: ChildStdin,
     output: mpsc::Receiver<Value>,
@@ -127,15 +146,7 @@ struct Session<'a> {
 impl<'a> Session<'a> {
     fn bundled_command(app: &AppHandle) -> Result<Command> {
         let home = storage(app)?.join("codex");
-        let executable = std::env::current_exe().map_err(message)?;
-        let binary = executable.with_file_name(format!("codex{}", std::env::consts::EXE_SUFFIX));
-        #[cfg(target_os = "linux")]
-        let binary = match app.env().appdir {
-            Some(directory) if executable.starts_with(&directory) => {
-                Path::new(&directory).join("usr/share/notolith/codex")
-            }
-            _ => binary,
-        };
+        let binary = bundled_binary(app, "codex")?;
         Self::command(&binary, &home)
     }
 
@@ -181,15 +192,15 @@ impl<'a> Session<'a> {
         Ok(command)
     }
 
-    fn spawn(mut command: Command, assistant: &'a Assistant, provider: Provider) -> Result<Self> {
+    fn spawn(mut command: Command, assistant: &'a Assistant, server: AppServer) -> Result<Self> {
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|error| match provider {
-                Provider::Codex => format!("Could not start bundled Codex: {error}"),
-                Provider::Mistral => "Could not start bundled Mistral Vibe".into(),
+            .map_err(|error| match server {
+                AppServer::Codex => format!("Could not start bundled Codex: {error}"),
+                AppServer::Vibe => "Could not start bundled Mistral Vibe".into(),
             })?;
         let input = child.stdin.take().unwrap();
         let reader = BufReader::new(child.stdout.take().unwrap());
@@ -205,7 +216,7 @@ impl<'a> Session<'a> {
             }
         });
         Ok(Self {
-            provider,
+            server,
             credential_update: &assistant.credential_update,
             input,
             output,
@@ -213,7 +224,7 @@ impl<'a> Session<'a> {
         })
     }
     fn initialize(&mut self) -> Result<()> {
-        if self.provider == Provider::Mistral {
+        if self.server == AppServer::Vibe {
             return vibe::initialize(self);
         }
         self.call(
@@ -297,6 +308,34 @@ impl<'a> Session<'a> {
             }
         }
     }
+    fn codex_account(&mut self, app: &AppHandle, action: &str) -> Result<Value> {
+        match action {
+            "logout" => {
+                self.call("account/logout", Value::Null)?;
+                return Ok(json!(""));
+            }
+            "login" => self.login(app)?,
+            "account" | "models" => {}
+            _ => return Err("Invalid action".into()),
+        }
+        let account = self.call("account/read", json!({"refreshToken":false}))?;
+        if action == "models" {
+            if account["account"]["type"] != "chatgpt" {
+                return Err("Sign-in required".into());
+            }
+            return Ok(json!(models::list(self)?));
+        }
+        if account["account"]["type"] == "chatgpt" {
+            Ok(json!(account["account"]["email"]
+                .as_str()
+                .unwrap_or("ChatGPT")))
+        } else if action == "login" {
+            Err("Sign-in failed".into())
+        } else {
+            Ok(json!(""))
+        }
+    }
+
     fn ask(
         &mut self,
         mut prompt: Value,
@@ -392,7 +431,7 @@ struct ChatTools<'a> {
     provider: Provider,
     assistant: &'a Assistant,
     desk: &'a Desk,
-    root: &'a str,
+    root: String,
     servers: Vec<External>,
     calls: Vec<Value>,
     cancellation: CancellationToken,
@@ -416,7 +455,7 @@ impl ChatTools<'_> {
             && enabled.root == self.root
             && enabled.chat == Some(self.provider)
             && enabled.servers.iter().any(|server| server == url)
-            && self.desk.with_library(self.root, |_| Ok(())).is_ok()
+            && self.desk.with_library(&self.root, |_| Ok(())).is_ok()
     }
 
     fn execute(&mut self, params: &Value) -> Result<Value> {
@@ -449,7 +488,7 @@ impl ChatTools<'_> {
             {
                 return Err("AI disabled".into());
             }
-            self.desk.with_library(self.root, |_| Ok(()))?;
+            self.desk.with_library(&self.root, |_| Ok(()))?;
             *self.assistant.pending.lock().map_err(message)? = Some(PendingTool {
                 call_id: call_id.into(),
                 sender,
@@ -459,7 +498,7 @@ impl ChatTools<'_> {
         let result = receiver
             .recv_timeout(Duration::from_secs(60))
             .map_err(message)?;
-        self.desk.with_library(self.root, |_| Ok(result))
+        self.desk.with_library(&self.root, |_| Ok(result))
     }
 }
 
@@ -527,77 +566,69 @@ fn run(
     let cancellation = permission.cancellation.child_token();
     let _guard = cancellation.clone().drop_guard();
     drop(permission);
-    let command = match provider {
-        Provider::Codex => Session::bundled_command(&app)?,
-        Provider::Mistral => vibe::bundled_command(&app)?,
-    };
-    let permission = assistant.enabled.lock().map_err(message)?;
-    if cancellation.is_cancelled() {
-        return Err("Cancelled".into());
-    }
-    let mut session = Session::spawn(command, &assistant, provider)?;
-    drop(permission);
-    let result = (|| {
-        session.initialize()?;
-        if let Some(Question {
-            root,
+    let chat = if let Some(question) = question {
+        let servers = External::load(
+            &storage(&app)?,
+            &question.root,
+            question.servers,
+            &cancellation,
+            &tools,
+        )?;
+        let tools = ChatTools {
+            provider,
+            assistant: &assistant,
+            desk: &desk,
+            root: question.root,
             servers,
-            prompt,
-            selection,
-        }) = question
-        {
-            let servers = External::load(&storage(&app)?, &root, servers, &cancellation, &tools)?;
-            let tools = ChatTools {
-                provider,
-                assistant: &assistant,
-                desk: &desk,
-                root: &root,
-                servers,
-                calls: vec![],
-                cancellation,
-                channel: tools,
-            };
-            let selection = selection.unwrap_or_default();
-            return match provider {
-                Provider::Codex => session.ask(prompt, tools, selection),
-                Provider::Mistral => mistral::ask(&mut session, prompt, tools, &selection.model),
+            calls: vec![],
+            cancellation: cancellation.clone(),
+            channel: tools,
+        };
+        Some((
+            question.prompt,
+            tools,
+            question.selection.unwrap_or_default(),
+        ))
+    } else {
+        None
+    };
+    let open = |url: &str| -> Result<()> {
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|_| "Sign-in failed".into())
+    };
+    let result = (|| {
+        let (command, server) = match provider {
+            Provider::Claude => {
+                let client = claude::Client::bundled(&app)?;
+                return match chat {
+                    Some((prompt, tools, selection)) => client.ask(prompt, tools, &selection.model),
+                    None => client.account(&action, &cancellation, open),
+                };
+            }
+            Provider::Codex => (Session::bundled_command(&app)?, AppServer::Codex),
+            Provider::Mistral => (vibe::bundled_command(&app)?, AppServer::Vibe),
+        };
+        let permission = assistant.enabled.lock().map_err(message)?;
+        if cancellation.is_cancelled() {
+            return Err("Cancelled".into());
+        }
+        let mut session = Session::spawn(command, &assistant, server)?;
+        drop(permission);
+        session.initialize()?;
+        if let Some((prompt, tools, selection)) = chat {
+            return match server {
+                AppServer::Codex => session.ask(prompt, tools, selection),
+                AppServer::Vibe => mistral::ask(&mut session, prompt, tools, &selection.model),
             };
         }
-        if provider == Provider::Mistral {
+        if server == AppServer::Vibe {
             if action == "models" {
                 return Ok(json!(mistral::models(&mut session, &cancellation)?));
             }
-            return vibe::account(&mut session, &action, |url| {
-                app.opener()
-                    .open_url(url, None::<&str>)
-                    .map_err(|_| "Sign-in failed".into())
-            });
+            return vibe::account(&mut session, &action, open);
         }
-        match action.as_str() {
-            "logout" => {
-                session.call("account/logout", Value::Null)?;
-                return Ok(json!(""));
-            }
-            "login" => session.login(&app)?,
-            "account" | "models" => {}
-            _ => return Err("Invalid action".into()),
-        }
-        let account = session.call("account/read", json!({"refreshToken":false}))?;
-        if action == "models" {
-            if account["account"]["type"] != "chatgpt" {
-                return Err("Sign-in required".into());
-            }
-            return Ok(json!(models::list(&mut session)?));
-        }
-        if account["account"]["type"] == "chatgpt" {
-            Ok(json!(account["account"]["email"]
-                .as_str()
-                .unwrap_or("ChatGPT")))
-        } else if action == "login" {
-            Err("Sign-in failed".into())
-        } else {
-            Ok(json!(""))
-        }
+        session.codex_account(&app, &action)
     })();
     assistant.stop();
     result
@@ -627,6 +658,14 @@ mod tests {
         );
         assert!(question.validate(&access, Provider::Mistral).is_ok());
         assert!(question.validate(&access, Provider::Codex).is_err());
+        assert!(question.validate(&access, Provider::Claude).is_err());
+        let claude = Access {
+            chat: Some(Provider::Claude),
+            root: "Notes".into(),
+            ..Default::default()
+        };
+        assert!(question.validate(&claude, Provider::Claude).is_ok());
+        assert!(question.validate(&claude, Provider::Mistral).is_err());
         question.root = "Archive".into();
         assert!(question.validate(&access, Provider::Mistral).is_err());
         question.root = "Notes".into();
@@ -638,22 +677,22 @@ mod tests {
         assert!(question.validate(&access, Provider::Mistral).is_err());
     }
 
-    fn bundled_binary() -> std::path::PathBuf {
+    pub(super) fn test_binary(name: &str) -> PathBuf {
         let executable = std::env::current_exe().unwrap();
-        let relative = format!("codex{}", std::env::consts::EXE_SUFFIX);
+        let relative = format!("{name}{}", std::env::consts::EXE_SUFFIX);
         executable
             .ancestors()
             .skip(1)
             .map(|directory| directory.join(&relative))
             .find(|path| path.is_file())
-            .expect("Tauri should copy the Codex sidecar to the build directory")
+            .expect("Tauri should copy the sidecar to the build directory")
     }
 
     #[test]
     fn bundled_codex_accepts_library_tools_without_a_cli_on_path() {
         let profile = tempfile::tempdir().unwrap();
         let assistant = Assistant::default();
-        let binary = bundled_binary();
+        let binary = test_binary("codex");
         let host = binary.with_file_name(format!(
             "codex-code-mode-host{}",
             std::env::consts::EXE_SUFFIX
@@ -669,7 +708,7 @@ mod tests {
         );
         let mut command = Session::command(&binary, profile.path()).unwrap();
         command.env("PATH", profile.path());
-        let mut session = Session::spawn(command, &assistant, Provider::Codex).unwrap();
+        let mut session = Session::spawn(command, &assistant, AppServer::Codex).unwrap();
         session.initialize().unwrap();
         let account = session
             .call("account/read", json!({"refreshToken":false}))

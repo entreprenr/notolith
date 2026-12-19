@@ -10,6 +10,7 @@ export type General = {
   model: string
   effort: string
   mistralModel: string
+  claudeModel: string
   provider: Provider
   zoom: number
 }
@@ -21,6 +22,7 @@ type Settings = {
   preferences: Record<string, Preferences>
   codex: boolean
   mistral: boolean
+  claude: boolean
   release: Latest | null
 }
 
@@ -33,6 +35,7 @@ function defaultSettings(): Settings {
       model: '',
       effort: '',
       mistralModel: '',
+      claudeModel: '',
       provider: 'Codex',
       zoom: pageZoom.initial,
     },
@@ -40,6 +43,7 @@ function defaultSettings(): Settings {
     preferences: {},
     codex: false,
     mistral: false,
+    claude: false,
     release: null,
   }
 }
@@ -59,6 +63,7 @@ function validateSettings(value: Settings) {
     throw Error('Invalid settings.json')
   value.general = { ...defaultSettings().general, ...value.general }
   if (value.mistral === undefined) value.mistral = false
+  if (value.claude === undefined) value.claude = false
   const { language, automatic, bindings, provider, zoom } = value.general
   if (
     typeof language !== 'string' ||
@@ -68,13 +73,15 @@ function validateSettings(value: Settings) {
     typeof value.general.model !== 'string' ||
     typeof value.general.effort !== 'string' ||
     typeof value.general.mistralModel !== 'string' ||
+    typeof value.general.claudeModel !== 'string' ||
     !providers.includes(provider) ||
     !Number.isInteger(zoom) ||
     zoom < pageZoom.minimum ||
     zoom > pageZoom.maximum ||
     typeof value.lastLibrary !== 'string' ||
     typeof value.codex !== 'boolean' ||
-    typeof value.mistral !== 'boolean'
+    typeof value.mistral !== 'boolean' ||
+    typeof value.claude !== 'boolean'
   )
     throw Error('Invalid settings.json')
   const { release } = value

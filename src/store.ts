@@ -65,7 +65,7 @@ type State = {
   ready: boolean
   assistantAction: string
   accounts: Record<Provider, string>
-  mistralIssue: string
+  accountIssues: Partial<Record<Provider, string>>
 }
 export const useDesk = create<State>(() => ({
   roots: [],
@@ -89,8 +89,8 @@ export const useDesk = create<State>(() => ({
   version: '',
   ready: false,
   assistantAction: '',
-  accounts: { Codex: '', Mistral: '' },
-  mistralIssue: '',
+  accounts: { Codex: '', Mistral: '', Claude: '' },
+  accountIssues: {},
   general: settings.value.general,
 }))
 export const state = useDesk.getState

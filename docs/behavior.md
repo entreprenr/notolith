@@ -169,12 +169,12 @@ In packaged builds, automatic checks default to on at startup and every 24 hours
 
 ## Ask your library
 
-Desktop packages include Codex and the Mistral Vibe sign-in client. You need internet access, a browser, an unlocked system credential store and access to your chosen provider. No separate CLI, Python, Node.js or manual API key is required.
+Desktop packages include Codex, Mistral Vibe and the Anthropic CLI. You need internet access, a browser, an unlocked system credential store and access to your chosen provider. No separate CLI, Python, Node.js or manual API key is required.
 
-1. Open **Settings → AI integration**. Choose **Sign in to ChatGPT** for Codex or **Sign in to Mistral** for Mistral Cloud. Complete sign-in in your browser. You can connect both accounts.
-2. Choose a **Default provider** for all libraries. Codex is the initial default. Each library can follow **Default** or select **Codex** or **Mistral** explicitly. Turn on **Enable AI** for each library you want to use. A signed-out provider makes chat unavailable for its libraries. Notolith never switches providers automatically.
-3. Choose **Model** under each signed-in account. The two choices are independent. Use **Retry** if the list fails to load.
-4. Open **Ask your library** from the notes desk with Ctrl+K or Cmd+K. The active library needs at least one note, attachment or enabled server. Check the provider in the conversation header, the scope and the checked servers before sending.
+1. Open **Settings → AI integration**. Choose **Sign in to ChatGPT** for Codex, **Sign in to Mistral** for Mistral Cloud or **Sign in to Claude** for Claude Console. Complete sign-in in your browser. You can keep all three accounts connected.
+2. Choose a **Default provider** for all libraries. Codex is the initial default. Each library can follow **Default** or select **Codex**, **Mistral** or **Claude** explicitly. Turn on **Enable AI** for each library you want to use. A signed-out provider makes chat unavailable for its libraries. Notolith never switches providers automatically.
+3. Choose **Model** under each signed-in account. The choices are independent. Use **Retry** if the list fails to load.
+4. Open **Ask your library** from the notes desk with Ctrl+K or Cmd+K. The active library needs at least one note, attachment or enabled server. Check the provider name and logo in the conversation header, the scope and the checked servers before sending.
 5. Press Enter to send or Shift+Enter for a newline. Follow source paths below an answer to open files that the assistant read.
 
 **Codex** also offers **Reasoning effort**. **Default** follows the account’s recommended model and prefers low effort when supported. Unavailable choices fall back to the recommended model or a supported effort.
@@ -187,15 +187,21 @@ The [Vibe browser flow](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles)
 
 **Mistral sign-in** normally survives restarts. Vibe saves credentials in the system credential store and renews them when needed. If restoration fails, check your connection, unlock the credential store and choose **Retry** in **Settings → AI integration**. If the saved session is missing or rejected, choose **Sign in to Mistral** there. Reconnecting keeps your model choice, provider settings, conversation history and unsent question.
 
-**Entire library** is the initial scope. The selected provider (OpenAI or Mistral) receives the question, active note path, up to four recent exchanges with that provider in this library and requested tool results. Older unlabelled exchanges belong to Codex. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
+**Claude** uses [Claude Console sign-in](https://platform.claude.com/docs/en/manage-claude/authentication). Choose the organization and workspace you want to use when prompted. Notolith keeps its own local profile and renews the session when needed. Signing out removes that profile’s credentials and leaves your separate CLI profiles alone. If renewal fails temporarily, choose **Retry**. If the session was revoked, sign in again.
+
+The model list comes from your Claude workspace. **Default** uses the newest active Haiku model. If the workspace has no active Haiku, or your selected model becomes unavailable, choose another model before sending a question.
+
+**Claude Free** does not include API credits. You can keep the free chat plan and use the [same email for Claude Console](https://support.claude.com/en/articles/8987223-can-i-have-a-claude-account-and-a-console-account). Your Console organization needs [API billing or available credits](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage). Signing in and listing models can succeed before you have funded API usage.
+
+**Entire library** is the initial scope. The selected provider (OpenAI, Mistral or Anthropic) receives the question, active note path, up to four recent exchanges with that provider in this library and requested tool results. Older unlabelled exchanges belong to Codex. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
 
 **Current note** requires an active note. It omits prior exchanges and limits local reads to that note. **Checked MCP servers remain available in either scope.** Uncheck any server you want to exclude. The scope and checkboxes belong to the open chat view. Review them again after reopening it.
 
-Each library keeps separate Codex and Mistral conversations. Switching providers shows that provider’s questions, replies, sources and MCP receipts. Switching back or reopening chat restores the conversation. The unsent draft stays with the library.
+Each library keeps separate Codex, Mistral and Claude conversations. Switching providers shows that provider’s questions, replies, sources and MCP receipts. Switching back or reopening chat restores the conversation. The unsent draft stays with the library.
 
 While a question is pending, a spinner appears beside the provider’s name. It stays still if reduced motion is enabled. **Cancel** stops the request and leaves the draft available. Switching libraries, changing the active provider or disabling AI also stops the request.
 
-**Clear chat** names the provider before deleting its conversation in the current library on this device. It preserves the other provider’s history and unsent text. It stops any pending reply and clears the question in progress. A failed clear restores the previous history. **Sign out** disconnects that account across libraries. It leaves the other account, local history and MCP connections in place.
+**Clear chat** names the provider before deleting its conversation in the current library on this device. It preserves other providers’ histories and unsent text. It stops any pending reply and clears the question in progress. A failed clear restores the previous history. **Sign out** disconnects that account across libraries. It leaves other accounts, local history and MCP connections in place.
 
 ## MCP servers
 

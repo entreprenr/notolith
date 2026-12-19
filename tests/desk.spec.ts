@@ -228,25 +228,33 @@ test.beforeEach(async ({ page }) => {
                 else reject(Error('Codex stopped'))
               }
             })
-          if (action === 'account' && parameters.provider === 'Mistral') {
-            const error = sessionStorage.getItem('mistralAccountError')
+          const account = parameters.provider?.toLowerCase()
+          if (action === 'account') {
+            const error = sessionStorage.getItem(account + 'AccountError')
             if (error) throw error
           }
-          if (action === 'login' || action === 'account')
+          if (action === 'login' || action === 'account') {
+            if (parameters.provider === 'Claude') return 'reader@example.org · Team · Notes'
             return parameters.provider === 'Mistral' ? 'cloud@example.org' : 'test@example.org'
+          }
           if (action === 'models') {
             const requested = JSON.parse(sessionStorage.getItem('modelProviders') ?? '[]')
             sessionStorage.setItem('modelProviders', JSON.stringify([...requested, parameters.provider]))
+            const error = sessionStorage.getItem(account + 'ModelsError')
+            if (error) throw error
+            const catalog = sessionStorage.getItem(account + 'Models')
+            if (catalog) return JSON.parse(catalog)
+            if (parameters.provider === 'Claude') {
+              return [
+                { id: 'sonnet', name: 'Claude Sonnet', default: false, vision: true },
+                { id: 'haiku', name: 'Claude Haiku', default: true, vision: true },
+              ]
+            }
             if (parameters.provider === 'Mistral') {
-              const error = sessionStorage.getItem('mistralModelsError')
-              if (error) throw error
-              const catalog = sessionStorage.getItem('mistralModels')
-              return catalog
-                ? JSON.parse(catalog)
-                : [
-                    { id: 'mistral-small-latest', default: true, vision: true },
-                    { id: 'workspace-model', default: false, vision: false },
-                  ]
+              return [
+                { id: 'mistral-small-latest', default: true, vision: true },
+                { id: 'workspace-model', default: false, vision: false },
+              ]
             }
             if (sessionStorage.getItem('modelsFail')) throw Error('Unavailable')
             return [
@@ -279,8 +287,8 @@ test.beforeEach(async ({ page }) => {
             sessionStorage.setItem('selection', JSON.stringify(selection ?? null))
             sessionStorage.setItem('prompt', JSON.stringify(prompt))
             sessionStorage.setItem('selectedServers', JSON.stringify(servers))
-            const error = sessionStorage.getItem('mistralChatError')
-            if (parameters.provider === 'Mistral' && error) throw error
+            const error = sessionStorage.getItem(account + 'ChatError')
+            if (error) throw error
             const calls = JSON.parse(sessionStorage.getItem('toolCalls') ?? '[]')
             for (const call of calls) await parameters.tools.onmessage(call)
             const receipts = JSON.parse(sessionStorage.getItem('mcpResults') ?? '[]')
@@ -2349,6 +2357,115 @@ test('Mistral retries discovery and prompts for a replacement when the workspace
     .toBe(true)
 })
 
+test('Claude signs in, restores its model and respects the library provider and logo', async ({
+  page,
+}) => {
+  const settings = async () => {
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'AI integration' }).click()
+  }
+  const claude = page.getByRole('group', { name: 'Claude', exact: true })
+  const model = claude.getByRole('combobox', { name: 'Model' })
+  const login = claude.getByRole('button', { name: 'Sign in to Claude' })
+  const library = page.getByRole('group', { name: 'Notes', exact: true })
+  const provider = page.getByRole('combobox', { name: 'Default provider' })
+  const ask = page.getByRole('button', { name: 'Ask your library' })
+  await settings()
+  for (const name of ['Codex', 'Mistral', 'Claude']) {
+    const logo = page.getByRole('group', { name, exact: true }).locator('.aiAccount .providerLogo')
+    await expect(logo).toBeVisible()
+    await expect(logo).toHaveAttribute('data-provider', name)
+    await expect(logo).toHaveCSS(
+      name === 'Codex' ? 'mask-image' : 'background-image',
+      /providers\/.*svg/,
+    )
+  }
+  await provider.click()
+  await expect(page.locator('.dropdownOptions .providerLogo')).toHaveCount(3)
+  await page.getByRole('listbox').getByRole('option', { name: 'Claude' }).click()
+  await expect(library.locator('.providerLogo')).toHaveAttribute('data-provider', 'Claude')
+  await library.getByRole('checkbox').check()
+  await library.getByRole('combobox').selectOption('Mistral')
+  await expect(library.locator('.providerLogo')).toHaveAttribute('data-provider', 'Mistral')
+  await page.evaluate(() => sessionStorage.setItem('pause', 'login'))
+  await login.click()
+  await expect(claude.getByRole('status')).toBeVisible()
+  await claude.getByRole('button', { name: 'Cancel' }).click()
+  await page.evaluate(() => sessionStorage.removeItem('pause'))
+  await login.click()
+  await expect(claude).toContainText('reader@example.org · Team · Notes')
+  await expect(model.locator('option')).toHaveText([
+    'Default · Claude Haiku',
+    'Claude Sonnet',
+    'Claude Haiku',
+  ])
+  await model.selectOption('sonnet')
+  await expect(claude.getByRole('combobox')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(ask).toHaveCount(0)
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value))
+    .toMatchObject({
+      claude: true,
+      general: { provider: 'Claude', claudeModel: 'sonnet', mistralModel: '', model: '' },
+    })
+  await page.reload()
+  await settings()
+  await expect(provider).toHaveValue('Claude')
+  await expect(model).toHaveValue('sonnet')
+  await expect(library.getByRole('combobox')).toHaveValue('Mistral')
+  await library.getByRole('combobox').selectOption('')
+  await page.keyboard.press('Escape')
+  await ask.click()
+  const message = page.getByLabel('Message', { exact: true })
+  await page.evaluate(() => sessionStorage.setItem('pause', 'ask'))
+  await message.fill('Claude question')
+  await message.press('Enter')
+  await expect(page.locator('.chat').getByRole('status')).toHaveText('Asking Claude…')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(message).toHaveValue('Claude question')
+  await page.evaluate(() => sessionStorage.removeItem('pause'))
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toHaveCount(1)
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('selection')!))).toEqual({
+    model: 'sonnet',
+  })
+  expect(await page.evaluate(() => sessionStorage.getItem('provider'))).toBe('Claude')
+})
+
+test('Claude distinguishes API billing errors from a rejected session and preserves the draft', async ({
+  page,
+}) => {
+  const billing = 'Check your Claude API credits and spending limits in Claude Console.'
+  const expired = 'Your Claude session is no longer valid. Sign in again in AI integration.'
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.getByRole('combobox', { name: 'Default provider' }).selectOption('Claude')
+  const login = page.getByRole('button', { name: 'Sign in to Claude' })
+  await login.click()
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('Keep my draft')
+  for (const error of [billing, expired]) {
+    await page.evaluate((error) => sessionStorage.setItem('claudeChatError', error), error)
+    await message.press('Enter')
+    await expect(page.getByText(error)).toBeVisible()
+  }
+  await expect(page.getByRole('button', { name: 'Ask your library' })).toHaveCount(0)
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await expect(login).toBeEnabled()
+  await login.click()
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  await expect(message).toHaveValue('Keep my draft')
+  await expect(page.getByRole('log')).toBeEmpty()
+})
+
 const expiredMistral = 'Your Mistral session is no longer valid. Sign in again in AI integration.'
 
 test('Mistral retries a temporary startup failure with the saved session', async ({ page }) => {
@@ -2538,6 +2655,14 @@ test('AI settings retry model discovery and fit narrow windows', async ({ page }
   const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
   await mistral.getByRole('combobox', { name: 'Modell' }).selectOption('workspace-model')
   await expect(mistral).toContainText('keine Bilder')
+  await page.getByRole('button', { name: 'Bei Claude anmelden' }).click()
+  const claude = page.getByRole('group', { name: 'Claude', exact: true })
+  await expect(claude).toContainText('kein API-Guthaben')
+  await expect(claude.getByRole('combobox', { name: 'Modell' })).toHaveValue('')
+  await expect(claude.locator('.providerLogo')).toBeVisible()
+  expect(
+    await page.locator('#prefContent').evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true)
 })
 
 test('model dropdowns support type-ahead, Tab and outside clicks', async ({ page }) => {
@@ -2654,7 +2779,7 @@ test('assistant requires both a connection and per-library permission', async ({
   await expect(page.locator('.reply')).toHaveCount(0)
 })
 
-for (const provider of ['Codex', 'Mistral']) {
+for (const provider of ['Codex', 'Mistral', 'Claude']) {
   test(`${provider} reads nested notes and PDF pages on demand and respects current-note scope`, async ({
     page,
   }) => {
@@ -2682,12 +2807,13 @@ for (const provider of ['Codex', 'Mistral']) {
     await page.getByRole('tab', { name: 'AI integration' }).click()
     await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
     await page.getByRole('combobox', { name: 'Default provider' }).selectOption(provider)
-    const name = provider === 'Codex' ? 'Sign in to ChatGPT' : 'Sign in to Mistral'
+    const name = provider === 'Codex' ? 'Sign in to ChatGPT' : 'Sign in to ' + provider
     await page.getByRole('button', { name }).click()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
     await page.keyboard.press('Escape')
     const ask = page.getByRole('button', { name: 'Ask your library' })
     await ask.click()
+    await expect(page.locator('.sheetBar .providerLogo')).toHaveAttribute('data-provider', provider)
     const message = page.getByLabel('Message', { exact: true })
     await message.fill('What is planned?')
     await message.press('Enter')
@@ -3110,7 +3236,7 @@ test('MCP connections validate endpoints, reject empty discovery and support can
   await expect(settings.getByRole('button', { name: 'Disconnect' })).toHaveCount(0)
 })
 
-test('switching and clearing chats isolates both providers across restarts', async ({ page }) => {
+test('switching and clearing chats isolates all providers across restarts', async ({ page }) => {
   await openSavedChat(page)
   const log = page.getByRole('log')
   const clear = page.locator('.sheetBar').getByRole('button', { name: 'Clear chat' })
@@ -3118,7 +3244,7 @@ test('switching and clearing chats isolates both providers across restarts', asy
   async function switchProvider(provider: string) {
     await pressShortcut(page, 'settings')
     await page.getByRole('tab', { name: 'AI integration' }).click()
-    const login = page.getByRole('button', { name: 'Sign in to Mistral' })
+    const login = page.getByRole('button', { name: 'Sign in to ' + provider })
     if (await login.isVisible()) await login.click()
     await page.getByRole('combobox', { name: 'Default provider' }).selectOption(provider)
     await page.keyboard.press('Escape')
@@ -3138,6 +3264,12 @@ test('switching and clearing chats isolates both providers across restarts', asy
   await message.fill('Mistral question')
   await message.press('Enter')
   await expect(log).toContainText('Mistral question')
+  await switchProvider('Claude')
+  await expect(log).toBeEmpty()
+  await message.fill('Claude question')
+  await message.press('Enter')
+  await expect(log).toContainText('Claude question')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('prompt')!).history)).toEqual([])
   await switchProvider('Codex')
   await expect(log).toContainText('Answer for /Notes')
   await expect(log).not.toContainText('Mistral question')
@@ -3157,6 +3289,9 @@ test('switching and clearing chats isolates both providers across restarts', asy
   await switchProvider('Codex')
   await expect(log.locator('.question')).toHaveText(['Question', 'Codex follow-up'])
   await clearProvider('Codex')
+  await switchProvider('Claude')
+  await expect(log.locator('.question')).toHaveText(['Claude question'])
+  await clearProvider('Claude')
   await switchProvider('Mistral')
   await expect(log.locator('.question')).toHaveText(['New Mistral question'])
 })

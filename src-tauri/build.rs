@@ -50,18 +50,26 @@ fn copy_linux_runtime(binary: &Path, name: &str) {
     fs::copy(binary, directory.join(name)).unwrap();
 }
 
-fn stage_vibe() {
-    println!("cargo:rerun-if-changed=../scripts/stage-vibe.mjs");
-    println!("cargo:rerun-if-changed=target/sidecars/vibe.zip");
+fn stage_client(name: &str) {
+    let script = format!("../scripts/stage-{name}.mjs");
+    println!("cargo:rerun-if-changed={script}");
     let status = std::process::Command::new("node")
-        .arg("../scripts/stage-vibe.mjs")
+        .arg(script)
         .status()
-        .expect("Install Node.js to stage the Mistral Vibe app server");
-    assert!(status.success(), "Failed to stage Mistral Vibe");
+        .expect("Install Node.js to stage the assistant clients");
+    assert!(status.success(), "Failed to stage {name}");
 }
 
 fn main() {
-    stage_vibe();
+    println!("cargo:rerun-if-changed=../scripts/stage-archive.mjs");
+    println!("cargo:rerun-if-changed=target/sidecars/vibe.zip");
+    stage_client("vibe");
+    stage_client("ant");
+    if env::var("CARGO_CFG_TARGET_OS").unwrap() == "linux" {
+        let ant = Path::new("target/sidecars/ant");
+        println!("cargo:rerun-if-changed={}", ant.display());
+        copy_linux_runtime(ant, "ant");
+    }
     stage_codex();
     tauri_build::build()
 }

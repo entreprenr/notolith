@@ -43,7 +43,7 @@ build_frontend() {
 
 bundle_inputs() {
     local file
-    local inputs=(src-tauri/target/sidecars/{codex,codex-code-mode-host,vibe.zip} src-tauri/licenses src-tauri/tauri*.conf.json src-tauri/icons src-tauri/Cargo.toml package.json pnpm-lock.yaml scripts/appimage*)
+    local inputs=(src-tauri/target/sidecars/{ant,codex,codex-code-mode-host,vibe.zip} src-tauri/licenses src-tauri/tauri*.conf.json src-tauri/icons src-tauri/Cargo.toml package.json pnpm-lock.yaml scripts/appimage*)
     for file in /var/lib/dpkg/status /etc/ld.so.cache; do
         if [[ -f "$file" ]]; then inputs+=("$file"); fi
     done
@@ -83,7 +83,7 @@ build_appimage() {
     fi
     bundle_appimage
     local runtime="$output/Notolith.AppDir/usr/share/notolith" executable
-    for executable in codex codex-code-mode-host; do
+    for executable in ant codex codex-code-mode-host; do
         if [[ ! -x "$runtime/$executable" ]] || ! cmp -s "src-tauri/target/sidecars/$executable" "$runtime/$executable"; then
             echo "The packaged $executable is missing or modified" >&2
             exit 1

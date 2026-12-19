@@ -201,7 +201,7 @@ pub(super) fn account(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assistant::{Assistant, Provider};
+    use crate::assistant::{AppServer, Assistant};
 
     #[test]
     fn bundled_server_handles_oidc_without_system_vibe_or_python() {
@@ -215,7 +215,7 @@ mod tests {
             .env("VIBE_TOKEN_STORE", "memory")
             .env("VIBE_TEST_DISABLE_KEYRING", "1");
         let assistant = Assistant::default();
-        let mut session = Session::spawn(command, &assistant, Provider::Mistral).unwrap();
+        let mut session = Session::spawn(command, &assistant, AppServer::Vibe).unwrap();
         session.initialize().unwrap();
         assert_eq!(
             account(&mut session, "account", |_| panic!()).unwrap_err(),
@@ -230,8 +230,7 @@ mod tests {
     #[test]
     fn interrupt_waits_for_the_pending_credential_exchange_before_cleanup() {
         let assistant = Assistant::default();
-        let mut session =
-            Session::spawn(Command::new("cat"), &assistant, Provider::Mistral).unwrap();
+        let mut session = Session::spawn(Command::new("cat"), &assistant, AppServer::Vibe).unwrap();
         let (reply, responses) = std::sync::mpsc::channel();
         let requests = std::mem::replace(&mut session.output, responses);
         std::thread::scope(|scope| {

@@ -4,6 +4,7 @@
     "linux": {
       "appimage": {
         "files": {
+          "usr/share/notolith/ant": "target/sidecars/ant",
           "usr/share/notolith/codex": "target/sidecars/codex",
           "usr/share/notolith/codex-code-mode-host": "target/sidecars/codex-code-mode-host"
         }

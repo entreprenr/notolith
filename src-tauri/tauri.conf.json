@@ -27,8 +27,8 @@
   },
   "bundle": {
     "active": true,
-    "externalBin": ["target/sidecars/codex", "target/sidecars/codex-code-mode-host"],
-    "resources": ["licenses/codex/*", "target/sidecars/vibe.zip"],
+    "externalBin": ["target/sidecars/codex", "target/sidecars/codex-code-mode-host", "target/sidecars/ant"],
+    "resources": ["licenses/codex/*", "licenses/ant/*", "target/sidecars/vibe.zip"],
     "targets": ["nsis", "dmg", "appimage"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.icns", "icons/icon.ico"]
   },

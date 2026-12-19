@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 
 export function positionDropdown(
@@ -18,7 +18,9 @@ export function positionDropdown(
   list.style.top = (openAbove ? above - list.offsetHeight - 4 : bounds.bottom + 4) + 'px'
 }
 
-export function Dropdown(props: ComponentProps<'select'>) {
+type DropdownProps = ComponentProps<'select'> & { iconFor?: (value: string) => ReactNode }
+
+export function Dropdown({ iconFor, ...props }: DropdownProps) {
   const trigger = useRef<HTMLSelectElement>(null)
   const menu = useRef<HTMLSpanElement>(null)
   const id = useId()
@@ -116,6 +118,7 @@ export function Dropdown(props: ComponentProps<'select'>) {
 
   return (
     <span className="dropdown">
+      {iconFor?.(String(props.value ?? ''))}
       <select
         {...props}
         ref={trigger}
@@ -154,7 +157,10 @@ export function Dropdown(props: ComponentProps<'select'>) {
                 choose(index)
               }}
             >
-              <span>{option.label}</span>
+              <span>
+                {iconFor?.(option.value)}
+                {option.label}
+              </span>
               {option.selected && <Check aria-hidden="true" />}
             </span>
           ))}

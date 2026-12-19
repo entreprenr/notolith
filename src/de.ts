@@ -214,6 +214,39 @@ export const german: Record<string, string> = {
   'Chat uses the Mistral API and may incur charges. Free mode requires pay-as-you-go credits. Signing in or out can also affect Vibe on this device.':
     'Der Chat nutzt die Mistral-API und kann Kosten verursachen. Im kostenlosen Tarif ist dafür Prepaid-Guthaben erforderlich. Die An- und Abmeldung kann sich auch auf Vibe auf diesem Gerät auswirken.',
   'Sign in to Mistral': 'Bei Mistral anmelden',
+  'Sign in to Claude': 'Bei Claude anmelden',
+  'Sign in with Claude Console. Claude Free does not include API credits. API usage may incur charges.':
+    'Melde dich über die Claude Console an. Claude Free enthält kein API-Guthaben. Die API-Nutzung kann Kosten verursachen.',
+  'Asking Claude…': 'Claude wird gefragt…',
+  'Could not start the bundled Anthropic client':
+    'Der mitgelieferte Anthropic-Client konnte nicht gestartet werden',
+  'Could not access the Claude sign-in profile': 'Kein Zugriff auf das Claude-Anmeldeprofil',
+  'Claude sign-in failed': 'Anmeldung bei Claude fehlgeschlagen',
+  'Could not reach Claude Console. Check your connection and try again.':
+    'Claude Console ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
+  'Your Claude session is no longer valid. Sign in again in AI integration.':
+    'Deine Claude-Sitzung ist nicht mehr gültig. Melde dich unter KI-Integration erneut an.',
+  'Invalid response from Claude': 'Ungültige Antwort von Claude',
+  'This Claude model is unavailable. Choose a model in AI integration.':
+    'Dieses Claude-Modell ist nicht verfügbar. Wähle unter KI-Integration ein anderes Modell aus.',
+  'Check your Claude API credits and spending limits in Claude Console.':
+    'Prüfe dein API-Guthaben und deine Ausgabenlimits in der Claude Console.',
+  'Claude timed out': 'Zeitüberschreitung bei Claude',
+  'No Claude models are available in this workspace.':
+    'In diesem Arbeitsbereich sind keine Claude-Modelle verfügbar.',
+  'Choose a Claude model in AI integration.': 'Wähle unter KI-Integration ein Claude-Modell aus.',
+  'Claude reached its token limit. Try a narrower question.':
+    'Claude hat das Tokenlimit erreicht. Grenze deine Frage weiter ein.',
+  'Claude declined this request.': 'Claude hat diese Anfrage abgelehnt.',
+  'Claude denied access. Check your workspace and model permissions.':
+    'Claude hat den Zugriff verweigert. Prüfe deine Berechtigungen für den Arbeitsbereich und das Modell.',
+  'Claude rate or spending limit reached. Check Claude Console or try again later.':
+    'Anfrage- oder Ausgabenlimit für Claude erreicht. Prüfe die Claude Console oder versuche es später erneut.',
+  'This request is too large for Claude. Try a narrower question.':
+    'Diese Anfrage ist zu groß für Claude. Grenze deine Frage weiter ein.',
+  'Claude request failed': 'Anfrage an Claude fehlgeschlagen',
+  'Claude returned no answer': 'Claude hat keine Antwort geliefert',
+  'Claude reached the tool call limit': 'Claude hat das Limit für Werkzeugaufrufe erreicht',
   'Asking Mistral…': 'Mistral wird gefragt…',
   'Mistral returned no answer': 'Mistral hat keine Antwort geliefert',
   'Mistral timed out': 'Zeitüberschreitung bei Mistral',

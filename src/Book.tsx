@@ -35,7 +35,7 @@ import {
   useDesk,
 } from './store'
 import { jump, renderMarkdown } from './markdown'
-import { Chat, useConversation } from './assistant'
+import { Chat, providerLogo, useConversation } from './assistant'
 
 export function TagInput({
   existing,
@@ -490,6 +490,7 @@ export function Sheet({ note }: { note?: Note }) {
         />
       </svg>
       <div className="sheetBar">
+        {!note && providerLogo(conversation.provider)}
         {note ? t('Read-only') : t('Conversation') + ' · ' + conversation.provider}
         {!note && (
           <button

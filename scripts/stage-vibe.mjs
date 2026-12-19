@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { stageArchive } from './stage-archive.mjs'
 
 const version = '3.2.7'
 const digests = {
@@ -14,20 +13,7 @@ const platform = process.env.CARGO_CFG_TARGET_OS
 const target = (platform === 'macos' ? 'darwin' : platform) + '-' + process.env.CARGO_CFG_TARGET_ARCH
 const expected = digests[target]
 if (!expected) throw Error('Unsupported Vibe target ' + target)
-const directory = 'target/sidecars'
-const path = directory + '/vibe.zip'
-const matches = (bytes) => createHash('sha256').update(bytes).digest('hex') === expected
-
-if (!existsSync(path) || !matches(readFileSync(path))) {
-  const file = `vibe-app-server-${target}-${version}.zip`
-  const url = `https://github.com/mistralai/mistral-vibe/releases/download/v${version}/${file}`
-  const response = await fetch(url)
-  if (!response.ok) throw Error(`Could not download ${url} (HTTP ${response.status})`)
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (!matches(bytes)) throw Error('Unexpected checksum for ' + file)
-  mkdirSync(directory, { recursive: true })
-  const temporary = path + '.' + process.pid
-  writeFileSync(temporary, bytes)
-  renameSync(temporary, path)
-}
+const file = `vibe-app-server-${target}-${version}.zip`
+const url = `https://github.com/mistralai/mistral-vibe/releases/download/v${version}/${file}`
+await stageArchive('target/sidecars/vibe.zip', url, expected)
 console.log('cargo:rustc-env=VIBE_SHA256=' + expected)

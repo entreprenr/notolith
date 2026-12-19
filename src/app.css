@@ -580,6 +580,45 @@ footer .ask {
   }
 }
 
+.providerLogo {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  vertical-align: middle;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+.providerLogo[data-provider='Codex'] {
+  background-color: currentColor;
+  -webkit-mask: url('/providers/codex.svg') center / contain no-repeat;
+  mask: url('/providers/codex.svg') center / contain no-repeat;
+}
+.providerLogo[data-provider='Mistral'] {
+  background-image: url('/providers/mistral.svg');
+}
+.providerLogo[data-provider='Claude'] {
+  background-image: url('/providers/claude.svg');
+}
+.aiAccount strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dropdown .providerLogo {
+  width: 16px;
+  height: 16px;
+  margin-right: 7px;
+}
+.dropdown > .providerLogo {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+#prefContent .dropdown .providerLogo + select {
+  padding-left: 33px;
+}
 .aiSettings {
   container-type: inline-size;
 }
@@ -617,7 +656,7 @@ footer .ask {
   gap: 4px 10px;
 }
 #prefContent .aiLibrary .dropdown {
-  max-width: 182px;
+  max-width: 200px;
 }
 #prefContent .aiSettings .dropdown,
 #prefContent .aiSettings select {
@@ -639,7 +678,7 @@ footer .ask {
   }
   #prefContent .aiLibrary .dropdown {
     flex: 1;
-    min-width: 154px;
+    min-width: 178px;
   }
   .aiSettings .aiChoice {
     grid-template-columns: 1fr;

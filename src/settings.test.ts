@@ -157,7 +157,7 @@ it('keeps rapid earmark moves and the home pin through a failed settings save', 
   expect(settings.value.preferences[root]).toMatchObject({ marks: order, home: 'Z.md' })
 })
 
-it('loads Codex-only settings without enabling Mistral or overriding a library', async () => {
+it('loads Codex-only settings without enabling new accounts or overriding a library', async () => {
   const value = {
     general: { model: 'main', effort: 'high' },
     preferences: { '/Archive': { ai: true }, '/Other': { ai: false, provider: 'Codex' } },
@@ -172,13 +172,16 @@ it('loads Codex-only settings without enabling Mistral or overriding a library',
   expect(settings.value).toMatchObject({
     codex: true,
     mistral: false,
-    general: { provider: 'Codex', model: 'main', effort: 'high', mistralModel: '' },
+    claude: false,
+    general: { provider: 'Codex', model: 'main', effort: 'high', mistralModel: '', claudeModel: '' },
     preferences: { '/Archive': { ai: true, provider: '' }, '/Other': { ai: false, provider: 'Codex' } },
   })
 })
 
 it.each([
   { mistral: 'true' },
+  { claude: 'true' },
+  { general: { claudeModel: 1 } },
   { general: { mistralModel: false } },
   { general: { provider: 'unknown' } },
   { preferences: { '/Notes': { provider: 'unknown' } } },

@@ -31,7 +31,35 @@ import { openFile, renderAnswer } from './markdown'
 
 type ChatResult = { answer: string; calls: (Omit<McpCall, 'server'> & { url: string })[] }
 
-const reconnectMistral = 'Your Mistral session is no longer valid. Sign in again in AI integration.'
+const providerSettings = {
+  Codex: {
+    account: 'codex',
+    model: 'model',
+    signIn: 'Sign in to ChatGPT',
+    reconnect: '',
+    billing: '',
+  },
+  Mistral: {
+    account: 'mistral',
+    model: 'mistralModel',
+    signIn: 'Sign in to Mistral',
+    reconnect: 'Your Mistral session is no longer valid. Sign in again in AI integration.',
+    billing:
+      'Chat uses the Mistral API and may incur charges. Free mode requires pay-as-you-go credits. Signing in or out can also affect Vibe on this device.',
+  },
+  Claude: {
+    account: 'claude',
+    model: 'claudeModel',
+    signIn: 'Sign in to Claude',
+    reconnect: 'Your Claude session is no longer valid. Sign in again in AI integration.',
+    billing:
+      'Sign in with Claude Console. Claude Free does not include API credits. API usage may incur charges.',
+  },
+} as const
+
+export function providerLogo(provider: string) {
+  return <span aria-hidden="true" className="providerLogo" data-provider={provider} />
+}
 
 let generation = 0
 function permission() {
@@ -73,13 +101,15 @@ async function request<T = string>(
   })
   patch({ assistantAction: action === 'login' || scoped ? action + ':' + provider : action })
   try {
-    const { model, effort, mistralModel } = state().general
-    const selection = provider === 'Codex' ? { model, effort } : { model: mistralModel }
+    const { general } = state()
+    const model = general[providerSettings[provider].model]
+    const selection = provider === 'Codex' ? { model, effort: general.effort } : { model }
     const question = scoped ? { servers, prompt, root, selection } : undefined
     return await invoke<T>('provider', { provider, action, question, tools })
   } catch (error) {
-    if (token === generation && provider === 'Mistral' && error === reconnectMistral) {
-      saveAccount(provider, '', reconnectMistral)
+    const { reconnect } = providerSettings[provider]
+    if (token === generation && reconnect && error === reconnect) {
+      saveAccount(provider, '', reconnect)
       if (scoped) notice(error)
     }
     throw error
@@ -105,33 +135,32 @@ export function startAssistant() {
   void restoreAccounts()
 }
 
-const accountKeys = { Codex: 'codex', Mistral: 'mistral' } as const
-
-function saveAccount(provider: Provider, account: string, issue = '') {
-  savedSettings.value[accountKeys[provider]] = Boolean(account)
-  savedSettings.changed(notice)
+function updateAccount(provider: Provider, account: string, issue = '') {
   patch({
     accounts: { ...state().accounts, [provider]: account },
-    mistralIssue: provider === 'Mistral' ? issue : state().mistralIssue,
+    accountIssues: { ...state().accountIssues, [provider]: issue },
   })
+}
+
+function saveAccount(provider: Provider, account: string, issue = '') {
+  savedSettings.value[providerSettings[provider].account] = Boolean(account)
+  savedSettings.changed(notice)
+  updateAccount(provider, account, issue)
 }
 
 async function restoreAccount(provider: Provider) {
   try {
     const account = await request(provider, 'account')
-    patch({
-      accounts: { ...state().accounts, [provider]: account },
-      mistralIssue: provider === 'Mistral' ? '' : state().mistralIssue,
-    })
+    updateAccount(provider, account)
   } catch (error) {
-    if (provider === 'Mistral') patch({ mistralIssue: String(error) })
+    if (provider !== 'Codex') updateAccount(provider, '', String(error))
     notice(error)
   }
 }
 
 async function restoreAccounts() {
   for (const provider of providers) {
-    if (savedSettings.value[accountKeys[provider]]) await restoreAccount(provider)
+    if (savedSettings.value[providerSettings[provider].account]) await restoreAccount(provider)
   }
 }
 
@@ -163,7 +192,7 @@ function ModelSettings({ provider }: { provider: Provider }) {
       .catch((reason) => {
         if (token !== generation) return setCatalog('waiting')
         const error =
-          provider === 'Mistral' && typeof reason === 'string' ? reason : 'Could not load models'
+          provider !== 'Codex' && typeof reason === 'string' ? reason : 'Could not load models'
         setCatalog({ error })
       })
   }, [provider, assistantAction, catalog])
@@ -177,7 +206,8 @@ function ModelSettings({ provider }: { provider: Provider }) {
     )
   const { models } = catalog
   const isCodex = provider === 'Codex'
-  const selected = isCodex ? settings.model : settings.mistralModel
+  const modelKey = providerSettings[provider].model
+  const selected = settings[modelKey]
   const recommended = models.find((model) => model.default)
   const chosen = models.find((model) => model.id === selected)
   const unavailable = !isCodex && selected !== '' && !chosen
@@ -186,7 +216,7 @@ function ModelSettings({ provider }: { provider: Provider }) {
     (!selected || chosen) && active?.efforts?.includes(settings.effort) ? settings.effort : ''
 
   function choose(model: string) {
-    if (!isCodex) return general({ mistralModel: model })
+    if (!isCodex) return general({ [modelKey]: model })
     const next = models.find((item) => item.id === model) ?? recommended
     general({ model, effort: next?.efforts?.includes(effort) ? effort : '' })
   }
@@ -243,9 +273,10 @@ function ModelSettings({ provider }: { provider: Provider }) {
 }
 
 function Account({ provider }: { provider: Provider }) {
-  const { assistantAction, accounts, mistralIssue } = useDesk()
+  const { assistantAction, accounts, accountIssues } = useDesk()
+  const { signIn, reconnect, billing } = providerSettings[provider]
   const connected = accounts[provider]
-  const issue = provider === 'Mistral' && !connected ? mistralIssue : ''
+  const issue = accountIssues[provider]
   const [error, setError] = useState('')
   const signingIn = assistantAction === 'login:' + provider
   async function connect() {
@@ -259,12 +290,14 @@ function Account({ provider }: { provider: Provider }) {
       if (token === generation) setError(t(String(error)))
     }
   }
-  const signIn = provider === 'Codex' ? 'Sign in to ChatGPT' : 'Sign in to Mistral'
   return (
     <div role="group" aria-label={provider}>
       <div className="prefRow aiAccount">
         <div className="detail">
-          <strong>{provider}</strong>
+          <strong>
+            {providerLogo(provider)}
+            {provider}
+          </strong>
           {connected && <div className="badge">{connected}</div>}
           {signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>}
         </div>
@@ -280,7 +313,7 @@ function Account({ provider }: { provider: Provider }) {
       {!error && issue && !signingIn && (
         <div role="alert">
           {t(issue)}{' '}
-          {issue !== reconnectMistral && (
+          {issue !== reconnect && (
             <button disabled={!!assistantAction} onClick={() => void restoreAccount(provider)}>
               {t('Retry')}
             </button>
@@ -288,13 +321,7 @@ function Account({ provider }: { provider: Provider }) {
         </div>
       )}
       {connected && <ModelSettings key={connected} provider={provider} />}
-      {provider === 'Mistral' && (
-        <p className="subtext">
-          {t(
-            'Chat uses the Mistral API and may incur charges. Free mode requires pay-as-you-go credits. Signing in or out can also affect Vibe on this device.',
-          )}
-        </p>
-      )}
+      {billing && <p className="subtext">{t(billing)}</p>}
     </div>
   )
 }
@@ -327,6 +354,7 @@ export function Integration() {
             </label>
             <Dropdown
               aria-label={t('AI provider')}
+              iconFor={(value) => providerLogo(value || settings.provider)}
               value={prefs.provider}
               onChange={(event) => preference({ provider: event.target.value as Provider | '' }, path)}
             >
@@ -345,6 +373,7 @@ export function Integration() {
         {t('Default provider')}
         <Dropdown
           value={settings.provider}
+          iconFor={providerLogo}
           onChange={(event) => general({ provider: event.target.value as Provider })}
         >
           {providers.map((provider) => (
@@ -566,7 +595,7 @@ function Answer({ markdown }: { markdown: string }) {
 
 export function Chat({ provider, messages, busy }: ReturnType<typeof useConversation>) {
   const { prefs, root, active } = useDesk()
-  const asking = provider === 'Codex' ? 'Asking Codex…' : 'Asking Mistral…'
+  const asking = 'Asking ' + provider + '…'
   const [all, setAll] = useState(true)
   const [excluded, setExcluded] = useState<string[]>([])
   const servers = prefs.servers.filter((server) => server.enabled)

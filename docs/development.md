@@ -24,6 +24,8 @@ Install JavaScript dependencies **before Cargo tests or builds**. [build.rs](../
 
 The first Cargo build for a target downloads the official [Vibe App Server release](https://github.com/mistralai/mistral-vibe/releases/tag/v3.2.7) from GitHub. [stage-vibe.mjs](../scripts/stage-vibe.mjs) checks its SHA-256 digest and reuses a matching `src-tauri/target/sidecars/vibe.zip`. For offline builds, prepopulate that path with the matching archive. Keep the ZIP intact, including its bundled notices, Python runtime and libraries. The packaged application needs no runtime download.
 
+[stage-ant.mjs](../scripts/stage-ant.mjs) also fetches the target-specific [Anthropic CLI 2.22.0](https://github.com/anthropics/anthropic-cli/releases/tag/v2.22.0). For offline builds, save the matching release archive as `src-tauri/target/sidecars/ant.tar.gz` on Linux or `ant.zip` on macOS and Windows. [stage-archive.mjs](../scripts/stage-archive.mjs) checks the digest before extraction. Native builds use the system `tar` (BSD tar for ZIP files). Cross-compiling a ZIP target on Linux requires `unzip`.
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm tauri dev
@@ -76,7 +78,7 @@ pnpm tauri build --debug --no-bundle
 | `pnpm test` | Vitest tests under `src/` for note, path, link and replacement logic, settings, library tools, module names and Linux packaging scripts |
 | `pnpm e2e` | Playwright drives Chromium with a simulated Tauri IPC bridge, two default in-memory libraries, sample attachments and mock assistant responses. Session storage simulates native JSON files across reloads. |
 | `pnpm build` | TypeScript checks source, tests and root configuration with strict and unused-symbol checks. Vite then builds `dist/`. |
-| `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, bundled Codex, Vibe startup, a loopback Mistral API and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
+| `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, bundled Codex, Vibe startup, a loopback Mistral API, Anthropic CLI sign-in, a loopback Claude API and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
 | `pnpm tauri build --debug --no-bundle` | Compiles an unbundled desktop executable under `src-tauri/target/debug/` with built frontend assets |
 
 Run a narrower set while iterating. The following examples use test name or file filters.
@@ -103,9 +105,11 @@ Playwright simulates the native boundary. Check these flows in a desktop build o
 
 Test each provider with a disposable account and keyring. Select Mistral as default and override one library with Codex. Verify sign-in, cancellation, restart, source links, current-note scope and sign-out. Switch providers during a pending request. Check that the draft survives and previous exchanges stay with their original provider. For Mistral, check that a fresh cache extracts Vibe, the browser opens `auth.mistral.ai`, and a real chat can read a disposable note. Vibe sign-in and sign-out can affect an existing CLI login.
 
-Open AI integration with both accounts connected. Verify that each model list loads once and that the two selections survive a restart. The native Mistral tests use a local server to check the workspace headers on model discovery and the selected ID on every chat request. Cover retired models, text-only results and separate billing and permission failures without spending credits.
+Open AI integration with all three accounts connected. Verify that each model list loads once and that the selections survive a restart. The native Mistral tests use a local server to check the workspace headers on model discovery and the selected ID on every chat request. Cover retired models, text-only results and separate billing and permission failures without spending credits.
 
-Switch providers with chat open. Check that only the active conversation appears, then clear it and verify the other conversation after a restart. With a pending question, check the loading icon, reduced motion and cancellation.
+The [Claude tests](../src-tauri/src/assistant/claude/tests.rs) run the bundled `ant` against local OAuth and Messages endpoints. They cover a wrong callback state, cancellation, renewal, restart, sign-out, model pagination, mixed tool results and billing errors. For a manual check, use a disposable Claude Console workspace. Verify that the browser opens `platform.claude.com`, sign-in survives a restart and signing out leaves a separately installed CLI untouched. Live chat can incur charges.
+
+Switch providers with chat open. Check the logos in the account rows, both provider selectors and the chat header in light and dark mode. Check that only the active conversation appears, then clear it and verify the other conversations after a restart. With a pending question, check the loading icon, reduced motion and cancellation.
 
 The default Rust suite uses [a random-code stdio server](../tests/mcp-example.py) and [a loopback OAuth fixture](../tests/mcp-oauth.py) on Unix. These cover tool filtering, callback state, credential refresh, revocation and changing permissions without a real account. The separate opt-in test contacts public Frankfurter and Notion endpoints for a conversion and sign-in metadata.
 
@@ -130,6 +134,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 | --- | --- |
 | Blank library picker in a browser | Launch `pnpm tauri dev` for native IPC. Use the Playwright fixture for simulated libraries. |
 | Vite or Playwright cannot start | Free port 1420. Vite uses a strict port and Playwright owns its test server. |
+| Cargo cannot stage ant | Check GitHub release access and the pinned target checksum. Verify that the system archive tool can extract the matching release. |
 | Cargo cannot stage Vibe | Check GitHub release access and the target digest in `scripts/stage-vibe.mjs`. Keep `target/sidecars/vibe.zip` relative to the resource directory in unbundled builds. |
 | Cargo cannot stage Codex | Rerun the frozen pnpm install with optional packages. Check the target CPU and both `codex` and `codex-code-mode-host` in `src-tauri/target/sidecars/`. Unbundled builds need both executables beside Notolith. |
 | pnpm warns about `core-js` | Only `esbuild` is allowed to run install scripts. The project ignores the `core-js` funding script. For a stale warning after an upgrade, move `node_modules` aside and repeat the frozen install. |
@@ -137,6 +142,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 | A note is missing or autosave pauses | Check the registered root, extension, hidden ancestors, symlinks, UTF-8, YAML and file permissions. Compare disk contents with the saved base and draft before [resolving a conflict](behavior.md#autosave-and-conflicts). |
 | Search appears stale | Check the active root and scan errors. Reopen the library. With the app closed, move the affected SQLite cache aside to test a clean rebuild. |
 | Chat or a server is unavailable | Verify the active library’s AI permission, account, model discovery, unlocked credential store and tool annotations. Inspect the MCP receipt and reconnect if requested. |
+| Claude signs in but chat fails | Check the selected workspace and its [API credits and spending limits](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage). See [Claude API errors](https://platform.claude.com/docs/en/api/errors) for permission, billing and rate limit failures. |
 | Mistral signs in but chat fails | Check [Mistral API access](behavior.md#ask-your-library). HTTP 402 with code 2314 indicates no API budget. HTTP 403 indicates a permission or activation issue. Changing models cannot add API credits. |
 | Mistral session fails to restore | With a disposable keyring and local OAuth issuer, test short-lived credentials, renewal and another restart. A temporary outage should allow **Retry** with the saved session. An invalid grant or missing session should offer sign-in directly. Check that cancelling model discovery during renewal lets Vibe save the replacement before exiting. |
 
@@ -159,7 +165,7 @@ Use **Install AppImage** in IntelliJ IDEA or [scripts/appimage.sh](../scripts/ap
 
 The script checks dependencies and runs Cargo with incremental release compilation. TypeScript uses an incremental cache. Input and output fingerprints allow reuse of the frontend and image. Identical installations skip copying. Move `src-tauri/target/appimage-cache/` aside to force frontend and packaging work. When adding build inputs, review both fingerprint lists. The [Debian package lookup helper](../scripts/appimage-tools/dpkg-query) caches library ownership queries and delegates other requests to the system tool.
 
-The script verifies the packaged Codex binaries and Vibe archive against the staged copies in `target/sidecars/`. When changing packaging, check both executables under `Notolith.AppDir/usr/share/notolith/` and exercise a real library read with the bundled helper and no system Codex on `PATH`.
+The script verifies the packaged Codex binaries, Anthropic CLI and Vibe archive against the staged copies in `target/sidecars/`. When changing packaging, check all three executables under `Notolith.AppDir/usr/share/notolith/` and exercise a real library read with the bundled helper and no system Codex on `PATH`.
 
 Launch the installed file once. For example, version `0.1.0` installs as `~/Applications/Notolith/Notolith-0.1.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
 
@@ -189,4 +195,4 @@ Keep private signing material outside the repository. The updater uses the lates
 
 ## Licensing and credits
 
-Notolith is distributed under [GPL v3](../LICENSE). Retain the [Codex license and notice](../src-tauri/licenses/codex/) and the [Cormorant Garamond and Lora font notices](../public/FONT-LICENSES.txt). The binding artwork, typography and base styles come from the supplied design study.
+Notolith is distributed under [GPL v3](../LICENSE). Retain the [Codex license and notice](../src-tauri/licenses/codex/), the [Anthropic CLI licenses](../src-tauri/licenses/ant/) and the [Cormorant Garamond and Lora font notices](../public/FONT-LICENSES.txt). The [local provider logos](../public/providers/) are from [Lobe Icons](https://github.com/lobehub/lobe-icons/tree/c71762f85b4eb965f369de91a1063cd5cebbd623/packages/static-svg/icons) under the [MIT license](../public/providers/LICENSE.txt). Codex uses the OpenAI knot (`openai.svg`), and the other two icons use `mistral-color.svg` and `claude-color.svg`. The binding artwork, typography and base styles come from the supplied design study.

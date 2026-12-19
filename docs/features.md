@@ -49,11 +49,11 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Optional assistant
 
-- [Sign in to ChatGPT or Mistral](behavior.md#ask-your-library) in your browser. Desktop packages include both clients.
+- [Sign in to ChatGPT, Mistral or Claude Console](behavior.md#ask-your-library) in your browser. Desktop packages include all three clients.
 - Choose a default provider, override it per library and enable AI separately for each library.
-- Pick a model from each connected account and set the reasoning effort for Codex. Mistral chat requires API access.
+- Pick a model from each connected account and set the reasoning effort for Codex. Mistral and Claude chat require API access.
 - Ask about the current note or the whole library. Provide on-demand read access to note text, paths, text attachments, images and PDF pages. Open source files from answers.
-- Keep separate Codex and Mistral conversations in each library. Read Markdown answers, cancel a request or clear the active conversation.
+- Keep separate conversations for each provider in each library. Read Markdown answers, cancel a request or clear the active conversation.
 - [Connect Model Context Protocol (MCP) servers](behavior.md#mcp-servers) over Streamable HTTP or trusted local executables. Use the Frankfurter preset, browser authorization, credential refresh and disconnect or removal.
 - Include or exclude connected servers in chat. Inspect tool names, status and result previews for automatic calls to tools advertised as read-only.
 
