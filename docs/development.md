@@ -138,6 +138,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 | Search appears stale | Check the active root and scan errors. Reopen the library. With the app closed, move the affected SQLite cache aside to test a clean rebuild. |
 | Chat or a server is unavailable | Verify the active library’s AI permission, account, model discovery, unlocked credential store and tool annotations. Inspect the MCP receipt and reconnect if requested. |
 | Mistral signs in but chat fails | Check [Mistral API access](behavior.md#ask-your-library). HTTP 402 with code 2314 indicates no API budget. HTTP 403 indicates a permission or activation issue. Changing models cannot add API credits. |
+| Mistral session fails to restore | With a disposable keyring and local OAuth issuer, test short-lived credentials, renewal and another restart. A temporary outage should allow **Retry** with the saved session. An invalid grant or missing session should offer sign-in directly. Check that cancelling model discovery during renewal lets Vibe save the replacement before exiting. |
 
 Use the terminal running Tauri for native build errors and launcher diagnostics. For UI problems, inspect the development webview console and follow the command through the [component map](architecture.md#ui-map). A Rust failure can be narrowed with `RUST_BACKTRACE=1 cargo test --locked --manifest-path src-tauri/Cargo.toml -- --nocapture` in a POSIX shell.
 

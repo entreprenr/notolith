@@ -36,11 +36,20 @@ struct Access {
 #[derive(Default)]
 pub struct Assistant {
     child: Mutex<Option<Child>>,
+    credential_update: Mutex<()>,
     pending: Mutex<Option<PendingTool>>,
     enabled: Mutex<Access>,
     request: tokio::sync::Mutex<()>,
 }
 impl Assistant {
+    fn interrupt(&self) {
+        // Vibe can rotate a single-use refresh token. Let it save the replacement
+        // before the request's normal cleanup stops the process.
+        if let Ok(_guard) = self.credential_update.try_lock() {
+            self.stop()
+        }
+    }
+
     fn stop(&self) {
         self.pending.lock().unwrap().take();
         if let Some(mut child) = self.child.lock().unwrap().take() {
@@ -69,7 +78,7 @@ pub fn permission(
         chat,
         cancellation: CancellationToken::new(),
     };
-    assistant.stop()
+    assistant.interrupt()
 }
 
 #[tauri::command]
@@ -108,13 +117,14 @@ pub fn tool_result(assistant: State<'_, Assistant>, call_id: String, result: Val
     }
 }
 
-struct Session {
+struct Session<'a> {
     provider: Provider,
+    credential_update: &'a Mutex<()>,
     input: ChildStdin,
     output: mpsc::Receiver<Value>,
     sequence: u64,
 }
-impl Session {
+impl<'a> Session<'a> {
     fn bundled_command(app: &AppHandle) -> Result<Command> {
         let home = storage(app)?.join("codex");
         let executable = std::env::current_exe().map_err(message)?;
@@ -171,7 +181,7 @@ impl Session {
         Ok(command)
     }
 
-    fn spawn(mut command: Command, assistant: &Assistant, provider: Provider) -> Result<Self> {
+    fn spawn(mut command: Command, assistant: &'a Assistant, provider: Provider) -> Result<Self> {
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -196,6 +206,7 @@ impl Session {
         });
         Ok(Self {
             provider,
+            credential_update: &assistant.credential_update,
             input,
             output,
             sequence: 0,

@@ -31,6 +31,8 @@ import { openFile, renderAnswer } from './markdown'
 
 type ChatResult = { answer: string; calls: (Omit<McpCall, 'server'> & { url: string })[] }
 
+const reconnectMistral = 'Your Mistral session is no longer valid. Sign in again in AI integration.'
+
 let generation = 0
 function permission() {
   generation++
@@ -75,6 +77,12 @@ async function request<T = string>(
     const selection = provider === 'Codex' ? { model, effort } : { model: mistralModel }
     const question = scoped ? { servers, prompt, root, selection } : undefined
     return await invoke<T>('provider', { provider, action, question, tools })
+  } catch (error) {
+    if (token === generation && provider === 'Mistral' && error === reconnectMistral) {
+      saveAccount(provider, '', reconnectMistral)
+      if (scoped) notice(error)
+    }
+    throw error
   } finally {
     patch({ assistantAction: '' })
   }
@@ -99,15 +107,31 @@ export function startAssistant() {
 
 const accountKeys = { Codex: 'codex', Mistral: 'mistral' } as const
 
+function saveAccount(provider: Provider, account: string, issue = '') {
+  savedSettings.value[accountKeys[provider]] = Boolean(account)
+  savedSettings.changed(notice)
+  patch({
+    accounts: { ...state().accounts, [provider]: account },
+    mistralIssue: provider === 'Mistral' ? issue : state().mistralIssue,
+  })
+}
+
+async function restoreAccount(provider: Provider) {
+  try {
+    const account = await request(provider, 'account')
+    patch({
+      accounts: { ...state().accounts, [provider]: account },
+      mistralIssue: provider === 'Mistral' ? '' : state().mistralIssue,
+    })
+  } catch (error) {
+    if (provider === 'Mistral') patch({ mistralIssue: String(error) })
+    notice(error)
+  }
+}
+
 async function restoreAccounts() {
   for (const provider of providers) {
-    if (!savedSettings.value[accountKeys[provider]]) continue
-    try {
-      const account = await request(provider, 'account')
-      patch({ accounts: { ...state().accounts, [provider]: account } })
-    } catch (error) {
-      notice(error)
-    }
+    if (savedSettings.value[accountKeys[provider]]) await restoreAccount(provider)
   }
 }
 
@@ -219,8 +243,9 @@ function ModelSettings({ provider }: { provider: Provider }) {
 }
 
 function Account({ provider }: { provider: Provider }) {
-  const { assistantAction, accounts } = useDesk()
+  const { assistantAction, accounts, mistralIssue } = useDesk()
   const connected = accounts[provider]
+  const issue = provider === 'Mistral' && !connected ? mistralIssue : ''
   const [error, setError] = useState('')
   const signingIn = assistantAction === 'login:' + provider
   async function connect() {
@@ -229,9 +254,7 @@ function Account({ provider }: { provider: Provider }) {
     try {
       const account = await request(provider, connected ? 'logout' : 'login')
       if (token !== generation && !connected) return
-      savedSettings.value[accountKeys[provider]] = Boolean(account)
-      savedSettings.changed(notice)
-      patch({ accounts: { ...state().accounts, [provider]: account } })
+      saveAccount(provider, account)
     } catch (error) {
       if (token === generation) setError(t(String(error)))
     }
@@ -254,6 +277,16 @@ function Account({ provider }: { provider: Provider }) {
         </button>
       </div>
       {error && <div role="alert">{error}</div>}
+      {!error && issue && !signingIn && (
+        <div role="alert">
+          {t(issue)}{' '}
+          {issue !== reconnectMistral && (
+            <button disabled={!!assistantAction} onClick={() => void restoreAccount(provider)}>
+              {t('Retry')}
+            </button>
+          )}
+        </div>
+      )}
       {connected && <ModelSettings key={connected} provider={provider} />}
       {provider === 'Mistral' && (
         <p className="subtext">

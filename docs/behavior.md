@@ -185,6 +185,8 @@ Desktop packages include Codex and the Mistral Vibe sign-in client. You need int
 
 The [Vibe browser flow](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles) opens Mistral’s site and uses a temporary local callback. Signing in or out may also change the Vibe session on this device because Vibe can share system credentials across installations.
 
+**Mistral sign-in** normally survives restarts. Vibe saves credentials in the system credential store and renews them when needed. If restoration fails, check your connection, unlock the credential store and choose **Retry** in **Settings → AI integration**. If the saved session is missing or rejected, choose **Sign in to Mistral** there. Reconnecting keeps your model choice, provider settings, conversation history and unsent question.
+
 **Entire library** is the initial scope. The selected provider (OpenAI or Mistral) receives the question, active note path, up to four recent exchanges with that provider in this library and requested tool results. Older unlabelled exchanges belong to Codex. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
 
 **Current note** requires an active note. It omits prior exchanges and limits local reads to that note. **Checked MCP servers remain available in either scope.** Uncheck any server you want to exclude. The scope and checkboxes belong to the open chat view. Review them again after reopening it.

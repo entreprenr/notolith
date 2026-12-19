@@ -91,7 +91,7 @@ Close Notolith before editing JSON or clearing caches. A scan rebuilds a missing
 
 ## Assistant and external access
 
-[assistant.tsx](../src/assistant.tsx) synchronizes the enabled root, signed-in provider selected for chat and allowed server URLs with [assistant.rs](../src-tauri/src/assistant.rs). Each request names a provider. Rust checks it against the library’s active permission before chat and tool calls. A permission change cancels the previous token, stops the child and invalidates late responses in the webview. A request lock prevents overlapping provider and connection requests.
+[assistant.tsx](../src/assistant.tsx) synchronizes the enabled root, signed-in provider selected for chat and allowed server URLs with [assistant.rs](../src-tauri/src/assistant.rs). Each request names a provider. Rust checks it against the library’s active permission before chat and tool calls. A permission change cancels the previous token and invalidates late responses in the webview. If Vibe is resolving authorization headers, cleanup waits for that call to finish so it can save a rotated refresh token before the process stops. A request lock prevents overlapping provider and connection requests.
 
 Each library’s history retains its existing message format. The chat view and prompt use the same provider filter. Older messages without a provider belong to Codex. Clearing a conversation keeps all messages from other providers.
 

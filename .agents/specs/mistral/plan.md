@@ -27,3 +27,11 @@ The loopback API verified model discovery with workspace credentials and the sel
 - [x] Use the selected provider’s history for the visible conversation, recent prompt context and Clear chat. Preserve older Codex exchanges and the library’s unsent draft.
 - [x] Show a provider-specific pending indicator with a reduced-motion style.
 - [x] Verify switching, clearing in both directions, restart, cancellation and failed saves with the desktop fixture.
+
+## Session renewal and recovery
+
+- [x] Reproduce temporary refresh failure, successful renewal across process restarts, and invalid grant followed by missing credentials with the bundled Vibe client and a disposable keyring.
+- [x] Protect credential rotation during cancellation. In the local fixture, interrupting Vibe just after rotation reproduced the rejected renewal on the next request.
+- [x] Offer direct sign-in for missing or rejected credentials and retry for temporary restoration failures. Verify that reconnecting preserves account separation, model choice, history and draft.
+
+The reproduction uses a local issuer. The cause of the reported account’s rejected or missing credentials remains unconfirmed.

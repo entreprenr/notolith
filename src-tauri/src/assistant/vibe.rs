@@ -14,7 +14,9 @@ use tauri::{AppHandle, Manager};
 
 const DIGEST: &str = env!("VIBE_SHA256");
 const START_ERROR: &str = "Could not start bundled Mistral Vibe";
-const AUTH_ERROR: &str = "Could not access Mistral. Check your connection and sign in again.";
+const AUTH_ERROR: &str = "Could not access Mistral. Check your connection and try again.";
+pub(super) const RECONNECT: &str =
+    "Your Mistral session is no longer valid. Sign in again in AI integration.";
 const STORE_ERROR: &str = "Could not access the system credential store";
 const TIMEOUT: &str = "Mistral timed out";
 
@@ -94,13 +96,22 @@ fn call(session: &mut Session, method: &str, params: Value) -> Result<Value> {
             return Ok(result.clone());
         }
         let error = event["error"]["message"].as_str().unwrap_or_default();
-        if error == "OIDC re-login required: no stored credentials" {
-            return Err("Sign-in required".into());
-        }
-        if error.to_ascii_lowercase().contains("keyring") {
-            return Err(STORE_ERROR.into());
-        }
-        return Err(AUTH_ERROR.into());
+        return Err(auth_error(error).into());
+    }
+}
+
+fn auth_error(error: &str) -> &'static str {
+    if error.starts_with("OIDC re-login required:")
+        || error == "OIDC access token rejected; re-login required"
+        || error == "OIDC refresh changed the authenticated identity"
+    {
+        RECONNECT
+    } else if error.to_ascii_lowercase().contains("keyring") {
+        STORE_ERROR
+    } else if error.starts_with("No accessible OIDC workspace found") {
+        mistral::DENIED
+    } else {
+        AUTH_ERROR
     }
 }
 
@@ -164,6 +175,7 @@ fn api_headers(response: &Value) -> Result<HeaderMap> {
 }
 
 pub(super) fn headers(session: &mut Session, url: &str) -> Result<HeaderMap> {
+    let _guard = session.credential_update.lock().map_err(message)?;
     let response = call(session, "setup/oidc-headers", json!({"url":url}))?;
     api_headers(&response)
 }
@@ -182,11 +194,8 @@ pub(super) fn account(
         "account" => {}
         _ => return Err("Invalid action".into()),
     }
-    match headers(session, mistral::IDENTITY) {
-        Ok(headers) => Ok(json!(mistral::identity(headers))),
-        Err(error) if action == "account" && error == "Sign-in required" => Ok(json!("")),
-        Err(error) => Err(error),
-    }
+    let headers = headers(session, mistral::IDENTITY)?;
+    Ok(json!(mistral::identity(headers)?))
 }
 
 #[cfg(test)]
@@ -208,9 +217,63 @@ mod tests {
         let assistant = Assistant::default();
         let mut session = Session::spawn(command, &assistant, Provider::Mistral).unwrap();
         session.initialize().unwrap();
-        assert_eq!(account(&mut session, "account", |_| panic!()).unwrap(), "");
+        assert_eq!(
+            account(&mut session, "account", |_| panic!()).unwrap_err(),
+            RECONNECT
+        );
         assert_eq!(account(&mut session, "logout", |_| panic!()).unwrap(), "");
+        assistant.interrupt();
+        assert!(assistant.child.lock().unwrap().is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn interrupt_waits_for_the_pending_credential_exchange_before_cleanup() {
+        let assistant = Assistant::default();
+        let mut session =
+            Session::spawn(Command::new("cat"), &assistant, Provider::Mistral).unwrap();
+        let (reply, responses) = std::sync::mpsc::channel();
+        let requests = std::mem::replace(&mut session.output, responses);
+        std::thread::scope(|scope| {
+            let assistant = &assistant;
+            scope.spawn(move || {
+                let request = requests.recv_timeout(Duration::from_secs(5)).unwrap();
+                assert_eq!(request["method"], "setup/oidc-headers");
+                assistant.interrupt();
+                assert!(assistant.child.lock().unwrap().is_some());
+                reply
+                    .send(json!({
+                        "id":request["id"],
+                        "result":{"headers":{"Authorization":"Bearer renewed"}}
+                    }))
+                    .unwrap();
+            });
+            assert!(headers(&mut session, mistral::IDENTITY).is_ok());
+        });
         assistant.stop();
+        assert!(assistant.child.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn refresh_failures_distinguish_rejected_credentials_from_retryable_errors() {
+        for reason in [
+            "refresh token rejected",
+            "no refresh token",
+            "ID token was not renewed",
+        ] {
+            assert_eq!(
+                auth_error(&format!("OIDC re-login required: {reason}")),
+                RECONNECT
+            );
+        }
+        assert_eq!(auth_error("system keyring is locked"), STORE_ERROR);
+        for reason in [
+            "OIDC refresh temporarily unavailable; retry later",
+            "OIDC credentials changed during refresh; retry or re-login",
+            "unknown failure with private details",
+        ] {
+            assert_eq!(auth_error(reason), AUTH_ERROR);
+        }
     }
 
     #[test]

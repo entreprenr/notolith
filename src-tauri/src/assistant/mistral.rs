@@ -13,6 +13,8 @@ pub(super) const IDENTITY: &str = "https://api.mistral.ai/v1/users/me";
 const MODELS: &str = "https://api.mistral.ai/v1/models";
 const RESPONSES: &str = "https://api.mistral.ai/v1/responses";
 const UNAVAILABLE: &str = "Could not reach Mistral Cloud";
+pub(super) const DENIED: &str =
+    "Mistral denied access. Check your workspace and model permissions.";
 const INVALID: &str = "Invalid response from Mistral";
 const LIMIT: &str = "Mistral reached the tool call limit";
 
@@ -24,19 +26,22 @@ fn client() -> Result<Client> {
         .map_err(|_| UNAVAILABLE.into())
 }
 
-pub(super) fn identity(headers: HeaderMap) -> String {
+pub(super) fn identity(headers: HeaderMap) -> Result<String> {
     block_on(async {
-        let response = client()
-            .ok()?
+        let response = client()?
             .get(IDENTITY)
             .headers(headers)
             .timeout(Duration::from_secs(8))
             .send()
-            .await
-            .ok()?
-            .error_for_status()
-            .ok()?;
-        let profile = response.json::<Value>().await.ok()?;
+            .await;
+        let response = match response {
+            Ok(response) if response.status() == StatusCode::UNAUTHORIZED => {
+                return Err(vibe::RECONNECT.into())
+            }
+            Ok(response) if response.status().is_success() => response,
+            _ => return Ok("Mistral Cloud".into()),
+        };
+        let profile = response.json::<Value>().await.unwrap_or_default();
         let label = [
             profile["email"].as_str(),
             profile["organization"]["name"].as_str(),
@@ -47,9 +52,12 @@ pub(super) fn identity(headers: HeaderMap) -> String {
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" · ");
-        (!label.is_empty()).then_some(label)
+        Ok(if label.is_empty() {
+            "Mistral Cloud".into()
+        } else {
+            label
+        })
     })
-    .unwrap_or_else(|| "Mistral Cloud".into())
 }
 
 async fn send(request: RequestBuilder) -> Result<Value> {
@@ -81,7 +89,7 @@ fn api_error(status: StatusCode, body: &Value) -> &'static str {
     let code = code.as_u64().or_else(|| code.as_str()?.parse().ok());
     match (status, code) {
         (StatusCode::BAD_REQUEST, Some(1500)) => catalog::UNAVAILABLE,
-        (StatusCode::UNAUTHORIZED, _) => "Sign in to Mistral again",
+        (StatusCode::UNAUTHORIZED, _) => vibe::RECONNECT,
         (StatusCode::PAYMENT_REQUIRED, Some(2314)) =>
             "Your Mistral plan has no API usage. Enable pay-as-you-go with credits or choose a plan with API access.",
         (StatusCode::PAYMENT_REQUIRED, Some(2303)) => "Your Mistral API budget is exhausted.",
@@ -89,7 +97,7 @@ fn api_error(status: StatusCode, body: &Value) -> &'static str {
         (StatusCode::PAYMENT_REQUIRED, Some(2300 | 2309..=2313)) => "Mistral spending limit reached.",
         (StatusCode::PAYMENT_REQUIRED, _) => "Mistral blocked this request for billing reasons. Check your plan and credits.",
         (StatusCode::FORBIDDEN, Some(2306)) => "Mistral API access is pending activation.",
-        (StatusCode::FORBIDDEN, _) => "Mistral denied access. Check your workspace and model permissions.",
+        (StatusCode::FORBIDDEN, _) => DENIED,
         (StatusCode::TOO_MANY_REQUESTS, _) => "Mistral rate limit reached. Try again later.",
         _ => "Mistral request failed",
     }
@@ -414,6 +422,7 @@ mod tests {
     #[test]
     fn billing_and_permissions_have_distinct_errors_without_server_details() {
         for (status, code, expected) in [
+            (401, 0, vibe::RECONNECT),
             (402, 2314, "no API usage"),
             (402, 2308, "prepaid credits"),
             (402, 2303, "budget"),

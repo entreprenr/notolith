@@ -220,11 +220,12 @@ export const german: Record<string, string> = {
   'Mistral request failed': 'Anfrage an Mistral fehlgeschlagen',
   'Mistral reached the tool call limit': 'Mistral hat das Limit für Werkzeugaufrufe erreicht',
   'Could not start bundled Mistral Vibe': 'Das mitgelieferte Mistral Vibe konnte nicht gestartet werden',
-  'Could not access Mistral. Check your connection and sign in again.':
-    'Kein Zugriff auf Mistral. Prüfe deine Verbindung und melde dich erneut an.',
+  'Could not access Mistral. Check your connection and try again.':
+    'Kein Zugriff auf Mistral. Prüfe deine Verbindung und versuche es erneut.',
   'Invalid response from Mistral': 'Ungültige Antwort von Mistral',
   'Could not reach Mistral Cloud': 'Mistral Cloud ist nicht erreichbar',
-  'Sign in to Mistral again': 'Melde dich erneut bei Mistral an',
+  'Your Mistral session is no longer valid. Sign in again in AI integration.':
+    'Deine Mistral-Sitzung ist nicht mehr gültig. Melde dich unter KI-Integration erneut an.',
   'No Mistral models support chat and tools in this workspace.':
     'In diesem Arbeitsbereich unterstützt kein Mistral-Modell sowohl Chat als auch Werkzeuge.',
   'Choose a Mistral model in AI integration.': 'Wähle unter KI-Integration ein Mistral-Modell aus.',

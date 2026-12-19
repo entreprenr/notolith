@@ -228,6 +228,10 @@ test.beforeEach(async ({ page }) => {
                 else reject(Error('Codex stopped'))
               }
             })
+          if (action === 'account' && parameters.provider === 'Mistral') {
+            const error = sessionStorage.getItem('mistralAccountError')
+            if (error) throw error
+          }
           if (action === 'login' || action === 'account')
             return parameters.provider === 'Mistral' ? 'cloud@example.org' : 'test@example.org'
           if (action === 'models') {
@@ -2343,6 +2347,89 @@ test('Mistral retries discovery and prompts for a replacement when the workspace
       page.locator('#prefContent').evaluate((element) => element.scrollWidth <= element.clientWidth),
     )
     .toBe(true)
+})
+
+const expiredMistral = 'Your Mistral session is no longer valid. Sign in again in AI integration.'
+
+test('Mistral retries a temporary startup failure with the saved session', async ({ page }) => {
+  const error = 'Could not access Mistral. Check your connection and try again.'
+  const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await mistral.getByRole('button', { name: 'Sign in to Mistral' }).click()
+  await mistral.getByRole('combobox').selectOption('workspace-model')
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.general.mistralModel),
+    )
+    .toBe('workspace-model')
+  await page.evaluate((error) => sessionStorage.setItem('mistralAccountError', error), error)
+  await page.reload()
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await expect(mistral.getByRole('alert')).toContainText(error)
+  await page.evaluate(() => {
+    sessionStorage.removeItem('mistralAccountError')
+    sessionStorage.setItem('pause', 'login')
+  })
+  await mistral.getByRole('button', { name: 'Retry' }).click()
+  await expect(mistral.getByRole('combobox')).toHaveValue('workspace-model')
+  await expect(mistral.getByRole('alert')).toHaveCount(0)
+})
+
+test('rejected Mistral renewal during discovery offers sign-in and leaves Codex connected', async ({
+  page,
+}) => {
+  const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
+  const login = mistral.getByRole('button', { name: 'Sign in to Mistral' })
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
+  await page.evaluate((error) => sessionStorage.setItem('mistralModelsError', error), expiredMistral)
+  await login.click()
+  await expect(mistral.getByRole('alert')).toContainText(expiredMistral)
+  await expect(mistral).not.toContainText('cloud@example.org')
+  await expect(page.getByText('test@example.org')).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value))
+    .toMatchObject({ codex: true, mistral: false })
+  await page.evaluate(() => sessionStorage.removeItem('mistralModelsError'))
+  await login.click()
+  await expect(mistral.getByRole('combobox')).toBeVisible()
+  await expect(mistral.getByRole('alert')).toHaveCount(0)
+})
+
+test('reconnecting Mistral after a chat rejection preserves the unsent question and history', async ({
+  page,
+}) => {
+  const ask = page.getByRole('button', { name: 'Ask your library' })
+  const login = page.getByRole('button', { name: 'Sign in to Mistral' })
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
+  await page.getByRole('combobox', { name: 'Default provider' }).selectOption('Mistral')
+  await login.click()
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await ask.click()
+  const message = page.getByLabel('Message', { exact: true })
+  await message.fill('First question')
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toHaveCount(1)
+  await page.evaluate((error) => sessionStorage.setItem('mistralChatError', error), expiredMistral)
+  await message.fill('Unsent question')
+  await message.press('Enter')
+  await expect(page.getByText(expiredMistral)).toBeVisible()
+  await expect(ask).toHaveCount(0)
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  await page.evaluate(() => sessionStorage.removeItem('mistralChatError'))
+  await login.click()
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await ask.click()
+  await expect(message).toHaveValue('Unsent question')
+  await expect(page.locator('.question')).toHaveText(['First question'])
 })
 
 test('Mistral API budget errors leave the draft available without saving a reply', async ({ page }) => {
