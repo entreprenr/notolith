@@ -173,11 +173,14 @@ class Preview extends WidgetType {
     return this.source === other.source && this.revision === other.revision
   }
   toDOM(view: EditorView) {
-    const block = renderMarkdown(this.source, this.path, [this.path], (index) => {
-      const task = [...this.source.matchAll(/^\s*[-*+] \[([ xX])\]/gm)][index]
-      if (!task) return
-      const from = view.posAtDOM(block) + task.index! + task[0].length - 2
-      view.dispatch({ changes: { from, to: from + 1, insert: task[1] === ' ' ? 'x' : ' ' } })
+    const block = renderMarkdown(this.source, this.path, {
+      offset: () => view.posAtDOM(block),
+      toggle: (index) => {
+        const task = [...this.source.matchAll(/^\s*[-*+] \[([ xX])\]/gm)][index]
+        if (!task) return
+        const from = view.posAtDOM(block) + task.index! + task[0].length - 2
+        view.dispatch({ changes: { from, to: from + 1, insert: task[1] === ' ' ? 'x' : ' ' } })
+      },
     })
     block.tabIndex = -1
     block.onmousedown = (event) => {
@@ -299,7 +302,7 @@ export function Editor({ note }: { note: Note }) {
         history(),
         previews(note.path),
         EditorView.contentAttributes.of({ 'aria-label': t('Note') }),
-        autocompletion({ override: [completions], activateOnTypingDelay: 80 }),
+        autocompletion({ override: [completions], activateOnTypingDelay: 80, icons: false }),
         keymap.of([
           ...completionKeymap,
           { key: 'ArrowUp', run: moveSourceLine(-1), shift: moveSourceLine(-1, true) },

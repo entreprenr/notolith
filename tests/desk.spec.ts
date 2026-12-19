@@ -2854,6 +2854,95 @@ async function replaceNoteBody(page: Page, lines: string[]) {
   await expect(page.locator('.cm-content')).not.toBeFocused()
 }
 
+test('Wikilink suggestions distinguish paths and support keyboard selection', async ({ page }) => {
+  await page.clock.install()
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' [[Pl')
+  const popup = page.locator('.cm-tooltip-autocomplete')
+  const option = popup.getByRole('option').filter({ hasText: 'Team Work/Plan.md' })
+  const detail = option.locator('.cm-completionDetail')
+  await expect(option).toHaveAttribute('aria-selected', 'true')
+  await expect(option).toHaveCSS('padding', '8px 10px')
+  await expect(popup).toHaveCSS('border-radius', '8px')
+  await expect(option.locator('.cm-completionLabel')).toHaveCSS('font-size', '13px')
+  await expect(detail).toHaveCSS('font-size', '12px')
+  expect(await detail.evaluate((element) => getComputedStyle(element, '::before').content)).toBe('"·"')
+  for (const theme of ['modern', 'medieval']) {
+    for (const mode of ['light', 'dark']) {
+      await page.evaluate((values) => Object.assign(document.documentElement.dataset, values), {
+        theme,
+        mode,
+      })
+      const titleColor = await option.evaluate((element) => getComputedStyle(element).color)
+      await expect(detail).not.toHaveCSS('color', titleColor)
+    }
+  }
+  await page.clock.fastForward(100) // CodeMirror ignores Enter during its 75 ms interaction delay.
+  await page.keyboard.press('Enter')
+  await expect(popup).toHaveCount(0)
+  await expect(page.locator('.cm-line').first()).toContainText('[[Plan]]')
+})
+
+test('missing Wikilinks require confirmation and update only the clicked target', async ({ page }) => {
+  await page.locator('nav [data-tag="Team Work"]').click()
+  const link = '[[Proposal.md#Summary|draft]]'
+  await replaceNoteBody(page, [link, '', 'Review ' + link])
+  const missing = page.locator('.cm-content .link.missing').last()
+  await missing.click()
+  const dialog = page.getByRole('dialog', { name: 'Add note' })
+  await expect(dialog.getByLabel('Title')).toHaveValue('Proposal')
+  await expect(dialog.getByLabel('Folder')).toHaveValue('Team Work')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  const library = () => page.evaluate(() => (window as any).libraries['/Notes'])
+  expect(Object.keys(await library())).toHaveLength(3)
+  await missing.click()
+  await dialog.getByLabel('Title').fill('Z')
+  await dialog.getByRole('button', { name: 'Create note' }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await expect.poll(library).toMatchObject({
+    'Team Work/Z.md': '',
+    'Team Work/Plan.md': link + '\n\nReview [[Team Work/Z.md#Summary|draft]]',
+  })
+})
+
+test('a missing Wikilink allows a different folder and preserves the source on collision', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['[[Other/Proposal]]'])
+  await page.locator('.cm-content .link.missing').click()
+  const dialog = page.getByRole('dialog', { name: 'Add note' })
+  const folder = dialog.getByLabel('Folder')
+  await expect(folder).toHaveValue('')
+  await expect(dialog.getByLabel('Title')).toHaveValue('Proposal')
+  await folder.selectOption('Team Work')
+  await dialog.getByLabel('Title').fill('Plan')
+  await dialog.getByRole('button', { name: 'Create note' }).click()
+  await expect(dialog).toContainText('Collision')
+  const library = () => page.evaluate(() => (window as any).libraries['/Notes'])
+  expect((await library())['A.md']).toContain('[[Other/Proposal]]')
+  await dialog.getByLabel('Title').fill('Proposal')
+  await dialog.getByRole('button', { name: 'Create note' }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('Proposal')
+  await expect.poll(library).toMatchObject({
+    'Team Work/Proposal.md': '',
+    'A.md': '---\ntags: [Strategy]\nAuthor: Maya\n---\n[[Proposal]]',
+  })
+})
+
+test('a missing Wikilink can be confirmed unchanged in the source folder', async ({ page }) => {
+  await page.locator('nav [data-tag="Team Work"]').click()
+  await replaceNoteBody(page, ['[[Proposal]]'])
+  await page.locator('.cm-content .link.missing').click()
+  await page.getByRole('button', { name: 'Create note' }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('Proposal')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toMatchObject({
+    'Team Work/Proposal.md': '',
+    'Team Work/Plan.md': '[[Proposal]]',
+  })
+})
+
 test('unordered lists use em dashes at every level and preserve task and number markers', async ({
   page,
 }) => {

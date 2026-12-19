@@ -69,6 +69,8 @@ Set `CHROME_PATH` to an existing Chrome executable to use that instead of downlo
 
 Libraries contain UTF-8 Markdown files with optional YAML front matter and a top-level `Attachments` folder.
 
+Type `[[` to see Wikilink suggestions with each title followed by a dot and its file path. Click a link to a missing note to open **Add note** with the linked title and the source note’s folder. You can change both before choosing **Create note**. Notolith updates the clicked link as needed, preserving its alias and any heading or block reference. Cancelling leaves the link unchanged.
+
 Notolith skips folders whose names start with a dot, such as `.obsidian` or `Projects/.cache`, at any depth. Their contents stay out of **All notes**, search and Attachments. A file like `.draft.md` in a visible folder still counts as a note. Deleting a parent folder also deletes its hidden contents, which are included in the confirmation counts.
 
 In the sidebar, **All notes** lists only notes in the library root. Each folder or tag lists notes directly in that folder or explicitly tagged with its full path. For example, a note tagged only `Projects/Alpha` appears under **Alpha** and contributes to the counts for **Alpha**, **Projects** and **All notes**. Each count includes a note only once.

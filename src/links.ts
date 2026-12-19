@@ -74,6 +74,24 @@ export function shortest(path: string, files: string[]) {
   }
   return parts.join('/')
 }
+function originalOffset(body: string, position: number) {
+  for (const newline of body.matchAll(/\r\n/g)) {
+    if (newline.index >= position) break
+    position++
+  }
+  return position
+}
+
+export function retargetWikilink(note: Note, link: Link, offset: number, path: string, files: string[]) {
+  const position = originalOffset(note.body, offset + link.offset)
+  if (!note.body.startsWith(link.raw, position)) return
+  const updated = [...files, path]
+  if (title(link.path) === title(path) && resolve(link, note.path, updated) === path) return note.text
+  const reference = shortest(path, updated) + (/\.md$/i.test(link.path) ? '.md' : '')
+  const start = position + link.start - link.offset
+  return note.prefix + note.body.slice(0, start) + reference + note.body.slice(start + link.path.length)
+}
+
 function relative(source: string, target: string) {
   const from = source.split('/').slice(0, -1),
     to = target.split('/')

@@ -20,7 +20,7 @@ import {
   type Note,
   type Info,
 } from './model'
-import { rewrite } from './links'
+import { rewrite, type Link } from './links'
 import { german } from './de'
 import { draftsFile, loadSettings, settings, type Drafts, type General } from './settingsStorage'
 
@@ -32,6 +32,7 @@ export const preferences = (root: string): Preferences => settings.value.prefere
 type Target = { path?: string; tag?: string; directory?: string; chip?: boolean; section?: string }
 export type Dialog = Target & {
   kind: string
+  wikilink?: { source: Note; link: Link; offset: number }
   tab?: string
   paths?: string[]
   page?: number

@@ -209,10 +209,16 @@ label .dropdown {
   text-align: left;
   width: max-content;
   max-width: calc(100vw - 16px);
+}
+.dropdownOptions,
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 4px;
+}
+.dropdownOptions,
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete {
   border: 1px solid var(--edge, #bfcbbf);
   border-radius: 8px;
   background: var(--panel, #fffef9);
@@ -225,6 +231,9 @@ label .dropdown {
   grid-template-columns: minmax(0, 1fr) 16px;
   align-items: center;
   gap: 12px;
+}
+.dropdownOptions [role='option'],
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete li[role='option'] {
   padding: 8px 10px;
   border-radius: 5px;
   cursor: pointer;
@@ -234,11 +243,13 @@ label .dropdown {
   cursor: default;
   opacity: 0.55;
 }
-.dropdownOptions [role='option']:not([aria-disabled='true']):hover {
+.dropdownOptions [role='option']:not([aria-disabled='true']):hover,
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete li[role='option']:hover {
   background: var(--hover, #e7ecdf);
 }
 #tagChoices [aria-selected='true'],
-.dropdownOptions [data-active='true'] {
+.dropdownOptions [data-active='true'],
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete li[role='option'][aria-selected='true'] {
   background: var(--selected, #d3ddce);
 }
 .dropdownOptions svg {
@@ -412,6 +423,25 @@ footer .ask {
   font: 13px system-ui;
   color: var(--ink, #303932);
   background: var(--panel, #fffef9);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+  font: inherit;
+  max-height: min(280px, 40vh);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete li[role='option'] {
+  color: inherit;
+  line-height: inherit;
+  white-space: normal;
+}
+.cm-editor .cm-completionDetail {
+  margin: 0;
+  font-size: 12px;
+  font-style: normal;
+  color: var(--subtle, #677367);
+}
+.cm-editor .cm-completionDetail::before {
+  content: '·';
+  margin: 0 6px;
 }
 .rendered {
   white-space: normal;

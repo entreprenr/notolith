@@ -2,8 +2,8 @@ import { Marked, marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { invoke } from '@tauri-apps/api/core'
 import { anchorRange, links, resolve, type Link } from './links'
-import { current, dialog, files, notice, openNote, perform, change, state, t } from './store'
-import { validPath, webAddress, key } from './model'
+import { current, dialog, files, notice, openNote, state, t } from './store'
+import { parent, validPath, webAddress, key } from './model'
 import { external } from './commands'
 
 export function image(path: string) {
@@ -20,10 +20,10 @@ export async function loadImage(element: HTMLImageElement, path: string) {
   element.onload = element.onerror = () => URL.revokeObjectURL(url)
   element.src = url
 }
-async function follow(link: Link, source: string) {
+async function follow(link: Link, source: string, offset: number) {
   if (webAddress(link.path))
     return external(link.path + (link.anchors.length ? '#' + link.anchors.join('#') : ''))
-  let path = resolve(link, source, files())
+  const path = resolve(link, source, files())
   if (!path) {
     const suffix = key(link.path.replace(/\.md$/i, ''))
     if (files().some((file) => key(file.replace(/\.md$/i, '')).endsWith('/' + suffix)))
@@ -34,9 +34,11 @@ async function follow(link: Link, source: string) {
       (/\.[^.\/]+$/.test(link.path) && !/\.md$/i.test(link.path))
     )
       return notice('Missing file')
-    path = link.path.replace(/\.md$/i, '') + '.md'
-    await perform(async () => {
-      await change(path!, { kind: 'create', text: '', parents: true })
+    const note = current(source)
+    if (!note) return notice('Missing file')
+    return dialog('add', {
+      directory: parent(source),
+      wikilink: { source: note, link, offset },
     })
   }
   const note = current(path)
@@ -51,7 +53,7 @@ async function follow(link: Link, source: string) {
 export function jump(offset: number) {
   requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('heading', { detail: offset })))
 }
-function renderLink(link: Link, source: string, visited: string[]) {
+function renderLink(link: Link, source: string, visited: string[], offset: () => number) {
   const path = resolve(link, source, files())
   const note = current(path)
   if (link.embed && note && !visited.includes(note.path) && visited.length < 5) {
@@ -60,10 +62,10 @@ function renderLink(link: Link, source: string, visited: string[]) {
       const block = document.createElement('span')
       block.className = 'embed'
       block.append(
-        renderMarkdown(note.body.replaceAll('\r\n', '\n').slice(range.from, range.to), note.path, [
-          ...visited,
-          note.path,
-        ]),
+        renderMarkdown(note.body.replaceAll('\r\n', '\n').slice(range.from, range.to), note.path, {
+          visited: [...visited, note.path],
+          offset: () => range.from,
+        }),
       )
       return block
     }
@@ -71,7 +73,7 @@ function renderLink(link: Link, source: string, visited: string[]) {
   const button = document.createElement('button')
   button.className = 'link' + (!path && !webAddress(link.path) ? ' missing' : '')
   button.title = link.path
-  button.onclick = () => void follow(link, source).catch(notice)
+  button.onclick = () => void follow(link, source, offset()).catch(notice)
   if (link.embed && path && image(path)) {
     const element = new Image()
     element.alt = link.path
@@ -169,9 +171,17 @@ function configureTasks(container: HTMLElement, toggle?: (index: number) => void
 export function renderMarkdown(
   markdown: string,
   path: string,
-  visited = [path],
-  toggle?: (index: number) => void,
+  {
+    visited = [path],
+    toggle,
+    offset = () => 0,
+  }: {
+    visited?: string[]
+    toggle?: (index: number) => void
+    offset?: () => number
+  } = {},
 ) {
+  markdown = markdown.replaceAll('\r\n', '\n')
   const found = links(markdown)
   let cursor = 0
   const marker = crypto.randomUUID().replaceAll('-', '')
@@ -194,7 +204,7 @@ export function renderMarkdown(
     if (parts.length > 1)
       node.replaceWith(
         ...parts.map((part, index) =>
-          index % 2 ? renderLink(found[Number(part)], path, visited) : part,
+          index % 2 ? renderLink(found[Number(part)], path, visited, offset) : part,
         ),
       )
   }

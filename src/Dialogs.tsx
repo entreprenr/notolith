@@ -34,7 +34,9 @@ import {
   current,
   dialog,
   dismiss,
+  edit,
   ensureSaved,
+  files,
   notice,
   openNote,
   paths,
@@ -54,7 +56,7 @@ import { Settings, Help } from './Settings'
 import { Search, Replace } from './Search'
 import { Viewer } from './Attachments'
 import { clearChat } from './assistant'
-import { label as noteLabel } from './links'
+import { label as noteLabel, retargetWikilink } from './links'
 
 export function Heading({ text }: { text: string }) {
   return (
@@ -343,12 +345,25 @@ async function previewFolderMerge(
   return { source: source.revision, destination: destination.revision, visible }
 }
 
+function prepareWikilinkUpdate({ source, link, offset }: NonNullable<Dialog['wikilink']>, path: string) {
+  if (/[#\]]/.test(title(path))) throw Error(t('Invalid name'))
+  const text = retargetWikilink(source, link, offset, path, files())
+  if (text === undefined || current(source.path)?.text !== source.text)
+    throw Error(t('File changed on disk'))
+  if (text === source.text) return
+  ensureSaved(source.path)
+  return { path: source.path, text }
+}
+
 function Action({ item }: { item: Dialog }) {
-  const { kind, path = '', tag = '', directory = '' } = item
+  const { kind, path = '', tag = '', directory = '', wikilink } = item
   const { snapshot, prefs, root, section, notes } = useDesk()
-  const [value, setValue] = useState(
-    kind === 'rename' ? title(path) : kind === 'branch' ? directory || tag : '',
-  )
+  const [value, setValue] = useState(() => {
+    if (wikilink) return title(wikilink.link.path)
+    if (kind === 'rename') return title(path)
+    if (kind === 'branch') return directory || tag
+    return ''
+  })
   const [folder, setFolder] = useState(
     kind === 'move'
       ? (item.paths?.[0] ?? (parent(path) ? '' : (Object.keys(snapshot.folders)[0] ?? '')))
@@ -448,11 +463,13 @@ function Action({ item }: { item: Dialog }) {
       if (final.some((tag) => !validTag(tag))) throw Error(t('Invalid tag'))
       const path = join(folder, value.trim() + '.md')
       await perform(async () => {
+        const update = wikilink && prepareWikilinkUpdate(wikilink, path)
         await change(path, {
           kind: 'create',
           text: final.length ? metadata('', 'tags', final) : '',
           parents: false,
         })
+        if (update) edit(update.path, update.text)
       })
       const branch = folder || (tag && final.includes(tag) ? tag : '')
       select(branch ? '#' + branch : 'all', path)

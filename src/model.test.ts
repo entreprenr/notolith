@@ -19,7 +19,16 @@ import {
   validPath,
   webAddress,
 } from './model'
-import { anchorRange, headings, links, references, resolve, rewrite, shortest } from './links'
+import {
+  anchorRange,
+  headings,
+  links,
+  references,
+  resolve,
+  retargetWikilink,
+  rewrite,
+  shortest,
+} from './links'
 import { scan, replace } from './matches'
 
 describe('discovery and metadata', () => {
@@ -326,6 +335,17 @@ describe('links', () => {
       files[0],
     ])
     expect(references(files[0], [parseNote('A.md', source)], files)).toHaveLength(1)
+  })
+  it('retargets a Wikilink in a preview block without changing front matter or line endings', () => {
+    const prefix = '---\r\ntags: [Work]\r\n---\r\n'
+    const block = 'See [[draft#^item|here]]'
+    const note = parseNote('Work/Plan.md', prefix + '## Topic\r\n\r\n' + block)
+    const offset = '## Topic\n\n'.length
+    const [link] = links(block)
+    expect(retargetWikilink(note, link, offset, 'Work/Draft.md', [note.path])).toBe(
+      prefix + '## Topic\r\n\r\nSee [[Draft#^item|here]]',
+    )
+    expect(retargetWikilink(note, link, 0, 'Work/Draft.md', [note.path])).toBeUndefined()
   })
   it('keeps Markdown labels and Wikilink anchors across a rename', () => {
     const note = parseNote('Work/Plan.md', '[[Brief#Budget|agreed]] [See](Brief.md#details) `[[Brief]]`')

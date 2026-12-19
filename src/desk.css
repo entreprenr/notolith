@@ -2175,7 +2175,8 @@ html[data-fullscreen] #fileViewer {
   .tags .tagChip {
     min-height: 36px;
   }
-  .dropdownOptions [role='option'] {
+  .dropdownOptions [role='option'],
+  .cm-tooltip-autocomplete [role='option'] {
     min-height: 43px;
   }
 }
