@@ -161,7 +161,7 @@ Place files under the library’s top-level `Attachments` folder using the files
 
 ## Settings and updates
 
-Language, shortcut overrides, page zoom, automatic updates, AI accounts, the default provider and each provider’s model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
+Language, shortcut overrides, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
 
 Themes, appearance, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts are library-specific and stored on this device. New libraries start in Modern light mode with AI disabled. Changing the library selector in a settings panel lets you edit another library’s preferences without switching the desk.
 
@@ -169,13 +169,19 @@ In packaged builds, automatic checks default to on at startup and every 24 hours
 
 ## Ask your library
 
-Desktop packages include Codex, Mistral Vibe and the Anthropic CLI. You need internet access, a browser, an unlocked system credential store and access to your chosen provider. No separate CLI, Python, Node.js or manual API key is required.
+Desktop packages include the clients for Codex, Mistral Cloud and Claude Console. These services need internet access, a browser and an unlocked system credential store. For local chat, run [Ollama](https://ollama.com/download) on this computer and download a chat model. The [local Ollama API](https://docs.ollama.com/api/authentication) needs no account or API key.
 
-1. Open **Settings → AI integration**. Choose **Sign in to ChatGPT** for Codex, **Sign in to Mistral** for Mistral Cloud or **Sign in to Claude** for Claude Console. Complete sign-in in your browser. You can keep all three accounts connected.
-2. Choose a **Default provider** for all libraries. Codex is the initial default. Each library can follow **Default** or select **Codex**, **Mistral** or **Claude** explicitly. Turn on **Enable AI** for each library you want to use. A signed-out provider makes chat unavailable for its libraries. Notolith never switches providers automatically.
-3. Choose **Model** under each signed-in account. The choices are independent. Use **Retry** if the list fails to load.
+1. Open **Settings → AI integration**. Choose **Connect to Ollama** for local chat. For a cloud provider, choose **Sign in to ChatGPT**, **Sign in to Mistral** or **Sign in to Claude** and finish in your browser. All four providers can stay connected.
+2. Choose a **Default provider** for all libraries. Codex is the initial default. Each library can follow **Default** or select **Codex**, **Mistral**, **Claude** or **Ollama** explicitly. Turn on **Enable AI** for each library you want to use. Notolith never switches to a different provider when the selected one is unavailable.
+3. Choose **Model** under each connected provider. The choices are independent. Use **Retry** if the list fails to load.
 4. Open **Ask your library** from the notes desk with Ctrl+K or Cmd+K. The active library needs at least one note, attachment or enabled server. Check the provider name and logo in the conversation header, the scope and the checked servers before sending.
 5. Press Enter to send or Shift+Enter for a newline. Follow source paths below an answer to open files that the assistant read.
+
+**Ollama** uses `http://127.0.0.1:11434` by default. You can enter another HTTP loopback address with a port, such as `localhost:11435` or `[::1]:11434`. Notolith checks the address when you connect and remembers it across restarts. **Disconnect** lets you change the address and stops automatic reconnection. It leaves the Ollama service and installed models alone.
+
+Choose a local chat model explicitly. If a download is still running, use **Refresh models** when it finishes. Cloud models and embedding-only models are excluded. If a model disappears, choose another one. If Ollama was stopped at startup, start it and choose **Retry**.
+
+Models with tool calling can search and read files and use checked MCP servers. Vision support is needed for images and scanned pages. Models without tool calling receive text excerpts from the active note and up to two other matching notes in **Entire library** scope, or just the active note in **Current note** scope. They cannot read attachments or contact MCP servers. For offline use, uncheck remote MCP servers even with a local model.
 
 **Codex** also offers **Reasoning effort**. **Default** follows the account’s recommended model and prefers low effort when supported. Unavailable choices fall back to the recommended model or a supported effort.
 
@@ -193,11 +199,11 @@ The model list comes from your Claude workspace. **Default** uses the newest act
 
 **Claude Free** does not include API credits. You can keep the free chat plan and use the [same email for Claude Console](https://support.claude.com/en/articles/8987223-can-i-have-a-claude-account-and-a-console-account). Your Console organization needs [API billing or available credits](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage). Signing in and listing models can succeed before you have funded API usage.
 
-**Entire library** is the initial scope. The selected provider (OpenAI, Mistral or Anthropic) receives the question, active note path, up to four recent exchanges with that provider in this library and requested tool results. Older unlabelled exchanges belong to Codex. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
+**Entire library** is the initial scope. The selected provider receives the question, active note path, up to four recent exchanges with that provider in this library and any note excerpts or requested tool results. Older unlabelled exchanges belong to Codex. Tools can list paths, search note text and read current Markdown including YAML and pending edits. They can also read UTF-8 attachments, common raster images and individual PDF pages. Other binaries may appear by path only.
 
-**Current note** requires an active note. It omits prior exchanges and limits local reads to that note. **Checked MCP servers remain available in either scope.** Uncheck any server you want to exclude. The scope and checkboxes belong to the open chat view. Review them again after reopening it.
+**Current note** requires an active note. It omits prior exchanges and limits local reads to that note. **Models with tool calling can use checked MCP servers in either scope.** Uncheck any server you want to exclude. The scope and checkboxes belong to the open chat view. Review them again after reopening it.
 
-Each library keeps separate Codex, Mistral and Claude conversations. Switching providers shows that provider’s questions, replies, sources and MCP receipts. Switching back or reopening chat restores the conversation. The unsent draft stays with the library.
+Each library keeps separate Codex, Mistral, Claude and Ollama conversations. Switching providers shows that provider’s questions, replies, sources and MCP receipts. Switching back or reopening chat restores the conversation. The unsent draft stays with the library.
 
 While a question is pending, a spinner appears beside the provider’s name. It stays still if reduced motion is enabled. **Cancel** stops the request and leaves the draft available. Switching libraries, changing the active provider or disabling AI also stops the request.
 
@@ -205,10 +211,10 @@ While a question is pending, a spinner appears beside the provider’s name. It 
 
 ## MCP servers
 
-1. Open the library, enable AI and go to **Settings → MCP servers**. You can connect while signed out of both AI providers.
+1. Open the library, enable AI and go to **Settings → MCP servers**. You can connect before choosing an AI provider.
 2. Choose **Add Frankfurter** for [public exchange rates](https://frankfurter.dev/mcp/) or add a name and Streamable HTTP endpoint such as `https://mcp.notion.com/mcp`. Use HTTPS without embedded credentials or a fragment. Keep secrets out of URLs because settings store them.
 3. Choose **Connect**. If prompted, finish authorization in the browser. Notolith uses dynamic client registration and a temporary loopback callback. Servers requiring a preassigned client ID or hosted client metadata document are unsupported.
-4. Sign in to the library’s AI provider, check the server in chat and try “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” For Notion, try looking up a unique phrase on a disposable page by title.
+4. Connect the library’s AI provider, choose a model that supports tool calls, check the server in chat and try “Use Frankfurter to convert 100 EUR to CHF on 4 February 2025. Include the rate and date.” For Notion, try looking up a unique phrase on a disposable page by title.
 5. Expand **MCP** below the answer to check the server, tool name, status and result preview. Multiple calls share a summary. An answer alone does not establish that a lookup succeeded.
 
 Only connect trusted servers. Calls run automatically. Notolith checks for an explicit read-only annotation without a conflicting destructive hint, but the server supplies these declarations. Arguments can disclose details from the question or library. The selected AI provider receives tool descriptions and results. Local history includes result previews. [Local executable servers](development.md#test-assistant-integrations) run with your user permissions.

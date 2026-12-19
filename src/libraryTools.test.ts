@@ -62,3 +62,20 @@ it('restricts both search and direct reads to the current note', async () => {
   }
   expect(invoke).not.toHaveBeenCalled()
 })
+
+it('gives local models without tools bounded, scoped excerpts and records their sources', async () => {
+  const call = {
+    callId: 'context',
+    tool: 'note_excerpts',
+    arguments: { path: '1.md', query: 'Where is Cedar?' },
+  }
+  const library = libraryTools('/Books', notes, snapshot)
+  const context = JSON.stringify(await library.execute(call))
+  expect(context).toContain('Project Cedar')
+  expect(context.length).toBeLessThan(6500)
+  expect([...library.sources]).toEqual(['1.md', path])
+  const current = libraryTools('/Books', notes, snapshot, '1.md')
+  expect(JSON.stringify(await current.execute(call))).not.toContain('Cedar')
+  expect([...current.sources]).toEqual(['1.md'])
+  expect(invoke).not.toHaveBeenCalled()
+})

@@ -11,6 +11,8 @@ export type General = {
   effort: string
   mistralModel: string
   claudeModel: string
+  ollamaModel: string
+  ollamaUrl: string
   provider: Provider
   zoom: number
 }
@@ -23,6 +25,7 @@ type Settings = {
   codex: boolean
   mistral: boolean
   claude: boolean
+  ollama: boolean
   release: Latest | null
 }
 
@@ -36,6 +39,8 @@ function defaultSettings(): Settings {
       effort: '',
       mistralModel: '',
       claudeModel: '',
+      ollamaModel: '',
+      ollamaUrl: 'http://127.0.0.1:11434',
       provider: 'Codex',
       zoom: pageZoom.initial,
     },
@@ -44,6 +49,7 @@ function defaultSettings(): Settings {
     codex: false,
     mistral: false,
     claude: false,
+    ollama: false,
     release: null,
   }
 }
@@ -64,6 +70,7 @@ function validateSettings(value: Settings) {
   value.general = { ...defaultSettings().general, ...value.general }
   if (value.mistral === undefined) value.mistral = false
   if (value.claude === undefined) value.claude = false
+  if (value.ollama === undefined) value.ollama = false
   const { language, automatic, bindings, provider, zoom } = value.general
   if (
     typeof language !== 'string' ||
@@ -74,6 +81,8 @@ function validateSettings(value: Settings) {
     typeof value.general.effort !== 'string' ||
     typeof value.general.mistralModel !== 'string' ||
     typeof value.general.claudeModel !== 'string' ||
+    typeof value.general.ollamaModel !== 'string' ||
+    typeof value.general.ollamaUrl !== 'string' ||
     !providers.includes(provider) ||
     !Number.isInteger(zoom) ||
     zoom < pageZoom.minimum ||
@@ -81,7 +90,8 @@ function validateSettings(value: Settings) {
     typeof value.lastLibrary !== 'string' ||
     typeof value.codex !== 'boolean' ||
     typeof value.mistral !== 'boolean' ||
-    typeof value.claude !== 'boolean'
+    typeof value.claude !== 'boolean' ||
+    typeof value.ollama !== 'boolean'
   )
     throw Error('Invalid settings.json')
   const { release } = value

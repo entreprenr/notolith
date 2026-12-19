@@ -215,6 +215,38 @@ export const german: Record<string, string> = {
     'Der Chat nutzt die Mistral-API und kann Kosten verursachen. Im kostenlosen Tarif ist dafür Prepaid-Guthaben erforderlich. Die An- und Abmeldung kann sich auch auf Vibe auf diesem Gerät auswirken.',
   'Sign in to Mistral': 'Bei Mistral anmelden',
   'Sign in to Claude': 'Bei Claude anmelden',
+  'Connect to Ollama': 'Mit Ollama verbinden',
+  'Local server': 'Lokaler Server',
+  'Refresh models': 'Modelle aktualisieren',
+  'Local models need no sign-in. Checked MCP servers can still receive tool arguments.':
+    'Lokale Modelle erfordern keine Anmeldung. Ausgewählte MCP-Server können weiterhin Werkzeugargumente erhalten.',
+  'No local chat models yet. Finish downloading a model in Ollama, then refresh.':
+    'Noch keine lokalen Chatmodelle. Lade ein Modell in Ollama herunter und aktualisiere die Liste.',
+  'This model uses note excerpts. It cannot open attachments or call MCP tools.':
+    'Dieses Modell nutzt Notizauszüge. Es kann keine Anhänge öffnen oder MCP-Werkzeuge aufrufen.',
+  'Asking Ollama…': 'Ollama wird gefragt…',
+  'Enter a local Ollama address such as http://127.0.0.1:11434.':
+    'Gib eine lokale Ollama-Adresse wie http://127.0.0.1:11434 ein.',
+  'Could not reach Ollama. Start Ollama and check the local server address.':
+    'Ollama ist nicht erreichbar. Starte Ollama und prüfe die lokale Serveradresse.',
+  'Invalid response from Ollama': 'Ungültige Antwort von Ollama',
+  'This local model is unavailable. Refresh models in AI integration and choose another model.':
+    'Dieses lokale Modell ist nicht verfügbar. Aktualisiere die Modelle unter KI-Integration und wähle ein anderes.',
+  'Ollama timed out. Try a smaller model or a shorter question.':
+    'Zeitüberschreitung bei Ollama. Versuche es mit einem kleineren Modell oder einer kürzeren Frage.',
+  'Choose a local Ollama model in AI integration.':
+    'Wähle unter KI-Integration ein lokales Ollama-Modell aus.',
+  'Ollama reached its token limit. Try a shorter question.':
+    'Ollama hat das Tokenlimit erreicht. Versuche es mit einer kürzeren Frage.',
+  'Ollama returned no answer': 'Ollama hat keine Antwort geliefert',
+  'Ollama reached the tool call limit': 'Ollama hat das Limit für Werkzeugaufrufe erreicht',
+  'Ollama denied access. Check that the address points to your local Ollama server.':
+    'Ollama hat den Zugriff verweigert. Prüfe, ob die Adresse auf deinen lokalen Ollama-Server verweist.',
+  'Ollama needs more memory. Try a smaller model.':
+    'Ollama benötigt mehr Arbeitsspeicher. Versuche es mit einem kleineren Modell.',
+  'Ollama request failed. Check the model and the local server.':
+    'Anfrage an Ollama fehlgeschlagen. Prüfe das Modell und den lokalen Server.',
+  'Could not read note excerpts': 'Notizauszüge konnten nicht gelesen werden',
   'Sign in with Claude Console. Claude Free does not include API credits. API usage may incur charges.':
     'Melde dich über die Claude Console an. Claude Free enthält kein API-Guthaben. Die API-Nutzung kann Kosten verursachen.',
   'Asking Claude…': 'Claude wird gefragt…',

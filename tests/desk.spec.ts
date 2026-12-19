@@ -229,11 +229,13 @@ test.beforeEach(async ({ page }) => {
               }
             })
           const account = parameters.provider?.toLowerCase()
+          if (account === 'ollama') sessionStorage.setItem('ollamaUrl', parameters.ollamaUrl)
           if (action === 'account') {
             const error = sessionStorage.getItem(account + 'AccountError')
             if (error) throw error
           }
           if (action === 'login' || action === 'account') {
+            if (parameters.provider === 'Ollama') return parameters.ollamaUrl
             if (parameters.provider === 'Claude') return 'reader@example.org · Team · Notes'
             return parameters.provider === 'Mistral' ? 'cloud@example.org' : 'test@example.org'
           }
@@ -244,6 +246,12 @@ test.beforeEach(async ({ page }) => {
             if (error) throw error
             const catalog = sessionStorage.getItem(account + 'Models')
             if (catalog) return JSON.parse(catalog)
+            if (parameters.provider === 'Ollama') {
+              return [
+                { id: 'draft:3b', tools: false, vision: false },
+                { id: 'library:7b', tools: true, vision: true },
+              ]
+            }
             if (parameters.provider === 'Claude') {
               return [
                 { id: 'sonnet', name: 'Claude Sonnet', default: false, vision: true },
@@ -2371,17 +2379,17 @@ test('Claude signs in, restores its model and respects the library provider and 
   const provider = page.getByRole('combobox', { name: 'Default provider' })
   const ask = page.getByRole('button', { name: 'Ask your library' })
   await settings()
-  for (const name of ['Codex', 'Mistral', 'Claude']) {
+  for (const name of ['Codex', 'Mistral', 'Claude', 'Ollama']) {
     const logo = page.getByRole('group', { name, exact: true }).locator('.aiAccount .providerLogo')
     await expect(logo).toBeVisible()
     await expect(logo).toHaveAttribute('data-provider', name)
     await expect(logo).toHaveCSS(
-      name === 'Codex' ? 'mask-image' : 'background-image',
+      name === 'Codex' || name === 'Ollama' ? 'mask-image' : 'background-image',
       /providers\/.*svg/,
     )
   }
   await provider.click()
-  await expect(page.locator('.dropdownOptions .providerLogo')).toHaveCount(3)
+  await expect(page.locator('.dropdownOptions .providerLogo')).toHaveCount(4)
   await page.getByRole('listbox').getByRole('option', { name: 'Claude' }).click()
   await expect(library.locator('.providerLogo')).toHaveAttribute('data-provider', 'Claude')
   await library.getByRole('checkbox').check()
@@ -2464,6 +2472,114 @@ test('Claude distinguishes API billing errors from a rejected session and preser
   await page.getByRole('button', { name: 'Ask your library' }).click()
   await expect(message).toHaveValue('Keep my draft')
   await expect(page.getByRole('log')).toBeEmpty()
+})
+
+test('Ollama discovers models after downloads and keeps local chat on the chosen server and library', async ({
+  page,
+}) => {
+  const settings = async () => {
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'AI integration' }).click()
+  }
+  const ollama = page.getByRole('group', { name: 'Ollama', exact: true })
+  const localAddress = ollama.getByRole('textbox', { name: 'Local server' })
+  const model = ollama.getByRole('combobox', { name: 'Model' })
+  const refresh = ollama.getByRole('button', { name: 'Refresh models' })
+  const connect = ollama.getByRole('button', { name: 'Connect to Ollama' })
+  const library = page.getByRole('group', { name: 'Notes', exact: true })
+  const saved = (key: string) => page.evaluate((key) => sessionStorage.getItem(key), key)
+  await settings()
+  await expect(localAddress).toHaveValue('http://127.0.0.1:11434')
+  expect(await saved('ollamaUrl')).toBeNull()
+  await page.evaluate(() => sessionStorage.setItem('ollamaModels', '[]'))
+  await connect.click()
+  await expect(ollama.getByRole('status')).toContainText('No local chat models yet')
+  expect(await saved('ollamaUrl')).toBe('http://127.0.0.1:11434')
+  await page.evaluate(() => sessionStorage.removeItem('ollamaModels'))
+  await refresh.click()
+  await expect(model.locator('option')).toHaveText(['Choose a model', 'draft:3b', 'library:7b'])
+  await model.selectOption('draft:3b')
+  await expect(ollama).toContainText('uses note excerpts')
+  await model.selectOption('library:7b')
+  await expect(ollama).not.toContainText('uses note excerpts')
+  await ollama.getByRole('button', { name: 'Disconnect' }).click()
+  const address = 'http://127.0.0.1:12345'
+  await localAddress.fill(address)
+  await connect.click()
+  await expect(model).toHaveValue('library:7b')
+  await library.getByRole('checkbox').check()
+  await library.getByRole('combobox').selectOption('Ollama')
+  await expect
+    .poll(async () => JSON.parse((await saved('settings'))!).value)
+    .toMatchObject({
+      ollama: true,
+      general: { provider: 'Codex', ollamaModel: 'library:7b', ollamaUrl: address },
+      preferences: { '/Notes': { ai: true, provider: 'Ollama' } },
+    })
+  await page.reload()
+  await settings()
+  await expect(model).toHaveValue('library:7b')
+  await expect(ollama).toContainText(address)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  const message = page.getByLabel('Message', { exact: true })
+  await page.evaluate(() => sessionStorage.setItem('pause', 'ask'))
+  await message.fill('Which note contains the plan?')
+  await message.press('Enter')
+  await expect(page.locator('.chat').getByRole('status')).toHaveText('Asking Ollama…')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(message).toHaveValue('Which note contains the plan?')
+  await page.evaluate(() => sessionStorage.removeItem('pause'))
+  await message.press('Enter')
+  await expect(page.locator('.reply')).toHaveCount(1)
+  expect(await saved('provider')).toBe('Ollama')
+  expect(await saved('ollamaUrl')).toBe(address)
+  expect(JSON.parse((await saved('selection'))!)).toEqual({ model: 'library:7b' })
+})
+
+test('Ollama retries a stopped server and preserves unavailable model choices without falling back', async ({
+  page,
+}) => {
+  const offline = 'Could not reach Ollama. Start Ollama and check the local server address.'
+  const ollama = page.getByRole('group', { name: 'Ollama', exact: true })
+  const open = async () => {
+    await pressShortcut(page, 'settings')
+    await page.getByRole('tab', { name: 'AI integration' }).click()
+  }
+  await open()
+  await page.getByRole('group', { name: 'Notes', exact: true }).getByRole('checkbox').check()
+  await page.getByRole('combobox', { name: 'Default provider' }).selectOption('Ollama')
+  await ollama.getByRole('button', { name: 'Connect to Ollama' }).click()
+  await ollama.getByRole('combobox').selectOption('library:7b')
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.general.ollamaModel),
+    )
+    .toBe('library:7b')
+  await page.evaluate((error) => {
+    sessionStorage.setItem('ollamaAccountError', error)
+    sessionStorage.setItem(
+      'ollamaModels',
+      JSON.stringify([{ id: 'replacement:4b', tools: true, vision: true }]),
+    )
+  }, offline)
+  await page.reload()
+  await open()
+  await expect(ollama.getByRole('alert')).toHaveText(offline)
+  await expect(page.getByRole('button', { name: 'Ask your library' })).toHaveCount(0)
+  await page.evaluate(() => sessionStorage.removeItem('ollamaAccountError'))
+  await ollama.getByRole('button', { name: 'Retry' }).click()
+  await expect(ollama.getByRole('combobox')).toHaveValue('library:7b')
+  await expect(ollama.locator('option:checked')).toHaveText('Unavailable · library:7b')
+  await ollama.getByRole('combobox').selectOption('replacement:4b')
+  await ollama.getByRole('button', { name: 'Disconnect' }).click()
+  await expect(ollama.getByRole('button', { name: 'Connect to Ollama' })).toBeEnabled()
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.ollama))
+    .toBe(false)
+  await page.reload()
+  await open()
+  await expect(ollama.getByRole('button', { name: 'Connect to Ollama' })).toBeEnabled()
 })
 
 const expiredMistral = 'Your Mistral session is no longer valid. Sign in again in AI integration.'
@@ -2779,7 +2895,7 @@ test('assistant requires both a connection and per-library permission', async ({
   await expect(page.locator('.reply')).toHaveCount(0)
 })
 
-for (const provider of ['Codex', 'Mistral', 'Claude']) {
+for (const provider of ['Codex', 'Mistral', 'Claude', 'Ollama']) {
   test(`${provider} reads nested notes and PDF pages on demand and respects current-note scope`, async ({
     page,
   }) => {
@@ -2807,9 +2923,14 @@ for (const provider of ['Codex', 'Mistral', 'Claude']) {
     await page.getByRole('tab', { name: 'AI integration' }).click()
     await page.getByRole('group', { name: 'Notes' }).getByRole('checkbox').check()
     await page.getByRole('combobox', { name: 'Default provider' }).selectOption(provider)
-    const name = provider === 'Codex' ? 'Sign in to ChatGPT' : 'Sign in to ' + provider
-    await page.getByRole('button', { name }).click()
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    if (provider === 'Ollama') {
+      await page.getByRole('button', { name: 'Connect to Ollama' }).click()
+      await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('library:7b')
+    } else {
+      const name = provider === 'Codex' ? 'Sign in to ChatGPT' : 'Sign in to ' + provider
+      await page.getByRole('button', { name }).click()
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    }
     await page.keyboard.press('Escape')
     const ask = page.getByRole('button', { name: 'Ask your library' })
     await ask.click()
@@ -2836,7 +2957,7 @@ for (const provider of ['Codex', 'Mistral', 'Claude']) {
     await expect(ask).toBeVisible()
     await page.locator('#settings').click()
     await page.getByRole('tab', { name: 'AI integration' }).click()
-    await page.getByRole('button', { name: 'Sign out' }).click()
+    await page.getByRole('button', { name: provider === 'Ollama' ? 'Disconnect' : 'Sign out' }).click()
     await expect(ask).toHaveCount(0)
   })
 }
@@ -3244,8 +3365,17 @@ test('switching and clearing chats isolates all providers across restarts', asyn
   async function switchProvider(provider: string) {
     await pressShortcut(page, 'settings')
     await page.getByRole('tab', { name: 'AI integration' }).click()
-    const login = page.getByRole('button', { name: 'Sign in to ' + provider })
-    if (await login.isVisible()) await login.click()
+    const login = page.getByRole('button', {
+      name: provider === 'Ollama' ? 'Connect to Ollama' : 'Sign in to ' + provider,
+    })
+    if (await login.isVisible()) {
+      await login.click()
+      if (provider === 'Ollama')
+        await page
+          .getByRole('group', { name: 'Ollama', exact: true })
+          .getByRole('combobox')
+          .selectOption('library:7b')
+    }
     await page.getByRole('combobox', { name: 'Default provider' }).selectOption(provider)
     await page.keyboard.press('Escape')
     await expect(page.locator('.sheetBar')).toContainText(provider)
@@ -3270,6 +3400,12 @@ test('switching and clearing chats isolates all providers across restarts', asyn
   await message.press('Enter')
   await expect(log).toContainText('Claude question')
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('prompt')!).history)).toEqual([])
+  await switchProvider('Ollama')
+  await expect(log).toBeEmpty()
+  await message.fill('Local question')
+  await message.press('Enter')
+  await expect(log).toContainText('Local question')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('prompt')!).history)).toEqual([])
   await switchProvider('Codex')
   await expect(log).toContainText('Answer for /Notes')
   await expect(log).not.toContainText('Mistral question')
@@ -3292,6 +3428,9 @@ test('switching and clearing chats isolates all providers across restarts', asyn
   await switchProvider('Claude')
   await expect(log.locator('.question')).toHaveText(['Claude question'])
   await clearProvider('Claude')
+  await switchProvider('Ollama')
+  await expect(log.locator('.question')).toHaveText(['Local question'])
+  await clearProvider('Ollama')
   await switchProvider('Mistral')
   await expect(log.locator('.question')).toHaveText(['New Mistral question'])
 })

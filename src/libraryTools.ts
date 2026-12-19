@@ -12,8 +12,8 @@ function textResult(data: unknown) {
   return { type: 'inputText', text: JSON.stringify(data) }
 }
 
-function excerpt(text: string, offset: number) {
-  let end = Math.min(offset + 16000, text.length)
+function excerpt(text: string, offset: number, length = 16000) {
+  let end = Math.min(offset + length, text.length)
   if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--
   return { text: text.slice(offset, end), nextOffset: end < text.length ? end : undefined }
 }
@@ -86,6 +86,37 @@ export function libraryTools(
   const paths = [...contents.keys(), ...folders, ...Object.keys(attachments)]
   const sources = new Set<string>()
 
+  function noteExcerpts(question: string, active?: string) {
+    const words = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu))].slice(0, 16)
+    const candidates = []
+    for (const [path, text] of contents) {
+      const title = path.toLowerCase()
+      const lower = text.toLowerCase()
+      let score = 0
+      let position = -1
+      for (const word of words) {
+        if (title.includes(word)) score += 2
+        const index = lower.indexOf(word)
+        if (index < 0) continue
+        score++
+        if (position < 0) position = index
+      }
+      if (path === active || score) candidates.push({ path, text, position, score })
+    }
+    candidates.sort(
+      (left, right) =>
+        Number(right.path === active) - Number(left.path === active) || right.score - left.score,
+    )
+    const selected = candidates.slice(0, 3)
+    const length = Math.floor(6000 / Math.max(1, selected.length))
+    return selected.map(({ path, text, position }) => {
+      let start = Math.max(0, Math.min(position - 300, text.length - length))
+      if (start && /[\uDC00-\uDFFF]/.test(text[start])) start--
+      sources.add(path)
+      return { path, excerpt: excerpt(text, start, length).text }
+    })
+  }
+
   function search(query: string, offset: number) {
     const needle = query.toLowerCase()
     const matches = []
@@ -109,6 +140,8 @@ export function libraryTools(
       const { query = '', path, offset = 0, page = 1 } = call.arguments
       if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(page) || page < 1)
         throw Error('Invalid offset or page')
+      if (call.tool === 'note_excerpts')
+        return { success: true, contentItems: [textResult(noteExcerpts(query, path))] }
       if (call.tool === 'library_search')
         return { success: true, contentItems: [textResult(search(query, offset))] }
       if (call.tool !== 'library_read' || typeof path !== 'string')

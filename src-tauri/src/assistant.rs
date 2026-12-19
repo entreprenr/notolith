@@ -2,6 +2,7 @@ mod claude;
 mod external;
 mod mistral;
 mod models;
+mod ollama;
 mod vibe;
 use crate::{
     mcp::{self, Server},
@@ -25,6 +26,7 @@ pub enum Provider {
     Codex,
     Mistral,
     Claude,
+    Ollama,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -478,6 +480,10 @@ impl ChatTools<'_> {
                 json!({"success":false,"contentItems":[{"type":"inputText","text":"Unknown tool"}]}),
             );
         }
+        self.library(params)
+    }
+
+    fn library(&self, params: &Value) -> Result<Value> {
         let call_id = params["callId"].as_str().ok_or("Missing tool call ID")?;
         let (sender, receiver) = mpsc::channel();
         {
@@ -536,10 +542,13 @@ pub async fn provider(
     provider: Provider,
     action: String,
     question: Option<Question>,
+    ollama_url: Option<String>,
 ) -> Result<Value> {
-    tauri::async_runtime::spawn_blocking(move || run(app, tools, provider, action, question))
-        .await
-        .map_err(message)?
+    tauri::async_runtime::spawn_blocking(move || {
+        run(app, tools, provider, action, question, ollama_url)
+    })
+    .await
+    .map_err(message)?
 }
 
 fn run(
@@ -548,6 +557,7 @@ fn run(
     provider: Provider,
     action: String,
     question: Option<Question>,
+    ollama_url: Option<String>,
 ) -> Result<Value> {
     let assistant = app.state::<Assistant>();
     let desk = app.state::<Desk>();
@@ -566,7 +576,7 @@ fn run(
     let cancellation = permission.cancellation.child_token();
     let _guard = cancellation.clone().drop_guard();
     drop(permission);
-    let chat = if let Some(question) = question {
+    let prepare = |question: Question| -> Result<_> {
         let servers = External::load(
             &storage(&app)?,
             &question.root,
@@ -584,13 +594,11 @@ fn run(
             cancellation: cancellation.clone(),
             channel: tools,
         };
-        Some((
+        Ok((
             question.prompt,
             tools,
             question.selection.unwrap_or_default(),
         ))
-    } else {
-        None
     };
     let open = |url: &str| -> Result<()> {
         app.opener()
@@ -599,9 +607,22 @@ fn run(
     };
     let result = (|| {
         let (command, server) = match provider {
+            Provider::Ollama => {
+                let client = ollama::Client::new(ollama_url.as_deref().unwrap_or_default())?;
+                let Some(mut question) = question else {
+                    return client.account(&action, &cancellation);
+                };
+                let selected = question.selection.take().unwrap_or_default();
+                let model = client.selected(&selected.model, &cancellation)?;
+                if !model.tools {
+                    question.servers.clear();
+                }
+                let (prompt, tools, _) = prepare(question)?;
+                return client.ask(prompt, tools, &model);
+            }
             Provider::Claude => {
                 let client = claude::Client::bundled(&app)?;
-                return match chat {
+                return match question.map(prepare).transpose()? {
                     Some((prompt, tools, selection)) => client.ask(prompt, tools, &selection.model),
                     None => client.account(&action, &cancellation, open),
                 };
@@ -609,6 +630,7 @@ fn run(
             Provider::Codex => (Session::bundled_command(&app)?, AppServer::Codex),
             Provider::Mistral => (vibe::bundled_command(&app)?, AppServer::Vibe),
         };
+        let chat = question.map(prepare).transpose()?;
         let permission = assistant.enabled.lock().map_err(message)?;
         if cancellation.is_cancelled() {
             return Err("Cancelled".into());

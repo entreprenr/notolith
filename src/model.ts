@@ -9,7 +9,7 @@ export type Snapshot = {
   folders: Record<string, Inventory>
   errors: string[]
 }
-export const providers = ['Codex', 'Mistral', 'Claude'] as const
+export const providers = ['Codex', 'Mistral', 'Claude', 'Ollama'] as const
 export type Provider = (typeof providers)[number]
 
 export type Preferences = {

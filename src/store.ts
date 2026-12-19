@@ -89,7 +89,7 @@ export const useDesk = create<State>(() => ({
   version: '',
   ready: false,
   assistantAction: '',
-  accounts: { Codex: '', Mistral: '', Claude: '' },
+  accounts: { Codex: '', Mistral: '', Claude: '', Ollama: '' },
   accountIssues: {},
   general: settings.value.general,
 }))

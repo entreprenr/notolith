@@ -600,6 +600,11 @@ footer .ask {
 .providerLogo[data-provider='Claude'] {
   background-image: url('/providers/claude.svg');
 }
+.providerLogo[data-provider='Ollama'] {
+  background-color: currentColor;
+  -webkit-mask: url('/providers/ollama.svg') center / contain no-repeat;
+  mask: url('/providers/ollama.svg') center / contain no-repeat;
+}
 .aiAccount strong {
   display: inline-flex;
   align-items: center;
@@ -671,6 +676,45 @@ footer .ask {
 .aiSettings .aiAccount .badge {
   display: flex;
   margin-top: 4px;
+}
+.localAddress,
+.localModels,
+.modelPicker {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.modelPicker .dropdown {
+  min-width: 0;
+}
+#preferences .refreshModels {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 8px;
+}
+.localAddress {
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.localAddress label {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+}
+#preferences .localAddress input {
+  height: 36px;
+  margin: 5px 0 0;
+}
+.aiSettings .aiChoice > label {
+  margin: 0;
+  font-size: inherit;
+}
+.localModels {
+  justify-content: space-between;
+  margin: 10px 0;
 }
 @container (max-width: 420px) {
   .aiSettings .aiName {

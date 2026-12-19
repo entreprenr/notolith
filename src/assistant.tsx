@@ -1,7 +1,7 @@
 import { settings as savedSettings } from './settingsStorage'
 import { Channel, invoke } from '@tauri-apps/api/core'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { LoaderCircle, Send, Square } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { LoaderCircle, RefreshCw, Send, Square } from 'lucide-react'
 import { Dropdown } from './Dropdown'
 import { eligible } from './commands'
 import {
@@ -55,6 +55,7 @@ const providerSettings = {
     billing:
       'Sign in with Claude Console. Claude Free does not include API credits. API usage may incur charges.',
   },
+  Ollama: { account: 'ollama', model: 'ollamaModel', reconnect: '' },
 } as const
 
 export function providerLogo(provider: string) {
@@ -73,13 +74,18 @@ function permission() {
   void invoke('permission', { root: prefs.ai ? root : '', servers, chat }).catch(notice)
 }
 
+type RequestOptions = {
+  ollamaUrl?: string
+  servers?: Server[]
+  prompt?: object
+  library?: ReturnType<typeof libraryTools>
+  reconnect?: Set<string>
+}
+
 async function request<T = string>(
   provider: Provider,
   action: 'login' | 'account' | 'logout' | 'models' | 'ask',
-  servers: Server[] = [],
-  prompt?: object,
-  library?: ReturnType<typeof libraryTools>,
-  reconnect?: Set<string>,
+  { ollamaUrl, servers = [], prompt, library, reconnect }: RequestOptions = {},
 ) {
   const scoped = action === 'ask'
   if (scoped && (!eligible() || activeProvider(state()) !== provider)) throw Error(t('AI disabled'))
@@ -105,7 +111,8 @@ async function request<T = string>(
     const model = general[providerSettings[provider].model]
     const selection = provider === 'Codex' ? { model, effort: general.effort } : { model }
     const question = scoped ? { servers, prompt, root, selection } : undefined
-    return await invoke<T>('provider', { provider, action, question, tools })
+    if (provider === 'Ollama') ollamaUrl ??= general.ollamaUrl
+    return await invoke<T>('provider', { provider, action, question, tools, ollamaUrl })
   } catch (error) {
     const { reconnect } = providerSettings[provider]
     if (token === generation && reconnect && error === reconnect) {
@@ -167,10 +174,11 @@ async function restoreAccounts() {
 type AccountModel = {
   id: string
   name?: string
-  default: boolean
+  default?: boolean
   efforts?: string[]
   fallback?: string
   vision?: boolean
+  tools?: boolean
 }
 
 type Catalog = 'waiting' | 'loading' | { error: string } | { models: AccountModel[] }
@@ -181,6 +189,7 @@ function effortLabel(level: string) {
 }
 
 function ModelSettings({ provider }: { provider: Provider }) {
+  const modelId = useId()
   const { general: settings, assistantAction } = useDesk()
   const [catalog, setCatalog] = useState<Catalog>('waiting')
   useEffect(() => {
@@ -205,6 +214,24 @@ function ModelSettings({ provider }: { provider: Provider }) {
       </div>
     )
   const { models } = catalog
+  const refresh = provider === 'Ollama' && (
+    <button
+      className="refreshModels"
+      aria-label={t('Refresh models')}
+      title={t('Refresh models')}
+      disabled={!!assistantAction}
+      onClick={() => setCatalog('waiting')}
+    >
+      <RefreshCw aria-hidden="true" size={16} />
+    </button>
+  )
+  if (provider === 'Ollama' && !models.length)
+    return (
+      <div className="localModels" role="status">
+        {t('No local chat models yet. Finish downloading a model in Ollama, then refresh.')}
+        {refresh}
+      </div>
+    )
   const isCodex = provider === 'Codex'
   const modelKey = providerSettings[provider].model
   const selected = settings[modelKey]
@@ -223,29 +250,38 @@ function ModelSettings({ provider }: { provider: Provider }) {
 
   return (
     <>
-      <label className="aiChoice">
-        {t('Model')}
-        <Dropdown
-          value={unavailable ? selected : (chosen?.id ?? '')}
-          onChange={(event) => choose(event.target.value)}
-        >
-          <option value="" disabled={!isCodex && !recommended}>
-            {!isCodex && !recommended ? t('Choose a model') : t('Default')}
-            {recommended && ' · ' + (recommended.name ?? recommended.id)}
-          </option>
-          {unavailable && (
-            <option value={selected} disabled>
-              {t('Unavailable')} · {selected}
+      <div className="aiChoice">
+        <label htmlFor={modelId}>{t('Model')}</label>
+        <div className="modelPicker">
+          <Dropdown
+            id={modelId}
+            value={unavailable ? selected : (chosen?.id ?? '')}
+            onChange={(event) => choose(event.target.value)}
+          >
+            <option value="" disabled={!isCodex && !recommended}>
+              {!isCodex && !recommended ? t('Choose a model') : t('Default')}
+              {recommended && ' · ' + (recommended.name ?? recommended.id)}
             </option>
-          )}
-          {models.map((model) => (
-            <option key={model.id} value={model.id}>
-              {model.name ?? model.id}
-            </option>
-          ))}
-        </Dropdown>
-      </label>
-      {active?.vision === false && (
+            {unavailable && (
+              <option value={selected} disabled>
+                {t('Unavailable')} · {selected}
+              </option>
+            )}
+            {models.map((model) => (
+              <option key={model.id} value={model.id}>
+                {model.name ?? model.id}
+              </option>
+            ))}
+          </Dropdown>
+          {refresh}
+        </div>
+      </div>
+      {active?.tools === false && (
+        <p className="subtext">
+          {t('This model uses note excerpts. It cannot open attachments or call MCP tools.')}
+        </p>
+      )}
+      {active?.vision === false && active.tools !== false && (
         <p className="subtext">{t('This model cannot read images or scanned PDF pages.')}</p>
       )}
       {isCodex && (
@@ -272,7 +308,89 @@ function ModelSettings({ provider }: { provider: Provider }) {
   )
 }
 
-function Account({ provider }: { provider: Provider }) {
+function OllamaConnection() {
+  const { assistantAction, accounts, accountIssues, general: settings } = useDesk()
+  const [address, setAddress] = useState(settings.ollamaUrl)
+  const [error, setError] = useState('')
+  const connected = accounts.Ollama
+  const connecting = assistantAction === 'login:Ollama'
+  const issue = error || accountIssues.Ollama
+
+  async function connect() {
+    const token = generation
+    setError('')
+    try {
+      const url = await request('Ollama', 'login', { ollamaUrl: address })
+      if (token !== generation) return
+      setAddress(url)
+      general({ ollamaUrl: url })
+      saveAccount('Ollama', url)
+    } catch (error) {
+      if (token === generation) setError(String(error))
+    }
+  }
+
+  return (
+    <div role="group" aria-label="Ollama">
+      <div className="prefRow aiAccount">
+        <div className="detail">
+          <strong>{providerLogo('Ollama')}Ollama</strong>
+          {connected && <div className="badge">{connected}</div>}
+        </div>
+        {savedSettings.value.ollama && (
+          <button
+            className="secondary"
+            disabled={!!assistantAction}
+            onClick={() => {
+              setError('')
+              saveAccount('Ollama', '')
+            }}
+          >
+            {t('Disconnect')}
+          </button>
+        )}
+      </div>
+      {connected ? (
+        <ModelSettings key={connected} provider="Ollama" />
+      ) : (
+        <form
+          className="localAddress"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!assistantAction) void connect()
+          }}
+        >
+          <label>
+            {t('Local server')}
+            <input
+              value={address}
+              spellCheck={false}
+              autoComplete="off"
+              required
+              disabled={connecting}
+              onChange={(event) => setAddress(event.target.value)}
+            />
+          </label>
+          {connecting ? (
+            <button type="button" onClick={permission}>
+              {t('Cancel')}
+            </button>
+          ) : (
+            <button className="primary" disabled={!!assistantAction}>
+              {t(accountIssues.Ollama ? 'Retry' : 'Connect to Ollama')}
+            </button>
+          )}
+        </form>
+      )}
+      {!connecting && issue && <div role="alert">{t(issue)}</div>}
+      <p className="subtext">
+        {t('Local models need no sign-in. Checked MCP servers can still receive tool arguments.')}
+      </p>
+    </div>
+  )
+}
+
+function Account({ provider }: { provider: Exclude<Provider, 'Ollama'> }) {
   const { assistantAction, accounts, accountIssues } = useDesk()
   const { signIn, reconnect, billing } = providerSettings[provider]
   const connected = accounts[provider]
@@ -381,9 +499,13 @@ export function Integration() {
           ))}
         </Dropdown>
       </label>
-      {providers.map((provider) => (
-        <Account key={provider} provider={provider} />
-      ))}
+      {providers.map((provider) =>
+        provider === 'Ollama' ? (
+          <OllamaConnection key={provider} />
+        ) : (
+          <Account key={provider} provider={provider} />
+        ),
+      )}
       <p className="subtext">
         {t(
           'The selected provider can search and read notes and attachments in enabled libraries. It receives your question, recent chat with that provider and requested content. Signing out affects all libraries using that account.',
@@ -621,14 +743,12 @@ export function Chat({ provider, messages, busy }: ReturnType<typeof useConversa
         scope: all ? 'library' : 'current note',
         history,
       }
-      const { answer, calls: results } = await request<ChatResult>(
-        provider,
-        'ask',
-        selected,
+      const { answer, calls: results } = await request<ChatResult>(provider, 'ask', {
+        servers: selected,
         prompt,
         library,
         reconnect,
-      )
+      })
       const calls = results.map(({ url, ...result }) => ({
         ...result,
         server: selected.find((server) => server.url === url)?.name ?? 'MCP',

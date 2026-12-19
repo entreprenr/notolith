@@ -173,7 +173,16 @@ it('loads Codex-only settings without enabling new accounts or overriding a libr
     codex: true,
     mistral: false,
     claude: false,
-    general: { provider: 'Codex', model: 'main', effort: 'high', mistralModel: '', claudeModel: '' },
+    ollama: false,
+    general: {
+      provider: 'Codex',
+      model: 'main',
+      effort: 'high',
+      mistralModel: '',
+      claudeModel: '',
+      ollamaModel: '',
+      ollamaUrl: 'http://127.0.0.1:11434',
+    },
     preferences: { '/Archive': { ai: true, provider: '' }, '/Other': { ai: false, provider: 'Codex' } },
   })
 })
@@ -181,6 +190,9 @@ it('loads Codex-only settings without enabling new accounts or overriding a libr
 it.each([
   { mistral: 'true' },
   { claude: 'true' },
+  { ollama: 'true' },
+  { general: { ollamaUrl: 11434 } },
+  { general: { ollamaModel: false } },
   { general: { claudeModel: 1 } },
   { general: { mistralModel: false } },
   { general: { provider: 'unknown' } },
