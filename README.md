@@ -11,7 +11,7 @@ Notolith is a desktop Markdown editor for local folders.
 
 Choose a package from [GitHub Releases](https://github.com/entreprenr/notolith/releases). If your platform has no published package yet, [build from source](docs/development.md#build-a-desktop-package).
 
-- **Windows x64** — Run the `.exe` installer and follow the prompts.
+- **Windows x64** — Run the `.exe` installer. To upgrade, close Notolith and run the newer installer under the same Windows account.
 - **macOS** — Open the `.dmg` for Apple Silicon or Intel and drag Notolith into Applications.
 - **Linux x64** — Move the `.AppImage` to a permanent folder, allow execution in its file properties and launch it once to register the desktop shortcut.
 
@@ -25,5 +25,7 @@ Install Node.js 24, pnpm 10, stable Rust with Cargo and the [Tauri 2 prerequisit
 pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
+
+On x64 Linux, use [Build all](docs/development.md#cross-build-from-linux) to generate the AppImage, Windows installer and both macOS disk images.
 
 [Features](docs/features.md) · [Behavior](docs/behavior.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md)

@@ -1,4 +1,4 @@
-import { stageArchive } from './stage-archive.mjs'
+import { archiveDirectory, stageArchive } from './stage-archive.mjs'
 
 const version = '3.2.7'
 const digests = {
@@ -15,5 +15,7 @@ const expected = digests[target]
 if (!expected) throw Error('Unsupported Vibe target ' + target)
 const file = `vibe-app-server-${target}-${version}.zip`
 const url = `https://github.com/mistralai/mistral-vibe/releases/download/v${version}/${file}`
-await stageArchive('target/sidecars/vibe.zip', url, expected)
+const archive = archiveDirectory + '/vibe.zip'
+await stageArchive(archive, url, expected)
+console.log('cargo:rerun-if-changed=' + archive)
 console.log('cargo:rustc-env=VIBE_SHA256=' + expected)

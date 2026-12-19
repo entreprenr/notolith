@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { stageArchive } from './stage-archive.mjs'
+import { archiveDirectory, stageArchive } from './stage-archive.mjs'
 
 const version = '2.22.0'
 const digests = {
@@ -20,7 +20,7 @@ if (!digest) throw Error('Unsupported Anthropic CLI target ' + target)
 
 const extension = platform === 'linux' ? 'tar.gz' : 'zip'
 const file = `ant_${version}_${target}.${extension}`
-const archive = 'target/sidecars/ant.' + extension
+const archive = join(archiveDirectory, 'ant.' + extension)
 const url = `https://github.com/anthropics/anthropic-cli/releases/download/v${version}/${file}`
 await stageArchive(archive, url, digest)
 

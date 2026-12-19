@@ -16,7 +16,9 @@ fn stage_codex() {
     let package = Path::new("../node_modules/@openai/codex")
         .canonicalize()
         .expect("Run pnpm install before building Notolith");
-    let vendor_target = target.replace("linux-gnu", "linux-musl");
+    let vendor_target = target
+        .replace("linux-gnu", "linux-musl")
+        .replace("windows-gnu", "windows-msvc");
     let binaries = package
         .with_file_name(format!("codex-{platform}-{architecture}"))
         .join("vendor")
@@ -62,7 +64,7 @@ fn stage_client(name: &str) {
 
 fn main() {
     println!("cargo:rerun-if-changed=../scripts/stage-archive.mjs");
-    println!("cargo:rerun-if-changed=target/sidecars/vibe.zip");
+    println!("cargo:rerun-if-env-changed=NOTOLITH_ARCHIVE_DIR");
     stage_client("vibe");
     stage_client("ant");
     if env::var("CARGO_CFG_TARGET_OS").unwrap() == "linux" {

@@ -12,6 +12,13 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 - For verification alone, select **Actions → Desktop → Run workflow** and choose a branch. This runs `verify` on Ubuntu, Windows and macOS and skips `draft`.
 - A `v*` tag triggers verification. The `draft` job requires successful verification and a tag matching the Cargo version exactly, such as `v0.1.0` for `0.1.0`. A manual run targeting a version tag can also start the release job.
 
+## Local installer builds on Linux
+
+- From x64 Linux use **Build Windows Installer**, **Build macOS Installer** or **Build all**. The corresponding commands are `scripts/installers.sh windows`, `macos` and `all`. Check prerequisites in [development.md](../../../docs/development.md#cross-build-from-linux). Outputs are in `src-tauri/target/release/bundle/{nsis,dmg,appimage}`. Keep the combined build on `scripts/appimage.sh build` to avoid installing anything.
+- Use the locked cross-platform pnpm install and separate `target/sidecars/<target>/` caches for Vibe and ant. Check the actual Vibe ZIP digest inside each installer. Its destination stays `target/sidecars/vibe.zip`. Compare each packaged helper with the matching staged executable.
+- Local Windows builds use MinGW and the x64 MSVC Codex distribution. Check `WebView2Loader.dll` beside `notolith.exe`. Preserve the NSIS product, publisher and current-user scope across the local and native MSVC builds. Test upgrading from an earlier version in a custom install folder and verify the library and settings survive.
+- Local DMGs use generated framework declarations, Zig Darwin headers, ad-hoc signing and dmg-packer. Keep the SDK inputs and supplemental imports in `scripts/macos/` in sync with Rust dependencies. Recheck the data fork checksum correction when updating the packer. Test both images with 7-Zip and verify the Applications link, executable modes, architecture, Info.plist and original helper signatures. On each Mac, mount with hdiutil and test the installed app. Use native signing and notarization for release.
+
 ## Bundled Codex
 
 - Install the locked pnpm dependencies including optional platform packages before Cargo tests. Keep Intel macOS support on Apple Silicon build hosts. When upgrading Codex, verify the bundled notices and test the App Server login and dynamic tool protocol.

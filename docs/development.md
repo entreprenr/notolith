@@ -75,7 +75,7 @@ pnpm tauri build --debug --no-bundle
 
 | Check | What it exercises |
 | --- | --- |
-| `pnpm test` | Vitest tests under `src/` for note, path, link and replacement logic, settings, library tools, module names and Linux packaging scripts |
+| `pnpm test` | Vitest tests under `src/` for note, path, link and replacement logic, settings, library tools, module names and packaging. The Linux installer fixtures use Python 3.11 or newer. |
 | `pnpm e2e` | Playwright drives Chromium with a simulated Tauri IPC bridge, two default in-memory libraries, sample attachments and mock assistant responses. Session storage simulates native JSON files across reloads. |
 | `pnpm build` | TypeScript checks source, tests and root configuration with strict and unused-symbol checks. Vite then builds `dist/`. |
 | `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, bundled Codex, Vibe startup, a loopback Mistral API, Anthropic CLI sign-in, loopback Claude and Ollama APIs and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
@@ -155,6 +155,28 @@ Use the terminal running Tauri for native build errors and launcher diagnostics.
 ## Build a desktop package
 
 After [setting up the checkout](#set-up-a-checkout), run `pnpm tauri build` on the target platform. Output goes under `src-tauri/target/release/bundle/`. Look in `nsis/` for Windows, `dmg/` for macOS or `appimage/` for Linux. Follow the [installation steps](../README.md#install) with the local artifact. Local builds do not receive the release workflow’s signing configuration.
+
+### Cross-build from Linux
+
+On x64 Linux, use IntelliJ IDEA’s Shell Script configurations or run [installers.sh](../scripts/installers.sh) from the repository root. All paths below are relative to `src-tauri/target/release/bundle/`. These actions only generate files. They leave the installed app and GitHub releases untouched.
+
+| Run configuration | Command | Output for version 0.1.0 |
+| --- | --- | --- |
+| **Build Windows Installer** | `./scripts/installers.sh windows` | `nsis/Notolith_0.1.0_x64-setup.exe` |
+| **Build macOS Installer** | `./scripts/installers.sh macos` | Apple Silicon `dmg/Notolith_0.1.0_aarch64.dmg` and Intel `dmg/Notolith_0.1.0_x64.dmg` |
+| **Build all** | `./scripts/installers.sh all` | Both rows above plus `appimage/Notolith-0.1.AppImage` |
+
+Start with the [checkout prerequisites](#set-up-a-checkout), Rust managed by rustup, Python 3.11+ and `unzip`. For Windows add MinGW-w64 and NSIS 3. For macOS add Clang, LLVM, LLD, curl, zstd and Go 1.25+ (or install [dmg-packer](https://pkg.go.dev/github.com/jetbrains/go-dmg-packer) v0.1.0 on PATH). For example, on Ubuntu 26.04 install the extra tools for both builds with
+
+```sh
+sudo apt-get install gcc-mingw-w64-x86-64 nsis unzip python3 clang llvm lld curl zstd golang-go
+```
+
+The first run adds the selected Rust targets, installs locked platform dependencies with pnpm and downloads the corresponding assistant clients. Allow several GB of free space. The [macOS setup script](../scripts/macos/setup.sh) caches the generated [apple-sdk-gen](https://github.com/apple-cross-toolchain/apple-sdk-gen) linker definitions, Zig Darwin C headers and packaging tools under `.build-tools/macos/`. It verifies the downloaded archives. Set `SDKROOT` to an absolute path to use an existing compatible macOS sysroot. The local DMGs target macOS 12 or later to support the bundled Anthropic CLI.
+
+Windows uses a per-user NSIS installer. Close the app, run a newer installer from the same account and follow the upgrade prompts. The installer detects the installed version and reuses its folder. Keep the product name, publisher, identifier and [install mode](../src-tauri/tauri.windows.conf.json) stable across versions. Test a real upgrade on Windows with a disposable library, including a custom install path, settings and shortcut checks.
+
+Local Windows installers are unsigned. The macOS apps are ad-hoc signed and lack notarization. Use the [native release workflow](#versioning-and-releases) for signed distribution and automatic updates. On Linux, `7z t` and `7z l -slt` can check the archives and list their contents. Before publishing, test installation and launch on each target system.
 
 ### Linux AppImage workflow
 
