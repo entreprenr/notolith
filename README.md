@@ -13,7 +13,7 @@ Choose a package from [GitHub Releases](https://github.com/entreprenr/notolith/r
 
 - **Windows x64** — Run the unsigned `-setup.exe` installer. SmartScreen may warn about the unknown publisher.
 - **macOS** — Open the `aarch64.dmg` for Apple Silicon or `x64.dmg` for Intel and drag Notolith into Applications. These ad-hoc signed builds lack notarization. If Gatekeeper blocks a trusted download, use **System Settings → Privacy & Security → Open Anyway**.
-- **Linux x64** — Move the `.AppImage` to a permanent folder, allow execution in its file properties and launch it once to register the desktop shortcut.
+- **Linux x64** — Move the `.AppImage` to a permanent folder, allow execution in its file properties and launch it once to register the desktop shortcut. Updates refresh the versioned filename and shortcut.
 
 Only proceed with downloads you trust. [App updates](docs/behavior.md#settings-and-updates) are signed separately. Check manually in **Settings → General → App updates**.
 

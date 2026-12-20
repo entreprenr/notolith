@@ -321,15 +321,11 @@ async fn export_pdf(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<()> 
 fn main() {
     let mut context = tauri::generate_context!();
     context.config_mut().app.windows[0].create = false;
-    tauri::Builder::default()
-        .setup(|app| {
-            window::create(app)?;
-            #[cfg(target_os = "linux")]
-            if let Err(error) = desktop::register_appimage(app) {
-                eprintln!("Could not update Notolith desktop entry: {error}");
-            }
-            Ok(())
-        })
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(desktop::launch_environment(&context.package_info().version));
+    builder
+        .setup(|app| Ok(window::create(app)?))
         .manage(Desk::default())
         .manage(assistant::Assistant::default())
         .plugin(tauri_plugin_dialog::init())

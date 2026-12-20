@@ -243,6 +243,8 @@ Themes, appearance, sidebar links, configured properties, reading state, AI perm
 
 In packaged builds, automatic checks default to on at startup and every 24 hours. **Settings → General → App updates → Check for updates** starts a manual check even when automatic checks are off. A successful check records the version and time and links to its GitHub release. An available update downloads before the prompt. **Later** defers installation. **Install and restart** flushes edits, installs and relaunches. A failed check can be retried. Repeated checks reuse an already downloaded version. The updater verifies the package signature and version against the public key bundled with Notolith.
 
+On Linux, the first launch after an update renames a standard AppImage in its current folder and updates the desktop shortcut. For example, `Notolith-1.0.0-x64.AppImage` becomes `Notolith-1.0.1-x64.AppImage`. Custom names stay unchanged. If the new filename is already taken or the folder prevents renaming, the shortcut continues to launch the updated app under its old name.
+
 ## Ask your library
 
 The first time you sign in to Codex, Mistral Cloud or Claude Console, Notolith downloads only that provider’s client. You can follow the download in **Settings → AI integration** and cancel before the browser opens. Cloud services need internet access, a browser and an unlocked system credential store.

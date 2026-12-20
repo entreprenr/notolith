@@ -215,6 +215,10 @@ pub fn create(app: &App) -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     let builder = builder.data_directory(crate::data::webview_profile(app)?);
     let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    if let Err(error) = window.set_icon(tauri::include_image!("icons/128x128.png")) {
+        eprintln!("Could not set Notolith window icon: {error}");
+    }
     if let Ok(state) = state {
         *state.placement.lock().unwrap() = placement;
         app.manage(state);

@@ -205,6 +205,8 @@ Launch the installed file once. For example, version `1.0.0` installs as `~/Appl
 - `applications/com.entreprenr.notolith.desktop` for the executable path and `StartupWMClass=Notolith`
 - `icons/hicolor/128x128/apps/com.entreprenr.notolith.png` for the icon referenced by the launcher
 
+Tauri installs updates at the existing AppImage path. At startup, [desktop.rs](../src-tauri/src/desktop.rs) compares the embedded version with the standard filename. It renames an older filename without overwriting another file, refreshes the launcher and passes the resulting path to Tauri for subsequent updates and restarts. If launcher registration fails after a rename, it attempts to restore the old filename.
+
 A newer version refreshes the entry. Launching the same version from a different location repairs its path. Older versions leave a newer launcher intact. GTK registers the matching application ID on the session bus, which can limit concurrent instances. Check the entry with `desktop-file-validate` and on X11 run `xprop WM_CLASS _GTK_APPLICATION_ID _NET_WM_ICON` and select the window. Verify grouping and the icon separately in GNOME.
 
 ## Versioning and releases
