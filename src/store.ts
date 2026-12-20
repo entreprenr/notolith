@@ -478,7 +478,6 @@ export async function switchLibrary(root: string) {
       settings.changed(notice)
     }
     await reload(true)
-    if (root) notice(root.split(/[\\/]/).pop())
   })
   await flush()
 }
@@ -635,7 +634,5 @@ export async function startup() {
     if (roots.length) await switchLibrary(roots.includes(last) ? last : roots[0])
   } catch (error) {
     notice(error)
-  } finally {
-    patch({ ready: true })
   }
 }

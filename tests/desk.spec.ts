@@ -6,6 +6,7 @@ async function pressShortcut(
   page: Page,
   command: 'add' | 'replace' | 'search' | 'settings' | 'nextLibrary',
 ) {
+  await expect(page.locator('#splash')).toHaveCount(0)
   const mac = await page.evaluate(() => /Mac/.test(navigator.platform))
   const modifier = mac ? 'Meta' : 'Control'
   const shortcuts = {
@@ -146,6 +147,9 @@ test.beforeEach(async ({ page }) => {
         case 'plugin:window|is_maximized':
         case 'plugin:window|is_fullscreen':
           return false
+        case 'plugin:window|show':
+          performance.mark('window-shown')
+          return
         case 'plugin:window|close':
           return listeners['tauri://close-requested']({})
         case 'plugin:window|destroy':
@@ -205,6 +209,12 @@ test.beforeEach(async ({ page }) => {
         case 'deletion_inventory':
           return { notes: 2, folders: 1, others: 3, revision: 'full' }
         case 'scan':
+          performance.mark('scan-started')
+          if (sessionStorage.getItem('holdScan')) {
+            await new Promise((resolve) =>
+              window.addEventListener('resume-scan', resolve, { once: true }),
+            )
+          }
           return {
             notes: Object.fromEntries(
               Object.entries(notes).map(([path, text]) => [path, { ...info, text }]),
@@ -413,6 +423,78 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('A')
 })
 
+test('the native window waits for the artwork and shows it for at least two seconds', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'yes'))
+  let releaseImage!: () => void
+  const imageReady = new Promise<void>((resolve) => (releaseImage = resolve))
+  await page.route('**/*splash.webp', async (route) => {
+    await imageReady
+    await route.continue()
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => performance.getEntriesByName('scan-started').length)
+  await expect(page.locator('#splash img')).toHaveJSProperty('complete', false)
+  expect(await page.evaluate(() => performance.getEntriesByName('window-shown'))).toHaveLength(0)
+  releaseImage()
+  await page.waitForFunction(() => performance.getEntriesByName('window-shown').length)
+  await expect(page.locator('#splash img')).toHaveJSProperty('naturalWidth', 1920)
+  await expect(page.locator('#splash img')).toHaveJSProperty('naturalHeight', 1080)
+  await expect(page.locator('.noteTitle')).toHaveCount(0)
+  await page.waitForSelector('#splash', { state: 'detached' })
+  expect(
+    await page.evaluate(() => performance.measure('visible', 'window-shown').duration),
+  ).toBeGreaterThanOrEqual(2000)
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await expect(page.locator('#notice')).toBeEmpty()
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  await expect(page.locator('#notice')).toBeEmpty()
+})
+
+test('the splash stays centered until a slow first scan finishes', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('holdScan', 'yes')
+  })
+  await page.setViewportSize({ width: 3840, height: 2160 })
+  await page.reload()
+  await page.waitForFunction(() => {
+    const [shown] = performance.getEntriesByName('window-shown')
+    return (
+      shown &&
+      performance.getEntriesByName('scan-started').length &&
+      performance.now() - shown.startTime > 2200
+    )
+  })
+  const splash = page.locator('#splash')
+  const artwork = splash.locator('img')
+  await expect(artwork).toHaveJSProperty('naturalWidth', 3840)
+  await expect(artwork).toHaveJSProperty('naturalHeight', 2160)
+  expect(await splash.boundingBox()).toEqual({ x: 0, y: 0, width: 3840, height: 2160 })
+  expect(await artwork.boundingBox()).toEqual({ x: 960, y: 540, width: 1920, height: 1080 })
+  await page.setViewportSize({ width: 360, height: 640 })
+  await expect(artwork).toBeInViewport({ ratio: 1 })
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-scan')))
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await expect(splash).toHaveCount(0)
+})
+
+test('missing artwork falls back to the app name and still reveals startup errors', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.clear()
+    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('failWrite', 'settings')
+  })
+  await page.route('**/*splash.webp', (route) => route.abort())
+  await page.reload()
+  await page.waitForFunction(() => performance.getEntriesByName('window-shown').length)
+  await expect(page.locator('#splash')).toHaveText('Notolith')
+  await expect(page.getByRole('alert')).toContainText('Disk full')
+  await expect(page.locator('#splash')).toHaveCount(0)
+})
+
 test('dialog titles and backdrops are window drag regions while popup menus dismiss outside', async ({
   page,
 }) => {
@@ -442,6 +524,7 @@ test('interrupted saves are reviewed before replaying drafts, including after re
   page,
 }) => {
   await page.evaluate(() => {
+    sessionStorage.setItem('nativeWindow', 'yes')
     const target = {
       root: '/Notes',
       path: 'A.md',
@@ -461,7 +544,10 @@ test('interrupted saves are reviewed before replaying drafts, including after re
   })
   await page.reload()
   const review = page.getByRole('dialog', { name: 'Interrupted saves' })
+  await page.waitForFunction(() => performance.getEntriesByName('window-shown').length)
+  await expect(review).toBeHidden()
   await expect(review).toContainText('A.md')
+  await expect(page.locator('#splash')).toBeVisible()
   await expect(review).toContainText('Original')
   await expect(review).toContainText('Partial text')
   await expect(review.getByText('Later')).toBeFocused()
@@ -469,6 +555,7 @@ test('interrupted saves are reviewed before replaying drafts, including after re
   expect(await page.evaluate(() => sessionStorage.getItem('revealed'))).toBe('Notolith-save-abc.md')
   await review.getByText('Restore note').click()
   await expect(page.getByText('Use version on disk')).toBeVisible()
+  await expect(page.locator('#splash')).toHaveCount(0)
   expect(await page.evaluate(() => (window as any).libraries['/Notes']['A.md'])).toBe('Original')
   expect(await page.evaluate(() => (window as any).saveAttempts)).toEqual([])
   await page.getByText('Use version on disk').click()

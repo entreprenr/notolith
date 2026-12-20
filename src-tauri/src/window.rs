@@ -179,6 +179,26 @@ fn screens(app: &App) -> Vec<Screen> {
         .collect()
 }
 
+#[cfg(target_os = "linux")]
+fn wait_for_webview_paint(window: &WebviewWindow) -> tauri::Result<()> {
+    use gtk::{cairo::Region, glib::ControlFlow, prelude::*};
+
+    // WebKitGTK starts painting only after mapping. Clip the first few frames to
+    // keep the empty native background off screen while the image is composited.
+    let widget = window.gtk_window()?;
+    widget.shape_combine_region(Some(&Region::create()));
+    let frames = std::cell::Cell::new(0);
+    widget.add_tick_callback(move |widget, _| {
+        frames.set(frames.get() + 1);
+        if frames.get() < 4 {
+            return ControlFlow::Continue;
+        }
+        widget.shape_combine_region(None);
+        ControlFlow::Break
+    });
+    Ok(())
+}
+
 pub fn create(app: &App) -> tauri::Result<()> {
     let config = &app.config().app.windows[0];
     let default = Placement {
@@ -211,10 +231,13 @@ pub fn create(app: &App) -> tauri::Result<()> {
     );
     let builder = WebviewWindowBuilder::from_config(app, config)?
         .inner_size(placement.size.width, placement.size.height)
+        .background_color(tauri::window::Color(252, 218, 150, 255))
         .visible(false);
     #[cfg(target_os = "linux")]
     let builder = builder.data_directory(crate::data::webview_profile(app)?);
     let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    wait_for_webview_paint(&window)?;
     #[cfg(target_os = "linux")]
     if let Err(error) = window.set_icon(tauri::include_image!("icons/128x128.png")) {
         eprintln!("Could not set Notolith window icon: {error}");
@@ -228,7 +251,6 @@ pub fn create(app: &App) -> tauri::Result<()> {
             eprintln!("Could not position window: {error}");
         }
     }
-    window.show()?;
     if placement.maximized {
         if let Err(error) = window.maximize() {
             eprintln!("Could not maximize window: {error}");

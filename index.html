@@ -4,9 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Notolith</title>
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fcda96;
+        color: #482913;
+        font: bold 10vmin serif;
+        user-select: none;
+      }
+      #splash img {
+        width: min(100vw, 100vh * 16 / 9, 1920px);
+        aspect-ratio: 16 / 9;
+        display: block;
+        pointer-events: none;
+        mask-image:
+          linear-gradient(to right, transparent, black 5% 95%, transparent),
+          linear-gradient(transparent, black 5% 95%, transparent);
+        mask-composite: intersect;
+      }
+    </style>
   </head>
   <body>
+    <picture id="splash" data-tauri-drag-region>
+      <source media="(max-width: 1920px) and (max-resolution: 1dppx)" srcset="/compact-splash.webp" />
+      <img src="/splash.webp" alt="Notolith" draggable="false" fetchpriority="high" />
+    </picture>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module">
+      import '/src/splash.ts'
+      void import('/src/main.tsx')
+    </script>
   </body>
 </html>

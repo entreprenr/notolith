@@ -37,6 +37,7 @@ import {
 import { scheduleUpdates, UpdatePrompt } from './Updates'
 import { startAssistant } from './assistant'
 import { pageZoom } from './settingsStorage'
+import { dismissSplash, minimumSplash } from './splash'
 import './desk.css'
 import './app.css'
 
@@ -179,6 +180,9 @@ function App() {
   const list = listing(),
     index = list.indexOf(active)
   useLayoutEffect(() => {
+    if (ready) dismissSplash()
+  }, [ready])
+  useLayoutEffect(() => {
     const html = document.documentElement
     html.dataset.theme = prefs.theme === 'medieval' ? 'medieval' : 'modern'
     html.dataset.mode = prefs.mode === 'dark' ? 'dark' : 'light'
@@ -294,6 +298,7 @@ document.addEventListener('focusin', () => {
   document.documentElement.toggleAttribute('data-tab-focus', tabPressed)
 })
 document.addEventListener('contextmenu', (event) => {
+  if (!state().ready) return
   const element = event.target as HTMLElement
   if (state().dialogs.length || element.closest('.sideSheet,textarea,input')) return
   event.preventDefault()
@@ -301,7 +306,7 @@ document.addEventListener('contextmenu', (event) => {
 })
 let hold = 0
 document.addEventListener('pointerdown', (event) => {
-  if (event.pointerType !== 'touch' || state().dialogs.length) return
+  if (!state().ready || event.pointerType !== 'touch' || state().dialogs.length) return
   const element = event.target as HTMLElement
   hold = window.setTimeout(() => {
     if (element.closest('.addTag,.addField')) element.closest<HTMLElement>('button')?.focus()
@@ -314,14 +319,17 @@ for (const type of ['pointermove', 'pointerup', 'pointercancel'])
 const application = createRoot(document.getElementById('root')!)
 application.render(<App />)
 void startup().then(
-  () => {
+  async () => {
+    await minimumSplash
+    patch({ ready: true })
     document.addEventListener('keydown', shortcuts)
     startAssistant()
     scheduleUpdates()
   },
-  (error) => {
+  async (error) => {
+    await minimumSplash
     application.render(
-      <main className="startupError">
+      <main className="startupError" ref={dismissSplash}>
         <WindowButtons />
         <section role="alert">
           <h2>{t('Could not load settings')}</h2>
