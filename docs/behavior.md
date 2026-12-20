@@ -63,6 +63,8 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 When editing a heading, you can add or remove leading hashes to change its level. Blank lines in the Markdown control the spacing above and below headings in both themes. The note title separator provides the gap before the first line.
 
+Block quotes keep their indentation and italic text while you edit the `>` markers. A line containing only `>` preserves a blank line between quoted paragraphs in the preview.
+
 A Markdown divider such as `---` on its own line after a blank line keeps the same height while you edit it. In the Medieval theme, a gold ornament marks the center of each rendered divider, including those below note titles and between sections.
 
 Fenced code uses the same background, font and spacing in both modes. The preview reserves space for the hidden fences so the code stays in place.

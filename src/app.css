@@ -536,6 +536,25 @@ footer .ask {
 .rendered :is(p, ul, ol, pre) {
   margin: 0.4em 0;
 }
+.cm-content > .rendered blockquote,
+.cm-content > .rendered blockquote > p {
+  margin-block: 0;
+}
+.cm-content > .rendered blockquote > p:empty::before {
+  content: '\00a0';
+}
+.noteBody .cm-editor .cm-content .cm-line.sourceQuote {
+  --quoteIndent: 20px;
+  padding-left: var(--quoteIndent);
+  font-style: italic;
+  color: var(--secondary, #52634f);
+}
+.sourceQuote .quoteMarker {
+  display: inline-block;
+  white-space: pre;
+  min-width: var(--quoteIndent);
+  margin-left: calc(-1 * var(--quoteIndent));
+}
 .rendered hr,
 .cm-line.sourceRule {
   --rule-height: 29px;

@@ -5215,6 +5215,58 @@ test('heading hashes can be clicked, added and removed in both themes', async ({
   }
 })
 
+test('block quotes keep their lines and the following text in place while editing', async ({ page }) => {
+  const lines = ['> First ' + 'wrapped text '.repeat(10) + 'end', '> Second', '>', '> Last']
+  await replaceNoteBody(page, ['Before', '', ...lines, '', 'After'])
+  const quote = page.locator('.cm-content blockquote')
+  const following = page.locator('.cm-content p').last()
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
+    const first = await textPosition(quote, 'First')
+    const second = await textPosition(quote, 'Second')
+    const last = await textPosition(quote, 'Last')
+    const after = await textPosition(following, 'After')
+    await clickPreviewText(quote, 'Last')
+    const source = page.locator('.cm-line').filter({ hasText: /^>/ })
+    await expect(source).toHaveText(lines)
+    await expect(page.locator('.cm-activeLine')).toHaveText('> Last')
+    expect((await textPosition(source.first(), 'First')).y).toBe(first.y)
+    expect((await textPosition(source.nth(1), 'Second')).y).toBe(second.y)
+    expect((await textPosition(source.last(), 'Last')).y).toBe(last.y)
+    expect(await textPosition(following, 'After')).toEqual(after)
+    await page.keyboard.press('Tab')
+    expect(await textPosition(quote, 'Last')).toEqual(last)
+    expect(await textPosition(following, 'After')).toEqual(after)
+  }
+})
+
+test('quote markers remain editable and quoted blank lines keep their height', async ({ page }) => {
+  await replaceNoteBody(page, ['>', '> Quoted', '>', '>', '> Final', '>', '', 'After'])
+  await selectTheme(page, 'Medieval')
+  await page.evaluate(() => document.fonts.ready)
+  const quote = page.locator('.cm-content blockquote')
+  const following = page.locator('.cm-content p').last()
+  const first = await textPosition(quote, 'Quoted')
+  const last = await textPosition(quote, 'Final')
+  const after = await textPosition(following, 'After')
+  await clickPreviewText(quote, 'Final')
+  const active = page.locator('.cm-activeLine')
+  await expect(active).toHaveText('> Final')
+  expect((await textPosition(page.locator('.cm-line').filter({ hasText: 'Quoted' }), 'Quoted')).y).toBe(
+    first.y,
+  )
+  expect((await textPosition(active, 'Final')).y).toBe(last.y)
+  expect(await textPosition(following, 'After')).toEqual(after)
+  await clickPreviewText(active, '>')
+  await page.keyboard.press('Delete')
+  await expect(active).toHaveText(' Final')
+  await page.keyboard.type('>')
+  await expect(active).toHaveText('> Final')
+  await page.keyboard.press('Tab')
+  expect(await textPosition(following, 'After')).toEqual(after)
+})
+
 test('blank lines set the spacing around headings in both themes', async ({ page }) => {
   await replaceNoteBody(page, ['Before', '', '## Heading', '', '', 'After'])
   for (const theme of ['Modern', 'Medieval']) {

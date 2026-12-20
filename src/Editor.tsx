@@ -331,9 +331,27 @@ function previewOffset(source: string, block: HTMLElement, range: Range) {
   prefix.setEnd(node, range.startOffset)
   if (code) return codeOffset(source, block, code, prefix.toString())
   if (item) return textOffset(source, sourceBlockStart(source, block, item), prefix)
-  if (block.firstElementChild?.matches('p')) return textOffset(source, 0, prefix)
+  if (block.firstElementChild?.matches('p, blockquote')) return textOffset(source, 0, prefix)
   const first = source.indexOf(block.textContent.trim().slice(0, 5))
   return prefix.toString().length + Math.max(0, first)
+}
+
+function preserveQuoteLines(block: HTMLElement, source: string) {
+  const quote = block.firstElementChild
+  if (!quote?.matches('blockquote') || quote.querySelector(':scope > :not(p)')) return
+
+  // Markdown folds empty quote lines into paragraph breaks, but each occupies a source row.
+  let paragraph = quote.firstElementChild
+  let inParagraph = false
+  for (const line of source.split('\n')) {
+    if (/^ {0,3}>[ \t]*$/.test(line)) {
+      quote.insertBefore(document.createElement('p'), paragraph)
+      inParagraph = false
+    } else if (!inParagraph) {
+      paragraph = paragraph?.nextElementSibling ?? null
+      inParagraph = true
+    }
+  }
 }
 
 function alignCodePreview(block: HTMLElement, source: string) {
@@ -378,6 +396,7 @@ class Preview extends WidgetType {
       },
     })
     alignCodePreview(block, this.source)
+    preserveQuoteLines(block, this.source)
     block.tabIndex = -1
     return block
   }
@@ -456,7 +475,7 @@ function editsActiveLine(transaction: Transaction) {
   })
   const rule = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
   if (rule.test(before.text) !== rule.test(after.text)) return false
-  const marker = /^\s*(?:#{1,6}(?=\s|$)|[-+*>]|\d+[.)]|`+|~+|=+)/
+  const marker = /^\s*(?:#{1,6}(?=\s|$)|[-+*]|> ?|\d+[.)]|`+|~+|=+)/
   return inside && before.text.match(marker)?.[0] === after.text.match(marker)?.[0]
 }
 
@@ -491,6 +510,16 @@ function previews(path: string) {
       if (!focused || firstLine.from > end || lastLine.to < start) preview(start, end)
       else if (token.type === 'hr') {
         decorations.push(Decoration.line({ class: 'sourceRule' }).range(start))
+      } else if (token.type === 'blockquote') {
+        const quote = Decoration.line({ class: 'sourceQuote' })
+        const marker = Decoration.mark({ class: 'quoteMarker' })
+        for (let position = start; position <= end;) {
+          const line = state.doc.lineAt(position)
+          decorations.push(quote.range(position))
+          const prefix = /^ {0,3}> ?/.exec(line.text)
+          if (prefix) decorations.push(marker.range(position, position + prefix[0].length))
+          position = line.to + 1
+        }
       } else if (token.type === 'heading') {
         const heading = Decoration.line({ class: 'source-h' + token.depth })
         for (let position = start; position <= end; position = state.doc.lineAt(position).to + 1)
