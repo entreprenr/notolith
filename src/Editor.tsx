@@ -206,6 +206,24 @@ function closeCodeFence(view: EditorView, completion?: { from: number; value: st
   return true
 }
 
+function exitEmptyQuote(view: EditorView) {
+  const { state } = view
+  const cursor = state.selection.main
+  const line = state.doc.lineAt(cursor.head)
+  if (!cursor.empty || state.selection.ranges.length !== 1 || cursor.head !== line.to) return false
+  if (!/^ {0,3}(?:>[ \t]*)+$/.test(line.text)) return false
+  const marker = line.from + line.text.indexOf('>')
+  if (ensureSyntaxTree(state, marker + 1)?.resolveInner(marker, 1).name !== 'QuoteMark') return false
+
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: '\n' },
+    selection: { anchor: line.from + 1 },
+    scrollIntoView: true,
+    userEvent: 'input.type',
+  })
+  return true
+}
+
 function moveToLineStart(view: EditorView) {
   const { state } = view
   const cursor = state.selection.main
@@ -512,16 +530,6 @@ function previews(path: string) {
       if (!focused || firstLine.from > end || lastLine.to < start) preview(start, end)
       else if (token.type === 'hr') {
         decorations.push(Decoration.line({ class: 'sourceRule' }).range(start))
-      } else if (token.type === 'blockquote') {
-        const quote = Decoration.line({ class: 'sourceQuote' })
-        const marker = Decoration.mark({ class: 'quoteMarker' })
-        for (let position = start; position <= end;) {
-          const line = state.doc.lineAt(position)
-          decorations.push(quote.range(position))
-          const prefix = /^ {0,3}> ?/.exec(line.text)
-          if (prefix) decorations.push(marker.range(position, position + prefix[0].length))
-          position = line.to + 1
-        }
       } else if (token.type === 'heading') {
         const heading = Decoration.line({ class: 'source-h' + token.depth })
         for (let position = start; position <= end; position = state.doc.lineAt(position).to + 1)
@@ -590,6 +598,7 @@ export function Editor({ note }: { note: Note }) {
       doc: note.body.replaceAll('\r\n', '\n'),
       extensions: [
         EditorView.lineWrapping,
+        Prec.high(keymap.of([{ key: 'Enter', run: exitEmptyQuote }])),
         markdown(),
         history(),
         previews(note.path),

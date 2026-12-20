@@ -63,7 +63,9 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 When editing a heading, you can add or remove leading hashes to change its level. Blank lines in the Markdown control the spacing above and below headings in both themes. The note title separator provides the gap before the first line.
 
-In a block quote, press **Home** once to move past the `>` markers to the text and again to reach the start of the line. **Shift+Home** includes the markers. Block quotes keep their indentation and italic text while you edit the markers. A line containing only `>` preserves a blank line between quoted paragraphs in the preview.
+Block quotes show plain Markdown while you edit them. Press **Home** once to move past the `>` markers to the text and again to reach the start of the line. **Shift+Home** includes the markers.
+
+Press **Enter** to continue a quote. Press **Enter** again on the empty quoted line to start a paragraph outside the quote. The preview preserves blank lines marked with `>` between quoted paragraphs.
 
 A Markdown divider such as `---` on its own line after a blank line keeps the same height while you edit it. In the Medieval theme, a gold ornament marks the center of each rendered divider, including those below note titles and between sections.
 

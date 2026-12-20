@@ -5239,6 +5239,30 @@ test('heading hashes can be clicked, added and removed in both themes', async ({
   }
 })
 
+test('two presses of Enter leave a block quote and start a separate paragraph', async ({ page }) => {
+  await replaceNoteBody(page, ['> Quoted'])
+  const quote = page.locator('.cm-content blockquote')
+  await quote.click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.cm-activeLine')).toHaveText('>')
+  await page.keyboard.press('Enter')
+  await expect(quote).toHaveText('Quoted')
+  await page.keyboard.type('Outside')
+  await expect(page.locator('.cm-line')).toHaveText(['', 'Outside'])
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content .rendered > p')).toHaveText('Outside')
+  await expect(quote).toHaveText('Quoted')
+})
+
+test('Enter preserves a literal quote marker in fenced code', async ({ page }) => {
+  await replaceNoteBody(page, ['```', '>', '```'])
+  await clickPreviewText(page.locator('.cm-content pre'), '>')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.cm-line')).toHaveText(['```', '>', '', '```'])
+})
+
 test('block quotes keep their lines and the following text in place while editing', async ({ page }) => {
   const lines = ['> First ' + 'wrapped text '.repeat(10) + 'end', '> Second', '>', '> Last']
   await replaceNoteBody(page, ['Before', '', ...lines, '', 'After'])
@@ -5254,6 +5278,9 @@ test('block quotes keep their lines and the following text in place while editin
     await clickPreviewText(quote, 'Last')
     const source = page.locator('.cm-line').filter({ hasText: /^>/ })
     await expect(source).toHaveText(lines)
+    await expect(source.last()).toHaveCSS('font-style', 'normal')
+    await expect(source.last()).toHaveCSS('padding-left', '0px')
+    expect(await source.last().evaluate((line) => line.firstChild?.textContent)).toBe('> Last')
     await expect(page.locator('.cm-activeLine')).toHaveText('> Last')
     expect((await textPosition(source.first(), 'First')).y).toBe(first.y)
     expect((await textPosition(source.nth(1), 'Second')).y).toBe(second.y)
