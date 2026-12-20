@@ -21,10 +21,18 @@ import {
   StateEffect,
   StateField,
   Text as EditorText,
+  type ChangeSpec,
+  type StateCommand,
   type Range as DecorationRange,
-  type Transaction,
+  Transaction,
 } from '@codemirror/state'
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import {
+  commonmarkLanguage,
+  deleteMarkupBackward,
+  insertNewlineContinueMarkup,
+  markdown,
+  markdownLanguage,
+} from '@codemirror/lang-markdown'
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import {
   cursorLineEnd,
@@ -44,11 +52,10 @@ import {
   type CompletionContext,
   type Completion,
 } from '@codemirror/autocomplete'
-import { marked } from 'marked'
 import { current, edit, files, paths, state, t } from './store'
 import { type Note, name, title } from './model'
 import { headings, resolve, shortest } from './links'
-import { addLinkedNote, renderMarkdown, validNoteTarget } from './markdown'
+import { addLinkedNote, noteBlocks, renderMarkdown, validNoteTarget } from './markdown'
 import { highlightSource, languageSuggestions } from './codeHighlight'
 
 function completeLanguage(context: CompletionContext) {
@@ -233,10 +240,67 @@ function leaveEditor(view: EditorView) {
   return true
 }
 
-function changeListIndent(view: EditorView, outdent = false) {
-  const transaction = indentList(view.state, outdent)
-  if (transaction) view.dispatch(transaction)
-  return true
+function separateListRange(state: EditorState) {
+  const { doc, selection } = state
+  const line = doc.lineAt(selection.main.from)
+  let node = syntaxTree(state).resolve(line.to, -1)
+  while (node.parent && !node.parent.type.isTop) node = node.parent
+  if (node.name !== 'BulletList' && node.name !== 'OrderedList') return
+  let from = node.from
+  let to = node.to
+  const items = node.getChildren('ListItem')
+  for (let index = 1; index < items.length; index++) {
+    const previous = items[index - 1]
+    const next = items[index]
+    if (doc.lineAt(next.from).number <= doc.lineAt(previous.to).number + 1) continue
+    if (next.from <= line.from) from = next.from
+    else {
+      to = previous.to
+      break
+    }
+  }
+  if (line.to <= to && (from !== node.from || to !== node.to)) return { from, to }
+}
+
+// CodeMirror's Markdown commands otherwise continue and renumber across blank lines.
+function listCommand(command: StateCommand) {
+  return (view: EditorView) => {
+    const range = separateListRange(view.state)
+    if (!range) return command(view)
+    const { from, to } = range
+    const { anchor, head, to: end } = view.state.selection.main
+    if (end > to) return false
+    const state = EditorState.create({
+      doc: view.state.doc.slice(from, to),
+      selection: { anchor: anchor - from, head: head - from },
+      extensions: [commonmarkLanguage],
+    })
+    return command({
+      state,
+      dispatch(transaction) {
+        const changes: ChangeSpec[] = []
+        transaction.changes.iterChanges((start, end, _newStart, _newEnd, insert) => {
+          changes.push({ from: from + start, to: from + end, insert })
+        })
+        const { anchor, head } = transaction.newSelection.main
+        view.dispatch({
+          changes,
+          selection: { anchor: from + anchor, head: from + head },
+          userEvent: transaction.annotation(Transaction.userEvent),
+          annotations: isolateHistory.of('full'),
+          scrollIntoView: true,
+        })
+      },
+    })
+  }
+}
+
+function changeListIndent(outdent: boolean) {
+  return listCommand(({ state, dispatch }) => {
+    const transaction = indentList(state, outdent)
+    if (transaction) dispatch(state.update(transaction))
+    return true
+  })
 }
 
 function moveToLineStart(view: EditorView) {
@@ -594,7 +658,7 @@ function previews(path: string) {
     // Marked needs a newline to recognize a fence immediately after a paragraph at EOF.
     const last = state.doc.line(state.doc.lines)
     const markdown = codeOpening.test(last.text) ? source + '\n' : source
-    for (const token of marked.lexer(markdown)) {
+    for (const token of noteBlocks(markdown)) {
       const start = offset
       offset = Math.min(source.length, offset + token.raw.length)
       let end =
@@ -677,8 +741,14 @@ export function Editor({ note }: { note: Note }) {
       extensions: [
         EditorView.lineWrapping,
         Prec.highest(keymap.of([{ key: 'Escape', run: leaveEditor }])),
-        Prec.high(keymap.of([{ key: 'Enter', run: exitEmptyQuote }])),
-        markdown(),
+        Prec.high(
+          keymap.of([
+            { key: 'Enter', run: exitEmptyQuote },
+            { key: 'Enter', run: listCommand(insertNewlineContinueMarkup) },
+            { key: 'Backspace', run: listCommand(deleteMarkupBackward) },
+          ]),
+        ),
+        markdown({ addKeymap: false }),
         history(),
         previews(note.path),
         highlightSource,
@@ -705,7 +775,12 @@ export function Editor({ note }: { note: Note }) {
         keymap.of([
           ...completionKeymap,
           { key: 'Enter', run: closeCodeFence },
-          { key: 'Tab', run: changeListIndent, shift: (view) => changeListIndent(view, true) },
+          {
+            key: 'Tab',
+            run: changeListIndent(false),
+            shift: changeListIndent(true),
+            preventDefault: true,
+          },
           { key: 'Home', run: moveToLineStart, shift: selectLineStart, preventDefault: true },
           { key: 'End', run: cursorLineEnd, shift: selectLineEnd, preventDefault: true },
           { key: 'ArrowUp', run: moveSourceLine(-1), shift: moveSourceLine(-1, true) },

@@ -43,6 +43,8 @@ function indentationChange(state: EditorState, item: ListItem, outdent: boolean)
     return { quote, amount: Math.min(0, target - start) }
   }
   const previous = previousItem(item)
+  if (previous && state.doc.lineAt(previous.to).number + 1 < state.doc.lineAt(item.from).number)
+    return { quote, amount: 0 }
   const target = previous ? markerColumns(state, previous).content : start
   return { quote, amount: Math.max(0, target - start) }
 }

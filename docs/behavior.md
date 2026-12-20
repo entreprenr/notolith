@@ -75,6 +75,8 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) starts a checkbox list with `- [ ] ` and leaves the caret ready for the first task. Press **Enter** to continue the list. On existing text, the shortcut adds a checkbox to the current line or each selected nonblank line. It preserves indentation, bullets, numbers and existing checkboxes.
 
+A blank line between top-level list items starts a separate list, even when the markers match. Every blank line stays visible and clickable. Editing one list leaves the other in preview. Indented paragraphs and nested lists stay with their parent item.
+
 In bulleted, numbered and checkbox lists, **Tab** nests an item under the preceding item and **Shift+Tab** moves it out one level. Continuation lines and nested items move with it. Select several sibling items to move them together. Both keys keep focus in the editor and leave text unchanged outside lists or when there is no level to move to.
 
 Moving numbered items renumbers the affected levels in the Markdown. A new nested list starts at 1. Existing lists keep their starting numbers. Undo reverses the indentation and numbering together.

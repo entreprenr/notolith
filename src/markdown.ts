@@ -1,4 +1,4 @@
-import { Marked, marked } from 'marked'
+import { Marked, type Token } from 'marked'
 import DOMPurify from 'dompurify'
 import { invoke } from '@tauri-apps/api/core'
 import { anchorRange, links, resolve, type Link } from './links'
@@ -91,6 +91,27 @@ function renderLink(link: Link, source: string, visited: string[], offset: () =>
         ? link.label
         : link.path + (link.anchors.length ? '#' + link.anchors.join('#') : '')
   return button
+}
+
+const noteParser = new Marked({ breaks: true })
+
+export function noteBlocks(source: string) {
+  return noteParser.lexer(source).flatMap((token) => {
+    if (token.type !== 'list' || !token.loose) return [token]
+
+    // Only blanks between sibling items split a list. Reparse each part to drop loose-list paragraphs.
+    const blocks: Token[] = []
+    let start = 0
+    let end = 0
+    for (const item of token.items) {
+      end += item.raw.length
+      if (!/\n[ \t]*\n$/.test(item.raw)) continue
+      blocks.push(...noteParser.lexer(token.raw.slice(start, end)))
+      start = end
+    }
+    if (!start) return [token]
+    return blocks.concat(noteParser.lexer(token.raw.slice(start)))
+  })
 }
 
 const answerParser = new Marked({
@@ -210,7 +231,7 @@ export function renderMarkdown(
         return prefix + marker + index + 'X'
       })
       .join('') + markdown.slice(cursor)
-  const html = marked.parse(source, { async: false, breaks: true })
+  const html = noteParser.parser(noteBlocks(source))
   const container = sanitizedMarkdown(html, true)
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []

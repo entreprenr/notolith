@@ -4638,6 +4638,87 @@ test('a missing Wikilink can be confirmed unchanged in the source folder', async
   })
 })
 
+for (const blanks of [1, 2]) {
+  test(`separate lists edit independently with ${blanks} blank ${blanks === 1 ? 'line' : 'lines'}`, async ({
+    page,
+  }) => {
+    const bullets = ['- Normal list without', '- This is so and so', '- And it looks like this']
+    const tasks = ['- [ ] This is a checkbox list', '- [ ] And it is fire!']
+    await replaceNoteBody(page, [...bullets, ...Array(blanks).fill(''), ...tasks])
+    const editor = page.locator('.cm-content')
+    const lists = editor.locator(':scope > .rendered > ul')
+    const lines = editor.locator(':scope > .cm-line')
+    await expect(lists).toHaveCount(2)
+    await expect(lines).toHaveCount(blanks)
+    await expect(lists.locator('li > p')).toHaveCount(0)
+    for (const theme of ['Modern', 'Medieval']) {
+      await selectTheme(page, theme)
+      await page.evaluate(() => document.fonts.ready)
+      const first = (await lists.first().boundingBox())!
+      const second = (await lists.last().boundingBox())!
+      const height = (await lines.first().boundingBox())!.height
+      expect(first.height).toBeCloseTo(height * bullets.length, 0)
+      expect(second.height).toBeCloseTo(height * tasks.length, 0)
+      expect(second.y - first.y - first.height).toBeCloseTo(height * blanks, 0)
+      await clickPreviewText(lists.first(), 'looks')
+      await expect(lists).toHaveCount(1)
+      await expect(lists.getByRole('checkbox')).toHaveCount(2)
+      await expect(editor.locator('.cm-activeLine')).toHaveText(bullets[2])
+      await page.keyboard.press('Escape')
+      await clickPreviewText(lists.last(), 'fire')
+      await expect(lists).toHaveCount(1)
+      await expect(lists.locator('li')).toHaveCount(3)
+      await expect(editor.locator('.cm-activeLine')).toHaveText(tasks[1])
+      await page.keyboard.press('Escape')
+    }
+    for (let index = 0; index < blanks; index++) {
+      await lines.nth(index).click()
+      await expect(lines.nth(index)).toHaveClass(/cm-activeLine/)
+      await expect(lists).toHaveCount(2)
+    }
+    await page.keyboard.type('Between')
+    await expect(editor.locator('.cm-activeLine')).toHaveText('Between')
+    await expect
+      .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+      .toContain([...bullets, ...Array(blanks - 1).fill(''), 'Between', ...tasks].join('\n'))
+  })
+}
+
+test('separated ordered lists continue and renumber independently', async ({ page }) => {
+  await replaceNoteBody(page, ['1. First', '', '2. Next', '3. Last'])
+  const editor = page.locator('.cm-content')
+  const lists = editor.locator(':scope > .rendered > ol')
+  await expect(lists).toHaveCount(2)
+  await clickPreviewText(lists.last(), 'Next')
+  await page.keyboard.press('Tab')
+  await expect(editor.locator('.cm-activeLine')).toHaveText('2. Next')
+  await expect(lists).toHaveText('First')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  expect(await editor.locator('.cm-line').allTextContents()).toEqual(['', '2. Next', '3. ', '4. Last'])
+  await page.keyboard.type('Inserted')
+  await page.keyboard.press('Escape')
+  await clickPreviewText(lists.first(), 'First')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  expect(await editor.locator('.cm-line').allTextContents()).toEqual(['1. First', '2. ', ''])
+  await expect(lists).toHaveAttribute('start', '2')
+})
+
+test('list separators preserve checkbox offsets and paragraphs inside an item', async ({ page }) => {
+  const first = ['- First', '', '  More detail', '  - Child']
+  await replaceNoteBody(page, [...first, '  ', '- [ ] Second', '', '- [ ] Last'])
+  const editor = page.locator('.cm-content')
+  const lists = editor.locator(':scope > .rendered > ul')
+  await expect(lists).toHaveCount(3)
+  await expect(lists.first().locator('p')).toHaveText(['First', 'More detail'])
+  await expect(lists.first().locator('ul > li')).toHaveText('Child')
+  await editor.getByRole('checkbox', { name: 'Last' }).check()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain([...first, '  ', '- [ ] Second', '', '- [x] Last'].join('\n'))
+})
+
 test('unordered lists use em dashes at every level and preserve task and number markers', async ({
   page,
 }) => {

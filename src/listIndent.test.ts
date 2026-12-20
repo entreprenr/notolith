@@ -123,3 +123,13 @@ it('keeps a selection ending at the next marker out of the renumbered sibling', 
   )
   expect(changeIndent(nested, true).doc.toString()).toBe(source)
 })
+
+it('does not indent the first item of a separate list under the previous list', () => {
+  for (const source of [
+    '- First\n\n- [ ] Second',
+    '1. First\n  \n- Second',
+    '1. First\n\n\n2. Second',
+  ]) {
+    expect(indentList(editor(source, source.length), false)).toBeUndefined()
+  }
+})
