@@ -1914,7 +1914,7 @@ test('replace review, undo, search and attachments', async ({ page }) => {
   await page.locator('#backToNotes').click()
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
 })
-test('the desk shows through the notch above the Medieval spine', async ({ page }) => {
+test('the desk gradient continues into the notch above the Medieval spine', async ({ page }) => {
   const book = page.locator('main > section')
   for (const mode of ['Light', 'Dark']) {
     await selectTheme(page, 'Medieval', mode)
@@ -1922,9 +1922,9 @@ test('the desk shows through the notch above the Medieval spine', async ({ page 
     const bounds = (await book.boundingBox())!
     const clip = {
       x: Math.round(bounds.x + bounds.width / 2) - 3,
-      y: Math.ceil(bounds.y) + 2,
+      y: Math.ceil(bounds.y) - 16,
       width: 6,
-      height: 4,
+      height: 22,
     }
     const notch = await page.screenshot({ clip })
     const desk = await page.screenshot({ clip, style: 'main > section { visibility: hidden }' })

@@ -3027,6 +3027,10 @@ h1 [role='alert']:not(:empty) {
       0 7px 9px #1008038a,
       0 15px 28px #10080355;
   }
+  /* Keep the side and bottom shadows without drawing a straight line across the spine. */
+  html[data-theme='medieval'] section:has(> article + article) {
+    clip-path: inset(0 -60px -60px);
+  }
   html[data-theme='medieval'] section::before,
   html[data-theme='medieval'] section::after {
     content: '';
