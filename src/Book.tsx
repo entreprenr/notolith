@@ -416,6 +416,22 @@ const Backlinks = memo(function Backlinks({ path, title }: { path: string; title
     </div>
   )
 })
+const graphemes = new Intl.Segmenter()
+
+function TitleText({ path }: { path: string }) {
+  const medieval = useDesk((store) => store.prefs.theme === 'medieval')
+  const name = title(path)
+  if (!medieval) return name
+  const initial = graphemes.segment(name).containing(0)?.segment
+  if (!initial) return name
+  return (
+    <>
+      <span className="titleInitial">{initial}</span>
+      {name.slice(initial.length)}
+    </>
+  )
+}
+
 function Title({ path }: { path: string }) {
   const [editing, setEditing] = useState(false),
     [error, setError] = useState('')
@@ -437,7 +453,20 @@ function Title({ path }: { path: string }) {
   }
   return (
     <h1>
-      {editing ? (
+      <button
+        className="noteTitle"
+        aria-hidden={editing}
+        aria-label={title(path)}
+        draggable
+        onDragStart={(event) => drag(event, path)}
+        onClick={() => {
+          setEditing(true)
+          setError('')
+        }}
+      >
+        <TitleText path={path} />
+      </button>
+      {editing && (
         <>
           <input
             className="titleField"
@@ -459,18 +488,6 @@ function Title({ path }: { path: string }) {
           />
           {error && <span role="alert">{error}</span>}
         </>
-      ) : (
-        <button
-          className="noteTitle"
-          draggable
-          onDragStart={(event) => drag(event, path)}
-          onClick={() => {
-            setEditing(true)
-            setError('')
-          }}
-        >
-          {title(path)}
-        </button>
       )}
     </h1>
   )
@@ -513,7 +530,9 @@ export function Sheet({ note }: { note?: Note }) {
       </div>
       {note ? (
         <div className="paper clipText">
-          <h1>{title(note.path)}</h1>
+          <h1>
+            <TitleText path={note.path} />
+          </h1>
           <div ref={body} />
         </div>
       ) : (

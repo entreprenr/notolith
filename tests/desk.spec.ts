@@ -5819,6 +5819,76 @@ test('Markdown rules match the title separator in both themes', async ({ page })
   }
 })
 
+test('editing a Medieval title keeps the divider and body in place', async ({ page }) => {
+  await selectTheme(page, 'Medieval')
+  const title = page.locator('.noteTitle')
+  const field = page.locator('.titleField')
+  const layout = () =>
+    page.evaluate(() => ({
+      divider: document.querySelector('.readingTitle > h1')!.getBoundingClientRect().bottom,
+      body: document.querySelector('.cm-content h2')!.getBoundingClientRect().top,
+    }))
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1280, 400]) {
+    await page.setViewportSize({ width, height: 800 })
+    if (width === 400) {
+      const longTitle = 'A manuscript title that wraps across several lines'
+      await title.click()
+      await field.fill(longTitle)
+      await field.press('Enter')
+      await expect(title).toHaveText(longTitle)
+    }
+    const before = await layout()
+    await title.click()
+    await expect(field).toBeFocused()
+    expect(await layout()).toEqual(before)
+    await field.fill('Another title')
+    expect(await layout()).toEqual(before)
+    await field.press('Escape')
+    await expect(title).toBeVisible()
+    expect(await layout()).toEqual(before)
+  }
+})
+
+test('only Medieval note titles get a large blackletter initial', async ({ page }) => {
+  const title = page.locator('.noteTitle')
+  const initial = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const text = getComputedStyle(element)
+      const letter = getComputedStyle(element.querySelector('.titleInitial') ?? element)
+      return {
+        blackletter: letter.fontFamily.includes('UnifrakturMaguntia'),
+        scale: Number((parseFloat(letter.fontSize) / parseFloat(text.fontSize)).toFixed(2)),
+        framed: letter.backgroundImage.includes('initial-frame.svg'),
+      }
+    })
+  const plain = { blackletter: false, scale: 1, framed: false }
+  const illuminated = { blackletter: true, scale: 1.45, framed: true }
+  await selectTheme(page, 'Modern')
+  expect(await initial(title)).toEqual(plain)
+  await title.click()
+  await page.locator('.titleField').fill('Manuscript')
+  await page.keyboard.press('Enter')
+  await expect(title).toHaveText('Manuscript')
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    await expect(title).toHaveAccessibleName('Manuscript')
+    await expect(title.locator('.titleInitial')).toHaveText('M')
+    expect(await initial(title)).toEqual(illuminated)
+    expect(await initial(page.locator('.cm-content h2'))).toEqual(plain)
+    await page.evaluate(() => document.fonts.ready)
+    expect(await page.evaluate(() => document.fonts.check('40px UnifrakturMaguntia'))).toBe(true)
+    await page.locator('.readingTitle').screenshot({ path: 'test-results/initial-' + mode + '.png' })
+  }
+  await title.click()
+  await expect(page.locator('.titleField')).toHaveValue('Manuscript')
+  await page.keyboard.press('Escape')
+  await title.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Clip to the side/ }).click()
+  await page.locator('#next').click()
+  expect(await initial(page.locator('.clipText > h1'))).toEqual(illuminated)
+})
+
 test('Medieval ornaments appear on page dividers and rendered Markdown rules', async ({ page }) => {
   await replaceNoteBody(page, ['## Before', '', '---', '', 'After'])
   const ornaments = (selector: string) =>
