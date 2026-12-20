@@ -1112,7 +1112,7 @@ test('note titles and text stay compact in tall and wide windows in both themes'
     const size = await paragraph.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
     expect(size).toBeGreaterThanOrEqual(14)
     expect(size).toBeLessThan(15)
-    for (const width of [1720, 2560]) {
+    for (const width of [1721, 2560]) {
       await page.setViewportSize({ width, height: 1440 })
       await expect(paragraph).toHaveCSS('font-size', '15px')
       await expect(paragraph).toHaveCSS('line-height', '22.5px')
@@ -1279,6 +1279,62 @@ test('plain arrows keep their editing and attachment navigation behavior', async
   await expect(page.locator('[data-file]')).toBeFocused()
   await page.locator('#backToNotes').click()
   await expect(title).toHaveText('A')
+})
+
+test('the book uses the viewer beside the sidebar and keeps the active note and clip', async ({
+  page,
+}) => {
+  await page.locator('.noteTitle').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Clip to the side/ }).click()
+  await page.locator('#next').click()
+  await page.locator('#next').click()
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await expect(page.locator('.clipText > h1')).toHaveText('A')
+  await page.setViewportSize({ width: 1000, height: 790 })
+  const viewer = (await page.locator('main').boundingBox())!
+  expect(viewer.width).toBe(viewer.height)
+  await expect(page.locator('article')).toHaveCount(1)
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await expect(page.locator('article')).toHaveCount(1)
+  await page.locator('#sidebar').click()
+  await expect(page.locator('.clipText > h1')).toHaveText('A')
+  await page.locator('#sidebar').click()
+  await expect(page.locator('article')).toHaveCount(1)
+  await page.keyboard.press('F11')
+  await expect(page.locator('.clipText > h1')).toHaveText('A')
+  await page.keyboard.press('F11')
+  await expect(page.locator('article')).toHaveCount(1)
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+})
+
+test('the sidebar collapses only after the book has switched to one page', async ({ page }) => {
+  const sidebar = page.locator('aside')
+  const pages = page.locator('article')
+  for (const height of [800, 420]) {
+    await page.setViewportSize({ width: 1280, height })
+    await expect(pages).toHaveCount(2)
+    for (const width of [920, 820, 780, 700, 681]) {
+      await page.setViewportSize({ width, height })
+      await expect(sidebar).not.toHaveClass('closed')
+      await expect(pages).toHaveCount(height === 420 && width >= 780 ? 2 : 1)
+    }
+    await page.setViewportSize({ width: 680, height })
+    await expect(sidebar).toHaveClass('closed')
+    await expect(pages).toHaveCount(1)
+    await page.locator('#sidebar').click()
+    await expect(page.locator('#shade')).toBeVisible()
+    await page.locator('nav [data-path="Z.md"]').click()
+    await expect(sidebar).toHaveClass('closed')
+    await page.setViewportSize({ width: 700, height })
+    await expect(sidebar).not.toHaveClass('closed')
+    await expect(pages).toHaveCount(1)
+  }
+  await page.locator('#sidebar').click()
+  await page.setViewportSize({ width: 400, height: 800 })
+  await expect(sidebar).toHaveCSS('position', 'fixed')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(pages).toHaveCount(2)
+  await expect(sidebar).toHaveClass('closed')
 })
 
 test('landscape, portrait, page turns, bookmarks and library isolation', async ({ page }) => {

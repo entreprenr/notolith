@@ -14,7 +14,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Reading and editing
 
-- In portrait or square windows, scroll past the note body to see tags, backlinks and properties on the same page. In landscape, use the facing page for tags, a clickable table of contents, properties and backlinks. Clip a read-only note there for reference while editing another.
+- The book adapts to the space beside the sidebar. On one page, scroll past the note to see tags, backlinks and properties. On two pages, the facing page shows these details and a clickable table of contents. Clip a read-only note there for reference while editing another.
 - Collapse the sidebar, enter fullscreen and zoom the pages from 60% to 200%.
 - Edit Markdown in place with line wrapping, undo and redo. Preview headings, emphasis, strikethrough, horizontal rules, quotations, code, tables and nested lists. Check off tasks in the preview.
 - Create notes with an optional folder and tags, rename from the title or menu, move, delete, copy a relative or absolute path and reveal the file in the system file manager.

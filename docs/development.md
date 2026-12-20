@@ -96,7 +96,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml library::tests
 Playwright simulates the native boundary. Check these flows in a desktop build on each target platform.
 
 1. Add and reorder libraries, switch immediately after typing, restart and verify the draft or saved file, reading state and preferences in both libraries.
-2. Resize through portrait, square and landscape. Check clips, fullscreen, keyboard focus, title bar controls, both themes, light and dark modes, English and German.
+2. Resize until the viewer beside the sidebar is square, then narrower. Check that the book switches to one page before the sidebar collapses at 680 pixels. Widen the window and toggle the sidebar manually. Check clips, fullscreen, keyboard focus, title bar controls, both themes, light and dark modes, English and German.
 3. Edit a disposable file externally and watch the desk refresh. Make competing edits, inspect the paused draft, resolve each way and verify the recovery copy. Test a read-only file, a missing file and a duplicate destination.
 4. Move a linked note and verify incoming and outgoing references. Check a folder merge with a collision and a deletion preview containing hidden files. Compare mtimes before and after a read-only rescan.
 5. Exercise the folder picker, file reveal, external URLs, attachment opening, PDF save cancellation and overwrite confirmation. Close the app, move the disposable cache aside and reopen. Verify search rebuilds while preferences and drafts survive.

@@ -33,7 +33,11 @@ Scans read files without editing them. A note that cannot be decoded or changes 
 
 ### Layout and controls
 
-The note title and its divider stay visible as you scroll. Landscape shows the current note on the left and its details on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. In portrait and square windows, Tags, Backlinks and Properties appear below the note body and scroll with it. Chat overlays the page there and closes when opening a note. Narrow windows collapse the sidebar when a note opens.
+The book uses the space beside the sidebar. Two pages appear when that space is wider than it is tall and at least 520 pixels wide. A square or taller viewer shows one page. Toggling the sidebar or fullscreen also updates the layout.
+
+The note title and its divider stay visible as you scroll. In two-page view, the note is on the left and its details are on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. In single-page view, Tags, Backlinks and Properties appear below the note body. Chat overlays the page and closes when opening a note.
+
+At a window width of 680 pixels or less, the book stays on one page and the sidebar collapses. Opening the sidebar overlays the book until you choose a note or dismiss the sidebar. Widening the window restores the previous sidebar setting.
 
 Page zoom starts at 100% and changes in ten-point steps. It scales both pages independently of the surrounding controls. The attachment viewer has separate zoom controls. The reading page restores its saved scroll position for each library and path.
 

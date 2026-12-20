@@ -23,6 +23,7 @@ import {
   lang,
   listing,
   mac,
+  narrow,
   native,
   patch,
   showUnsaved,
@@ -143,6 +144,21 @@ function ZoomControls() {
   )
 }
 
+function observeViewer(viewer: HTMLElement | null) {
+  if (!viewer) return
+  const minimumPageWidth = 260
+  const updatePages = () => {
+    const { width, height } = viewer.getBoundingClientRect()
+    const wide = !narrow.matches && width > height && width >= 2 * minimumPageWidth
+    if (state().wide !== wide) patch({ wide })
+  }
+  const observer = new ResizeObserver(updatePages)
+  observer.observe(viewer, { box: 'border-box' })
+  observer.observe(document.body)
+  updatePages()
+  return () => observer.disconnect()
+}
+
 function App() {
   const { section, active, files, root, full, prefs, notice, recovery, version, ready, paused } =
     useDeskLayout()
@@ -162,7 +178,7 @@ function App() {
   return (
     <>
       <Sidebar />
-      <main className={files ? 'browsing' : ''}>
+      <main ref={observeViewer} className={files ? 'browsing' : ''}>
         {files ? (
           <Attachments key={root} />
         ) : (

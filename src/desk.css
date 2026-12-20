@@ -768,7 +768,7 @@ header button,
     margin-right: 18px;
   }
 }
-@media (max-width: 680px), (orientation: landscape) and (max-width: 920px) {
+@media (max-width: 680px) {
   body {
     padding-left: 52px;
   }

@@ -27,8 +27,7 @@ import { draftsFile, loadSettings, settings, type Drafts, type General } from '.
 
 export const native = isTauri()
 export const mac = /Mac/.test(navigator.platform)
-export const narrow = matchMedia('(max-width:680px), (orientation:landscape) and (max-width:920px)')
-export const landscape = matchMedia('(orientation:landscape)')
+export const narrow = matchMedia('(max-width: 680px)')
 export const preferences = (root: string): Preferences => settings.value.preferences[root] ?? defaults()
 type Target = { path?: string; tag?: string; directory?: string; chip?: boolean; section?: string }
 export type Dialog = Target & {
@@ -85,7 +84,7 @@ export const useDesk = create<State>(() => ({
   files: false,
   closed: narrow.matches,
   full: false,
-  wide: landscape.matches,
+  wide: false,
   notice: '',
   recovery: '',
   version: '',
@@ -580,8 +579,11 @@ export async function batch(updates: { path: string; before: string; after: stri
   })
 }
 export async function startup() {
-  landscape.onchange = () => patch({ wide: landscape.matches })
-  narrow.onchange = () => patch({ closed: narrow.matches })
+  let sidebarWasClosed = false
+  narrow.onchange = () => {
+    if (narrow.matches) sidebarWasClosed = state().closed
+    patch({ closed: narrow.matches || sidebarWasClosed })
+  }
   window.addEventListener('languagechange', () => patch({ general: { ...state().general } }))
   window.addEventListener('unhandledrejection', (event) => notice(event.reason))
   const desktop = native || import.meta.env.MODE === 'testdesk'
