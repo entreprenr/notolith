@@ -1692,6 +1692,50 @@ test('attachments show creation dates before modified dates and sort each indepe
   await expect(first.locator('[data-file]')).toHaveText('Map 25.png')
 })
 
+test.describe('4K display at 200% scaling', () => {
+  test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 })
+
+  test('Medieval textures cover the book and attachment header at physical resolution', async ({
+    page,
+  }) => {
+    await selectTheme(page, 'Medieval')
+    await page.locator('#sidebar').click()
+    const book = page.locator('main > section')
+    await expect(book.locator('article')).toHaveCount(2)
+    await page.mouse.move(0, 0)
+    const expectTexture = async (element: Locator, file: string, pseudo?: string) => {
+      const texture = await element.evaluate(
+        async (target, { file, pseudo }) => {
+          const image = new Image()
+          image.src = '/' + file
+          await image.decode()
+          const bounds = target.getBoundingClientRect()
+          return {
+            background: getComputedStyle(target, pseudo).backgroundImage,
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+            physicalWidth: Math.ceil(bounds.width * devicePixelRatio),
+            physicalHeight: Math.ceil(bounds.height * devicePixelRatio),
+          }
+        },
+        { file, pseudo },
+      )
+      expect(texture.background).toContain('/' + file)
+      expect(texture.width).toBeGreaterThanOrEqual(texture.physicalWidth)
+      expect(texture.height).toBeGreaterThanOrEqual(texture.physicalHeight)
+    }
+    await expectTexture(book, 'binding.webp', '::before')
+    await book.screenshot({ path: 'test-results/book-4k.png' })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expectTexture(book, 'binding.webp', '::before')
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.locator('#sidebar').click()
+    await browseDatedAttachments(page)
+    await expectTexture(page.locator('#fileTable thead'), 'parchment.webp')
+    await book.screenshot({ path: 'test-results/files-4k.png' })
+  })
+})
+
 test('Medieval attachments keep square binding corners and an opaque parchment header', async ({
   page,
 }) => {
@@ -1701,7 +1745,7 @@ test('Medieval attachments keep square binding corners and an opaque parchment h
   for (const mode of ['Light', 'Dark']) {
     await selectTheme(page, 'Medieval', mode)
     await page.mouse.move(0, 0)
-    await expect(header).toHaveCSS('background-image', /binding\.webp/)
+    await expect(header).toHaveCSS('background-image', /parchment\.webp/)
     for (const [width, height] of [
       [1280, 800],
       [1440, 520],
@@ -1919,6 +1963,10 @@ test('the desk gradient continues into the notch above the Medieval spine', asyn
   for (const mode of ['Light', 'Dark']) {
     await selectTheme(page, 'Medieval', mode)
     await expect(book.locator('article')).toHaveCount(2)
+    const background = await book.evaluate(
+      (section) => getComputedStyle(section, '::before').backgroundImage,
+    )
+    expect(background).toContain('/compact-binding.webp')
     const bounds = (await book.boundingBox())!
     const clip = {
       x: Math.round(bounds.x + bounds.width / 2) - 3,

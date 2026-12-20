@@ -2416,6 +2416,11 @@ h1 [role='alert']:not(:empty) {
 :root {
   --codex: url('/binding.webp');
 }
+@media (max-resolution: 1dppx) and (max-width: 1536px) and (max-height: 1024px) {
+  :root {
+    --codex: url('/compact-binding.webp');
+  }
+}
 @font-face {
   font-family: 'Cormorant Garamond';
   font-style: normal;
@@ -3205,16 +3210,20 @@ h1 [role='alert']:not(:empty) {
   }
   html[data-theme='medieval'] .browsing section {
     --corner: min(9cqw, 15cqh, 100px);
+    /* Measure both resolutions against the original 1536 × 1024 binding. */
+    --cornerHeight: calc(100% * 110 / 1024);
+    --cornerWidth: calc(100% * 110 / 1536);
+    --spineCrop: calc(100% * 850 / 1536);
   }
-  /* Slice the outer 110px corners of binding.webp, leaving the spine outside both halves. */
   html[data-theme='medieval'] .browsing section::before,
   html[data-theme='medieval'] .browsing section::after {
     z-index: -2;
     background: none;
-    border-image: var(--codex) 110 850 110 110 fill / var(--corner) 0 var(--corner) var(--corner);
+    border-image: var(--codex) var(--cornerHeight) var(--spineCrop) var(--cornerHeight)
+      var(--cornerWidth) fill / var(--corner) 0 var(--corner) var(--corner);
   }
   html[data-theme='medieval'] .browsing section::after {
-    border-image-slice: 110 110 110 850 fill;
+    border-image-slice: var(--cornerHeight) var(--cornerWidth) var(--cornerHeight) var(--spineCrop) fill;
     border-image-width: var(--corner) var(--corner) var(--corner) 0;
   }
   html[data-theme='medieval'] .filePageShade {
@@ -3251,8 +3260,7 @@ h1 [role='alert']:not(:empty) {
     position: sticky;
     top: 0;
     z-index: 1;
-    /* Crop one continuous strip of vellum from the left page, clear of the binding. */
-    background: var(--soft) var(--codex) 16% 38% / 285% auto no-repeat;
+    background: var(--soft) url('/parchment.webp') center / cover no-repeat;
     background-blend-mode: multiply;
   }
   html[data-theme='medieval'] #fileTable th {
