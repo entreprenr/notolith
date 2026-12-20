@@ -27,10 +27,21 @@ import { date } from './Book'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
+const sortColumns = [
+  { id: 'name', label: 'Name' },
+  { id: 'created', label: 'Created' },
+  { id: 'modified', label: 'Modified' },
+  { id: 'size', label: 'Size' },
+] as const
+
+function attachmentDate(value: number | null) {
+  return value == null ? '—' : date(value)
+}
+
 export function Attachments() {
   const { snapshot, notes } = useDesk()
   const [query, setQuery] = useState(''),
-    [order, setOrder] = useState('name'),
+    [order, setOrder] = useState<(typeof sortColumns)[number]['id']>('name'),
     [direction, setDirection] = useState(1)
   const attachments = snapshot.attachments
   const files = Object.keys(attachments)
@@ -39,9 +50,7 @@ export function Attachments() {
       const compare =
         order === 'name'
           ? name(a).localeCompare(name(b), lang())
-          : order === 'size'
-            ? attachments[a].size - attachments[b].size
-            : (attachments[a].modified ?? 0) - (attachments[b].modified ?? 0)
+          : (attachments[a][order] ?? 0) - (attachments[b][order] ?? 0)
       return direction * (compare || a.localeCompare(b))
     })
   const indexByPath = useMemo(
@@ -69,17 +78,20 @@ export function Attachments() {
         </label>
       </div>
       <section>
+        <div className="filePageShade" aria-hidden="true" />
         <div id="fileBrowser">
           <table id="fileTable">
             <colgroup>
-              {['typeCol', '', 'dateCol', 'sizeCol', 'linkCol'].map((value) => (
-                <col key={value} className={value} />
-              ))}
+              <col className="typeCol" />
+              <col />
+              <col className="dateCol" span={2} />
+              <col className="sizeCol" />
+              <col className="linkCol" />
             </colgroup>
             <thead>
               <tr>
                 <th>{files.length}</th>
-                {['name', 'modified', 'size'].map((id, index) => (
+                {sortColumns.map(({ id, label }) => (
                   <th
                     key={id}
                     aria-sort={id !== order ? 'none' : direction === 1 ? 'ascending' : 'descending'}
@@ -90,7 +102,7 @@ export function Attachments() {
                         setDirection(id === order ? -direction : 1)
                       }}
                     >
-                      {t(['Name', 'Modified', 'Size'][index])}
+                      {t(label)}
                       <ArrowDown />
                     </button>
                   </th>
@@ -112,7 +124,7 @@ export function Attachments() {
             >
               {files.map((path, index) => {
                 const sources = (indexByPath.get(path) ?? []).map((note) => note.path)
-                const { size, modified } = attachments[path]
+                const { size, created, modified } = attachments[path]
                 const description = sources.length + ' ' + t('notes')
                 return (
                   <tr
@@ -131,7 +143,8 @@ export function Attachments() {
                         <span>{parent(path).split('/').slice(1).join('/')}</span>
                       </button>
                     </td>
-                    <td>{date(modified)}</td>
+                    <td>{attachmentDate(created)}</td>
+                    <td>{attachmentDate(modified)}</td>
                     <td>
                       {new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }).format(
                         size > 1024 ? size / 1024 : size,

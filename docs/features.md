@@ -37,7 +37,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Attachments and export
 
-- Browse the library’s `Attachments` tree, filter by path, sort by name, modification time or size, identify unreferenced files and open referring notes.
+- Browse the library’s `Attachments` tree, filter by path, sort by name, creation time, modification time or size, identify unreferenced files and open referring notes.
 - View plain text, images and PDFs. Zoom images and PDF pages, navigate PDFs by page and fit to width or page. Open other formats with the system application.
 - Export a note to a multipage PDF with its title, folder, tags, rendered body and properties.
 

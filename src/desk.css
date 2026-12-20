@@ -1340,6 +1340,7 @@ main.browsing #fileBar {
 }
 #fileTable {
   width: 100%;
+  min-width: 420px;
   table-layout: fixed;
   border-spacing: 0;
   text-align: left;
@@ -1351,10 +1352,23 @@ main.browsing #fileBar {
   width: 54px;
 }
 #fileTable .dateCol {
-  width: clamp(150px, 23%, 255px);
+  width: clamp(125px, 22cqw, 195px);
 }
 #fileTable .sizeCol {
-  width: clamp(120px, 16%, 175px);
+  width: clamp(94px, 13cqw, 132px);
+}
+/* The last column is a separate action from opening the file. */
+#fileTable .linkCol {
+  width: 58px;
+}
+#fileTable th:last-child,
+#fileTable td:last-child {
+  text-align: center;
+  padding: 0 9px 0 0;
+}
+#fileTable th:last-child {
+  font-size: 12px;
+  font-weight: 600;
 }
 #fileTable th {
   position: sticky;
@@ -1414,15 +1428,15 @@ main.browsing #fileBar {
 #fileTable .image td:first-child {
   color: var(--blue, #487098);
 }
-#fileTable td:nth-child(4),
-#fileTable th:nth-child(4) button {
+#fileTable td:nth-last-child(2),
+#fileTable th:nth-last-child(2) button {
   justify-content: flex-end;
   text-align: right;
   padding-right: 24px;
 }
 #fileTable td:nth-child(n + 3) {
   font-size: 13px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--secondary, #57665b);
 }
 #fileTable tbody tr {
@@ -1489,15 +1503,15 @@ main.browsing #fileBar {
     width: 14px;
   }
 }
-@container (max-width:560px) {
+@container (max-width:640px) {
   #fileTable .typeCol {
     width: 32px;
   }
   #fileTable .dateCol {
-    width: 119px;
+    width: 96px;
   }
   #fileTable .sizeCol {
-    width: 83px;
+    width: 68px;
   }
   #fileTable th button {
     padding: 0 4px;
@@ -1509,8 +1523,8 @@ main.browsing #fileBar {
   #fileTable :is(th, td):first-child {
     padding-left: 4px;
   }
-  #fileTable td:nth-child(4),
-  #fileTable th:nth-child(4) button {
+  #fileTable td:nth-last-child(2),
+  #fileTable th:nth-last-child(2) button {
     padding-right: 8px;
   }
   #fileTable td:nth-child(n + 3) {
@@ -1525,36 +1539,15 @@ main.browsing #fileBar {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-}
-@container (max-width:390px) {
-  #fileTable .typeCol {
-    width: 25px;
+  #fileTable .linkCol {
+    width: 42px;
   }
-  #fileTable .dateCol {
-    width: 82px;
+  #fileTable th:last-child,
+  #fileTable td:last-child {
+    padding: 0 3px 0 0;
   }
-  #fileTable .sizeCol {
-    width: 64px;
-  }
-  #fileTable th button {
+  #fileTable th:last-child {
     font-size: 11px;
-  }
-  #fileTable th button svg {
-    width: 11px;
-  }
-  #fileTable th button span {
-    display: none;
-  }
-  #fileTable td:nth-child(n + 3) {
-    font-size: 11px;
-  }
-  #fileTable time {
-    white-space: normal;
-  }
-  #fileTable [data-file] {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    font-size: 12px;
   }
 }
 .fileLink {
@@ -1738,19 +1731,6 @@ html[data-fullscreen] #fileViewer {
     min-width: 43px;
   }
 }
-/* The last column is a separate action from opening the file. */
-#fileTable .linkCol {
-  width: 58px;
-}
-#fileTable th:last-child,
-#fileTable td:last-child {
-  text-align: center;
-  padding: 0 9px 0 0;
-}
-#fileTable th:last-child {
-  font-size: 12px;
-  font-weight: 600;
-}
 #fileTable [data-refs] {
   padding: 0;
   justify-content: center;
@@ -1835,50 +1815,6 @@ html[data-fullscreen] #fileViewer {
 #plainText:focus-visible {
   outline: 2px solid var(--focus, #69816a);
   outline-offset: -3px;
-}
-@container (max-width:600px) {
-  #fileTable .linkCol {
-    width: 42px;
-  }
-  #fileTable th:last-child,
-  #fileTable td:last-child {
-    padding: 0 3px 0 0;
-  }
-  #fileTable th:last-child {
-    font-size: 11px;
-  }
-}
-@container (max-width:420px) {
-  #fileTable .typeCol {
-    width: 23px;
-  }
-  #fileTable .sizeCol {
-    width: 60px;
-  }
-  #fileTable .dateCol {
-    width: 74px;
-  }
-  #fileTable .linkCol {
-    width: 36px;
-  }
-  #fileTable th:last-child,
-  #fileTable td:last-child {
-    padding: 0;
-  }
-  #fileTable [data-refs] {
-    width: 34px;
-  }
-  #fileTable th button span {
-    display: none;
-  }
-  #fileTable td:nth-child(4),
-  #fileTable th:nth-child(4) button {
-    padding-inline: 2px;
-  }
-  #fileTable [data-file] {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
 }
 /* Editable front matter on either layout. */
 .noteProperties {
@@ -3259,13 +3195,64 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] article:only-child .bookmark {
     right: 14%;
   }
+  html[data-theme='medieval'] .browsing section {
+    --corner: min(9cqw, 15cqh, 100px);
+  }
+  /* Slice the outer 110px corners of binding.webp, leaving the spine outside both halves. */
+  html[data-theme='medieval'] .browsing section::before,
+  html[data-theme='medieval'] .browsing section::after {
+    z-index: -2;
+    background: none;
+    border-image: var(--codex) 110 850 110 110 fill / var(--corner) 0 var(--corner) var(--corner);
+  }
+  html[data-theme='medieval'] .browsing section::after {
+    border-image-slice: 110 110 110 850 fill;
+    border-image-width: var(--corner) var(--corner) var(--corner) 0;
+  }
+  html[data-theme='medieval'] .filePageShade {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      transparent calc(var(--corner) * 0.48),
+      #fff0c462 var(--corner) calc(100% - var(--corner)),
+      transparent calc(100% - var(--corner) * 0.48)
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent calc(var(--corner) * 0.8),
+      black var(--corner) calc(100% - var(--corner)),
+      transparent calc(100% - var(--corner) * 0.8)
+    );
+  }
+  html[data-theme='medieval'][data-mode='dark'] .filePageShade {
+    mask-image: none;
+    background: linear-gradient(
+      90deg,
+      #d0ac8a,
+      #3e3228 var(--corner) calc(100% - var(--corner)),
+      #d0ac8a
+    );
+    mix-blend-mode: multiply;
+  }
   html[data-theme='medieval'] #fileBrowser {
-    margin: 6.55cqh 9cqw 6.8cqh;
+    margin: calc(var(--corner) * 0.68) var(--corner);
     scrollbar-color: var(--rule) transparent;
   }
+  html[data-theme='medieval'] #fileTable thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    /* Crop one continuous strip of vellum from the left page, clear of the binding. */
+    background: var(--soft) var(--codex) 16% 38% / 285% auto no-repeat;
+    background-blend-mode: multiply;
+  }
   html[data-theme='medieval'] #fileTable th {
-    background: var(--soft);
-    box-shadow: inset 0 -1px var(--rule);
+    position: static;
+    background: none;
+    box-shadow:
+      inset 0 -1px var(--rule),
+      inset 0 1px var(--rule);
   }
   html[data-theme='medieval'] #fileTable td {
     border-color: var(--rule);

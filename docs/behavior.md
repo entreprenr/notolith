@@ -190,7 +190,7 @@ Exact, prefix and partial note titles take priority in filename-aware searches. 
 
 ## Attachments and PDF export
 
-Place files under the library’s top-level `Attachments` folder using the filesystem. The sidebar shows the total number of attachments in the active library. Filtering by path updates the count in the table header and leaves the sidebar total unchanged. Click a column header to sort and click again to reverse. The link icon opens referring notes. An unused indicator means no recognized incoming reference was found.
+Place files under the library’s top-level `Attachments` folder using the filesystem. The sidebar shows the total number of attachments in the active library. Filtering by path updates the count in the table header and leaves the sidebar total unchanged. Sort by **Name**, **Created**, **Modified** or **Size**. Click the same header again to reverse the order. Dates come from the filesystem. An em dash (—) marks a missing timestamp. On very narrow screens, scroll horizontally to see all columns. The link icon opens referring notes. An unused indicator means no recognized incoming reference was found.
 
 - `.txt` opens as plain text. PNG, GIF, JPEG, WebP, AVIF, BMP and SVG open in the image viewer. At 100% an image fits the viewer.
 - PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. An out-of-range integer page is clamped to the document.

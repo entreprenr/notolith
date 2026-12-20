@@ -165,7 +165,9 @@ test.beforeEach(async ({ page }) => {
             attachments:
               root === '/Other'
                 ? {}
-                : { [sessionStorage.getItem('testFile') ?? 'Attachments/Example.txt']: info },
+                : (JSON.parse(sessionStorage.getItem('attachmentFiles') ?? 'null') ?? {
+                    [sessionStorage.getItem('testFile') ?? 'Attachments/Example.txt']: info,
+                  }),
             errors: [],
           }
         case 'change':
@@ -1538,6 +1540,108 @@ test('one Escape dismisses a populated search and restores focus without opening
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('#search')).toBeFocused()
   await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+async function browseDatedAttachments(page: Page) {
+  await page.evaluate(() => {
+    const files = Object.fromEntries(
+      Array.from({ length: 25 }, (_, index) => [
+        'Attachments/Map ' + String(index + 1).padStart(2, '0') + '.png',
+        {
+          created: index === 0 ? null : Date.UTC(2024, 0, 26 - index),
+          modified: index === 1 ? null : Date.UTC(2025, 0, index + 2),
+          size: 1024 * (index + 1),
+        },
+      ]),
+    )
+    sessionStorage.setItem('attachmentFiles', JSON.stringify(files))
+  })
+  await page.reload()
+  await page.locator('#attachmentToggle').click()
+}
+
+test('attachments show creation dates before modified dates and sort each independently', async ({
+  page,
+}) => {
+  await browseDatedAttachments(page)
+  const headers = page.locator('#fileTable th')
+  await expect(headers).toHaveText(['25', 'Name', 'Created', 'Modified', 'Size', 'Links'])
+  const first = page.locator('#fileTable tbody tr').first()
+  await expect(first.locator('td').nth(2)).toHaveText('—')
+  await expect(first.locator('td').nth(3)).toContainText('2025')
+  await headers.nth(2).click()
+  await expect(headers.nth(2)).toHaveAttribute('aria-sort', 'ascending')
+  await expect(page.locator('[data-file]').nth(1)).toHaveText('Map 25.png')
+  await headers.nth(2).click()
+  await expect(headers.nth(2)).toHaveAttribute('aria-sort', 'descending')
+  await expect(first.locator('[data-file]')).toHaveText('Map 02.png')
+  await expect(first.locator('td').nth(2)).toContainText('2024')
+  await expect(first.locator('td').nth(3)).toHaveText('—')
+  await headers.nth(3).click()
+  await headers.nth(3).click()
+  await expect(first.locator('[data-file]')).toHaveText('Map 25.png')
+})
+
+test('Medieval attachments keep square binding corners and an opaque parchment header', async ({
+  page,
+}) => {
+  await browseDatedAttachments(page)
+  const browser = page.locator('#fileBrowser')
+  const header = page.locator('#fileTable thead')
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    await page.mouse.move(0, 0)
+    await expect(header).toHaveCSS('background-image', /binding\.webp/)
+    for (const [width, height] of [
+      [1280, 800],
+      [1440, 520],
+      [600, 860],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await browser.evaluate((element) => element.scrollTo(0, 0))
+      const corners = await page
+        .locator('main > section')
+        .evaluate((section) =>
+          ['::before', '::after'].map((side) =>
+            getComputedStyle(section, side).borderImageWidth.split(' '),
+          ),
+        )
+      expect(corners[0][0]).toBe(corners[0][3])
+      expect(corners[1][0]).toBe(corners[1][1])
+      expect(await browser.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      const bounds = (await header.boundingBox())!
+      const clip = {
+        x: Math.ceil(bounds.x) + 1,
+        y: Math.ceil(bounds.y) + 1,
+        width: Math.floor(bounds.width) - 4,
+        height: Math.floor(bounds.height) - 4,
+      }
+      const before = await page.screenshot({ clip })
+      await page
+        .locator('main > section')
+        .screenshot({ path: 'test-results/files-' + mode + width + '.png' })
+      await browser.evaluate((element) => element.scrollTo(0, 125))
+      await expect(browser).toHaveJSProperty('scrollTop', 125)
+      expect((await page.screenshot({ clip })).equals(before)).toBe(true)
+    }
+  }
+})
+
+test('all attachment columns remain reachable on a phone-sized screen', async ({ page }) => {
+  await browseDatedAttachments(page)
+  await page.setViewportSize({ width: 360, height: 740 })
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    const file = page.locator('[data-file]').first()
+    const references = page.locator('[data-refs]').first()
+    await file.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(references).toBeFocused()
+    await expect(references).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('ArrowLeft')
+    await expect(file).toBeFocused()
+    await expect(file).toBeInViewport({ ratio: 1 })
+  }
 })
 
 test('the sidebar counts all attachments in the active library regardless of the filter', async ({
