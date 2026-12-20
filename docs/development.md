@@ -120,6 +120,8 @@ The [Claude tests](../src-tauri/src/assistant/claude/tests.rs) run the downloade
 
 The [Ollama tests](../src-tauri/src/assistant/ollama/tests.rs) use a loopback server and need no model installation. For a manual check, leave the suggested address in **AI integration** and choose **Connect to Ollama**. Refresh the list after a download. Try a model with tools and one without. Check that changing the port, stopping the server or removing a model never causes a cloud request. Test a note with unsaved edits and verify current-note isolation.
 
+Test [AI proofreading](behavior.md#ai-proofreading) with a disposable note that contains YAML and two spelling errors. Check the menu and Alt+Shift+S before setup, then connect a mock provider. Verify that it receives only the Markdown body and no tools. Apply one row, cancel and check the saved text. Repeat with Apply all and a file changed on disk during review.
+
 Switch providers with chat open. Check the logos in the account rows, both provider selectors and the chat header in light and dark mode. Check that only the active conversation appears, then clear it and verify the other conversations after a restart. With a pending question, check the loading icon, reduced motion and cancellation.
 
 The default Rust suite uses [a random-code stdio server](../tests/mcp-example.py) and [a loopback OAuth fixture](../tests/mcp-oauth.py) on Unix. These cover tool filtering, callback state, credential refresh, revocation and changing permissions without a real account. The separate opt-in test contacts public Frankfurter and Notion endpoints for a conversion and sign-in metadata.

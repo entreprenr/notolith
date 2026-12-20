@@ -2,7 +2,7 @@ use super::{Model, INVALID};
 use crate::Result;
 use serde_json::{json, Value};
 
-fn request(model: &Model, prompt: Value, instructions: &str) -> Value {
+pub(super) fn request(model: &Model, prompt: Value, instructions: &str) -> Value {
     json!({
         "model":model.reference,
         "stream":false,

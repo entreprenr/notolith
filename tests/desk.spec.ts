@@ -358,7 +358,7 @@ test.beforeEach(async ({ page }) => {
             sessionStorage.setItem('connectedMcp', JSON.stringify(parameters))
             return parameters.url === 'https://example.org/mcp'
           }
-          if (action === 'ask') {
+          if (action === 'ask' || action === 'proofread') {
             const { root, prompt, selection } = parameters.question
             const servers: string[] = parameters.question.servers.map(
               (server: { url: string }) => server.url,
@@ -404,6 +404,7 @@ test.beforeEach(async ({ page }) => {
       },
       locked,
       saveAttempts,
+      notifyLibraryChange: () => listeners['library-change']({}),
       libraries,
       folders,
     })
@@ -6869,4 +6870,176 @@ test('outline jumps follow moved preview blocks after an edit', async ({ page })
   await page.keyboard.type(' extended')
   await page.locator('.outline button').last().click()
   await expect(page.locator('.rendered').filter({ hasText: 'Second' })).toBeFocused()
+})
+
+async function enableProofreading(page: Page, answer: string) {
+  await page.evaluate((answer) => {
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.claude = true
+    settings.value.general.claudeModel = 'sonnet'
+    settings.value.preferences['/Notes'] = {
+      ai: true,
+      provider: 'Claude',
+      history: [
+        { provider: 'Claude', question: 'Private question', answer: 'Private answer', sources: [] },
+      ],
+      question: 'Unsent',
+      servers: [{ name: 'Example', url: 'https://example.org/mcp', enabled: true }],
+    }
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('testAnswer', answer)
+  }, answer)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Ask your library' })).toBeVisible()
+}
+
+test('AI proofreading opens AI integration from the menu and shortcut when setup is missing', async ({
+  page,
+}) => {
+  await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
+  const action = page.getByRole('menuitem', { name: /AI proofreading/ })
+  await expect(page.getByRole('menuitem', { name: /Delete note/ })).toBeInViewport({ ratio: 1 })
+  await expect(action).toContainText(/(Alt|Option)\+Shift\+S/)
+  await action.click()
+  const integration = page.getByRole('tab', { name: 'AI integration', selected: true })
+  await expect(integration).toBeVisible()
+  await page.getByRole('group', { name: 'Notes', exact: true }).getByRole('checkbox').check()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Alt+Shift+s')
+  await expect(integration).toBeVisible()
+  await page.keyboard.press('Escape')
+  await enableProofreading(page, '[]')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  await page.keyboard.press('Alt+Shift+s')
+  await expect(integration).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('prompt'))).toBeNull()
+})
+
+test('AI proofreading reviews the current draft without chat or tools and applies anchored changes once', async ({
+  page,
+}) => {
+  const corrections = [
+    { from: 'Decisions', to: 'Decisions about the library' },
+    { from: 'about the library', to: 'about our library' },
+    { from: 'retorisch', to: 'rhetorisch' },
+  ]
+  await enableProofreading(page, 'Answer\n```json\n' + JSON.stringify(corrections) + '\n```')
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.insertText(' retorisch')
+  await page.keyboard.press('Alt+Shift+s')
+  const review = page.getByRole('dialog', { name: 'AI proofreading' })
+  await expect(review.getByRole('row')).toHaveCount(4)
+  const original =
+    '## Decisions\n\nA short paragraph about the library.\n\n- [ ] Review\n\n[[Plan]] retorisch'
+  expect(
+    await page.evaluate(() => ({
+      provider: sessionStorage.getItem('provider'),
+      selection: JSON.parse(sessionStorage.getItem('selection')!),
+      prompt: JSON.parse(sessionStorage.getItem('prompt')!),
+      servers: JSON.parse(sessionStorage.getItem('selectedServers')!),
+    })),
+  ).toEqual({
+    provider: 'Claude',
+    selection: { model: 'sonnet' },
+    prompt: { body: original },
+    servers: [],
+  })
+  await review.getByRole('button', { name: 'Apply', exact: true }).first().click()
+  await expect(review.getByRole('button', { name: 'Applied' })).toBeDisabled()
+  await expect(page.locator('.noteBody')).toContainText('Decisions about the library')
+  await expect(page.locator('.noteBody')).toContainText('retorisch')
+  await review.getByRole('button', { name: 'Apply all' }).click()
+  await expect(review).toHaveCount(0)
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toBe(
+      '---\ntags: [Strategy]\nAuthor: Maya\n---\n## Decisions about the library\n\nA short paragraph about our library.\n\n- [ ] Review\n\n[[Plan]] rhetorisch',
+    )
+  await page.getByRole('button', { name: 'Ask your library' }).click()
+  await expect(page.getByRole('log')).toContainText('Private answer')
+  await expect(page.locator('.reply')).toHaveCount(1)
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Unsent')
+})
+
+test('AI proofreading targets a sidebar note and Cancel keeps only applied corrections', async ({
+  page,
+}) => {
+  await enableProofreading(page, '[{"from":"Last","to":"Final"},{"from":"page","to":"note"}]')
+  await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /AI proofreading/ }).click()
+  const review = page.getByRole('dialog', { name: 'AI proofreading' })
+  await expect(review).toContainText('Z.md')
+  await review.getByRole('button', { name: 'Apply', exact: true }).last().click()
+  await review.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
+    .toBe('Last note.')
+})
+
+test('AI proofreading handles malformed, empty, cancelled and stale replies without editing', async ({
+  page,
+}) => {
+  await enableProofreading(page, '[{"from":"Decisions","to":"Plans"},]')
+  const review = page.getByRole('dialog', { name: 'AI proofreading' })
+  await page.keyboard.press('Alt+Shift+s')
+  await expect(review.getByRole('alert')).toContainText('invalid')
+  await expect(review.getByRole('table')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => sessionStorage.setItem('testAnswer', '[]'))
+  await page.keyboard.press('Alt+Shift+s')
+  await expect(review.getByRole('status')).toHaveText('No corrections suggested.')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    sessionStorage.setItem('pause', 'proofread')
+    sessionStorage.setItem('lateReply', 'yes')
+  })
+  await page.keyboard.press('Alt+Shift+s')
+  await expect(review.getByRole('status')).toContainText('Proofreading…')
+  await review.getByRole('button', { name: 'Cancel' }).click()
+  await page.evaluate(() => {
+    sessionStorage.removeItem('pause')
+    sessionStorage.setItem('testAnswer', '[{"from":"Decisions","to":"Plans"}]')
+  })
+  await page.keyboard.press('Alt+Shift+s')
+  await expect(review.getByRole('table')).toBeVisible()
+  await page.evaluate(() => {
+    const desk = window as any
+    desk.libraries['/Notes']['A.md'] = 'Updated on disk'
+    desk.notifyLibraryChange()
+  })
+  await expect(review.getByRole('alert')).toContainText('note changed')
+  await expect(review.getByRole('button', { name: 'Apply all' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.noteBody')).toHaveText('Updated on disk')
+  expect(await page.evaluate(() => (window as any).saveAttempts)).toEqual([])
+})
+
+test('AI proofreading fits a narrow German desk and keeps suggested Markdown literal', async ({
+  page,
+}) => {
+  const replacement = '**Entscheidungen** <b>Text</b>'
+  await enableProofreading(page, JSON.stringify([{ from: 'Decisions', to: replacement }]))
+  await page.evaluate(() => {
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.general.language = 'de'
+    Object.assign(settings.value.preferences['/Notes'], { theme: 'medieval', mode: 'dark' })
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+  })
+  await page.setViewportSize({ width: 360, height: 400 })
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toBeVisible()
+  await page.keyboard.press('Alt+Shift+s')
+  const review = page.getByRole('dialog', { name: 'KI-Korrekturlesen' })
+  await expect(review.getByRole('cell', { name: replacement })).toBeVisible()
+  await expect(review.getByRole('button', { name: 'Alle übernehmen' })).toBeInViewport()
+  expect(await review.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true)
+  await review.getByRole('button', { name: 'Übernehmen', exact: true }).click()
+  await expect(review).toHaveCount(0)
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain(replacement)
 })

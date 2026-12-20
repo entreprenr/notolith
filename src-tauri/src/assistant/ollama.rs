@@ -205,7 +205,9 @@ impl Client {
         mut tools: ChatTools,
         model: &Model,
     ) -> Result<Value> {
-        let request = if model.tools {
+        let request = if tools.proofreading {
+            messages::request(model, prompt, super::PROOFREADING)
+        } else if model.tools {
             let options = tools.options(&mut prompt);
             messages::with_tools(model, prompt, options)
         } else {

@@ -55,6 +55,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 - Connect to a running [local Ollama server](behavior.md#ask-your-library) without signing in. Refresh the model list after a download and choose an installed chat model.
 - Choose a default provider, override it per library and enable AI separately for each library.
 - Pick a model from each connected account and set the reasoning effort for Codex. Mistral and Claude chat require API access.
+- [Proofread a note](behavior.md#ai-proofreading) and review spelling, grammar and punctuation corrections individually or together.
 - Ask about the current note or the whole library. Provide on-demand read access to note text, paths, text attachments, images and PDF pages. Open source files from answers.
 - Keep separate conversations for each provider in each library. Read Markdown answers, cancel a request or clear the active conversation.
 - [Connect Model Context Protocol (MCP) servers](behavior.md#mcp-servers) over Streamable HTTP or trusted local executables. Use the Frankfurter preset, browser authorization, credential refresh and disconnect or removal.
@@ -70,6 +71,7 @@ On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+T
 | --- | --- |
 | Add note, toggle note editing | Ctrl+N, Ctrl+E |
 | Search, ask the library | Ctrl+F, Ctrl+K |
+| AI proofreading | Alt+Shift+S |
 | Bold, italic, strikethrough | Ctrl+B, Ctrl+I, Ctrl+Shift+X |
 | Indent, outdent list items with automatic renumbering | Tab, Shift+Tab |
 | Insert checkbox list | Ctrl+Shift+L |

@@ -221,12 +221,70 @@ footer .unsaved {
 }
 #noteForm .buttons,
 #pdfExport .buttons,
+#proofreading .buttons,
 #interruptedSaves .buttons,
 #unsavedNotes .buttons {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+#proofreading[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(740px, 94vw);
+  overflow-wrap: anywhere;
+}
+#proofreading small {
+  margin: 0;
+  font: 13px system-ui;
+  letter-spacing: normal;
+  color: var(--secondary, #576a5d);
+}
+#proofreading [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.corrections {
+  margin-top: 16px;
+  overflow: auto;
+}
+.corrections table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: left;
+}
+.corrections th {
+  position: sticky;
+  top: 0;
+  background: var(--panel, #fffef9);
+  color: var(--secondary, #576a5d);
+  font-size: 0.88em;
+}
+.corrections th:last-child {
+  width: 9.5em;
+}
+.corrections :is(th, td) {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line, #d5d9cd);
+  white-space: pre-wrap;
+}
+.corrections td:last-child {
+  text-align: right;
+}
+.corrections button {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.corrections button:enabled {
+  background: var(--hover, #dce3d8);
+  color: var(--strong, #284f41);
+}
+.corrections button:hover:enabled {
+  background: var(--primary, #345949);
+  color: white;
 }
 .dropdown {
   display: block;

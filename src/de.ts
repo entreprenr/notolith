@@ -14,6 +14,22 @@ export const german: Record<string, string> = {
   'AI disabled': 'KI deaktiviert',
   'AI integration': 'KI-Integration',
   'AI provider': 'KI-Anbieter',
+  'AI proofreading': 'KI-Korrekturlesen',
+  'Proofreading…': 'Text wird geprüft…',
+  'No corrections suggested.': 'Keine Korrekturen vorgeschlagen.',
+  'The AI returned an invalid list of corrections.':
+    'Die KI hat eine ungültige Korrekturliste zurückgegeben.',
+  'Some corrections overlap or do not match the note exactly once.':
+    'Einige Korrekturen überschneiden sich oder lassen sich keiner eindeutigen Textstelle zuordnen.',
+  'The note changed. Run proofreading again.':
+    'Die Notiz wurde geändert. Starte das Korrekturlesen erneut.',
+  'Unexpected tool call': 'Unerwarteter Werkzeugaufruf',
+  Cancelled: 'Abgebrochen',
+  Original: 'Original',
+  Correction: 'Korrektur',
+  Apply: 'Übernehmen',
+  Applied: 'Übernommen',
+  'Apply all': 'Alle übernehmen',
   'All notes': 'Alle Notizen',
   'Already assigned': 'Bereits zugewiesen',
   'Already exists': 'Bereits vorhanden',

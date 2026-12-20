@@ -2,7 +2,7 @@
 
 [Feature inventory](features.md) · [Storage locations](architecture.md#local-storage) · [Troubleshooting](development.md#debugging)
 
-Jump to [navigation](#opening-and-reading-notes), [editing](#editing-and-metadata), [folders and tags](#folders-and-tags), [links](#links-and-embeds), [conflicts](#autosave-and-conflicts), [search](#search-and-replace), [attachments](#attachments-and-pdf-export), [updates](#settings-and-updates), [chat](#ask-your-library) or [MCP](#mcp-servers).
+Jump to [navigation](#opening-and-reading-notes), [editing](#editing-and-metadata), [folders and tags](#folders-and-tags), [links](#links-and-embeds), [conflicts](#autosave-and-conflicts), [search](#search-and-replace), [attachments](#attachments-and-pdf-export), [updates](#settings-and-updates), [chat](#ask-your-library), [proofreading](#ai-proofreading) or [MCP](#mcp-servers).
 
 ## Libraries and file discovery
 
@@ -319,6 +319,16 @@ Each library keeps separate Codex, Mistral, Claude and Ollama conversations. Swi
 While a question is pending, a spinner appears beside the provider’s name. It stays still if reduced motion is enabled. **Cancel** stops the request and leaves the draft available. Switching libraries, changing the active provider or disabling AI also stops the request.
 
 **Clear chat** names the provider before deleting its conversation in the current library on this device. It preserves other providers’ histories and unsent text. It stops any pending reply and clears the question in progress. A failed clear restores the previous history. **Sign out** disconnects that account across libraries. It leaves other accounts, local history and MCP connections in place.
+
+## AI proofreading
+
+Right-click a note and choose **AI proofreading**, or press **Alt+Shift+S** (Option+Shift+S on macOS). The shortcut uses the focused note row or the displayed note. If AI is off for this library, its provider is disconnected or Ollama has no selected model, the command opens [Settings → AI integration](#ask-your-library). Finish setup and run the command again. The command is disabled while another AI request is running.
+
+The provider receives the full Markdown body, including unsaved edits. Notolith excludes the filename, YAML front matter and chat history. Proofreading has no access to library tools or MCP servers and leaves chat untouched.
+
+Compare **Original** and **Correction** in the table. **Apply** edits that row immediately and marks it **Applied**. **Apply all** accepts all remaining rows. Changes use normal autosave. **Cancel** or Escape stops a pending request or closes the review, keeping any changes already applied.
+
+If the provider suggests no corrections, the dialog says so. If its list is malformed, contains overlapping edits or refers to text that is missing or repeated, Notolith shows an error and applies nothing. If the note changes during review, run proofreading again on the updated text.
 
 ## MCP servers
 

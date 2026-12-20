@@ -60,7 +60,8 @@ import {
 import { Settings, Help } from './Settings'
 import { Search, Replace } from './Search'
 import { Viewer } from './Attachments'
-import { clearChat } from './assistant'
+import { clearChat, proofread } from './assistant'
+import { correctedBody, parseCorrections, type Correction } from './proofreading'
 import { headings, label as noteLabel, retargetWikilink } from './links'
 
 export function Heading({ text }: { text: string }) {
@@ -76,7 +77,7 @@ export function Heading({ text }: { text: string }) {
 const folderActions = ['add', 'addFolder']
 
 function Menu({ item }: { item: Dialog }) {
-  const { prefs, section, wide } = useDesk()
+  const { prefs, section, wide, assistantAction } = useDesk()
   const { path = '', tag = '', chip, directory, kind, position } = item
   const [copy, setCopy] = useState(kind === 'copy'),
     [fallback, setFallback] = useState('')
@@ -84,17 +85,22 @@ function Menu({ item }: { item: Dialog }) {
   useLayoutEffect(() => {
     if (kind === 'property') return
     const element = menu.current!
-    const rect = element.getBoundingClientRect()
-    element.style.left =
-      Math.max(8, Math.min(position?.x ?? (innerWidth - rect.width) / 2, innerWidth - rect.width - 8)) +
-      'px'
-    element.style.top =
-      Math.max(
-        8,
-        Math.min(position?.y ?? (innerHeight - rect.height) / 2, innerHeight - rect.height - 8),
-      ) + 'px'
+    function place() {
+      const { width, height } = element.getBoundingClientRect()
+      const left = position?.x ?? (innerWidth - width) / 2
+      const top = position?.y ?? (innerHeight - height) / 2
+      element.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px'
+      element.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px'
+    }
+    const observer = new ResizeObserver(place)
+    observer.observe(element)
+    window.addEventListener('resize', place)
     element.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
-  }, [copy])
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', place)
+    }
+  }, [copy, kind, position])
   const folders = tree().get(key(tag))?.folders ?? []
   const actions = chip
     ? ['rename', directory ? 'move' : 'remove']
@@ -117,6 +123,7 @@ function Menu({ item }: { item: Dialog }) {
                 'pin',
                 'bookmark',
                 'replace',
+                'proofread',
                 'rename',
                 'move',
                 'export',
@@ -238,7 +245,9 @@ function Menu({ item }: { item: Dialog }) {
             role="menuitem"
             key={id}
             data-action={id}
-            disabled={id === 'clear' && !prefs.recent.length}
+            disabled={
+              (id === 'clear' && !prefs.recent.length) || (id === 'proofread' && !!assistantAction)
+            }
             onClick={() => {
               if (id === 'copy') return setCopy(true)
               dismiss()
@@ -945,6 +954,109 @@ function PdfExport({ request, cancel }: { request: PdfRequest; cancel: () => voi
   )
 }
 
+function Proofreading({ path }: { path: string }) {
+  const [{ note, root, provider }] = useState(() => ({
+    note: current(path)!,
+    root: state().root,
+    provider: activeProvider(state()),
+  }))
+  const [corrections, setCorrections] = useState<Correction[]>()
+  const [applied, setApplied] = useState(new Set<Correction>())
+  const [expected, setExpected] = useState(note.text)
+  const [error, setError] = useState('')
+
+  function changed(desk: ReturnType<typeof state>) {
+    return (
+      desk.root !== root ||
+      desk.notes.find((item) => item.path === path)?.text !== expected ||
+      desk.paused[path] === 'conflict'
+    )
+  }
+  const stale = useDesk(changed)
+  useEffect(() => {
+    if (stale) return setError('The note changed. Run proofreading again.')
+    if (error) return
+    if (note.invalid) return setError('Invalid YAML')
+    if (!note.body.trim()) return setCorrections([])
+    const controller = new AbortController()
+    const { signal } = controller
+    void proofread(note.body, signal)
+      .then((answer) => {
+        if (!signal.aborted) setCorrections(parseCorrections(answer, note.body))
+      })
+      .catch((reason) => {
+        if (!signal.aborted) setError(reason instanceof Error ? reason.message : String(reason))
+      })
+    return () => controller.abort()
+  }, [note, stale, error])
+
+  function apply(single?: Correction) {
+    if (!corrections || changed(state())) return
+    const selected = single
+      ? corrections.filter((item) => item === single || applied.has(item))
+      : corrections
+    const text = note.prefix + correctedBody(note.body, selected)
+    edit(path, text)
+    if (selected.length === corrections.length) return dismiss()
+    setExpected(text)
+    setApplied(new Set(selected))
+  }
+
+  return (
+    <>
+      <Heading text={label('proofread')} />
+      <small>
+        {path} · {provider}
+      </small>
+      {error ? (
+        <p role="alert">{t(error)}</p>
+      ) : !corrections ? (
+        <p role="status">
+          <LoaderCircle className="spinner" />
+          {t('Proofreading…')}
+        </p>
+      ) : !corrections.length ? (
+        <p role="status">{t('No corrections suggested.')}</p>
+      ) : (
+        <div className="corrections copyable">
+          <table>
+            <thead>
+              <tr>
+                <th>{t('Original')}</th>
+                <th>{t('Correction')}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {corrections.map((item) => (
+                <tr key={item.start}>
+                  <td>{item.from}</td>
+                  <td>{item.to || <em>{t('Delete')}</em>}</td>
+                  <td>
+                    <button disabled={applied.has(item)} onClick={() => apply(item)}>
+                      {t(applied.has(item) ? 'Applied' : 'Apply')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="buttons">
+        <button data-initial onClick={dismiss}>
+          {t('Cancel')}
+        </button>
+        {!error && !!corrections?.length && (
+          <button className="ask" onClick={() => apply()}>
+            {t('Apply all')}
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
 function Modal({ item }: { item: Dialog }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { kind } = item
@@ -962,6 +1074,7 @@ function Modal({ item }: { item: Dialog }) {
   const ids: Record<string, string> = {
     add: 'addNote',
     export: 'pdfExport',
+    proofread: 'proofreading',
     settings: 'preferences',
     viewer: 'fileViewer',
     replace: 'replaceDesk',
@@ -1005,6 +1118,8 @@ function Modal({ item }: { item: Dialog }) {
         <Menu item={item} />
       ) : kind === 'export' ? (
         <PdfExport request={item.pdf!} cancel={cancel} />
+      ) : kind === 'proofread' ? (
+        <Proofreading path={item.path!} />
       ) : kind === 'unsaved' ? (
         <UnsavedNotes item={item} />
       ) : kind === 'settings' ? (

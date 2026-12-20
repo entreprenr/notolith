@@ -84,10 +84,10 @@ type RequestOptions = {
 
 async function request<T = string>(
   provider: Provider,
-  action: 'login' | 'account' | 'logout' | 'models' | 'ask',
+  action: 'login' | 'account' | 'logout' | 'models' | 'ask' | 'proofread',
   { ollamaUrl, servers = [], prompt, library, reconnect }: RequestOptions = {},
 ) {
-  const scoped = action === 'ask'
+  const scoped = action === 'ask' || action === 'proofread'
   if (scoped && (!eligible() || activeProvider(state()) !== provider)) throw Error(t('AI disabled'))
   if (state().assistantAction) throw Error(t('Request already in progress'))
   const token = generation
@@ -132,6 +132,21 @@ async function request<T = string>(
   } finally {
     pending = false
     patch({ assistantAction: '', clientDownload: undefined })
+  }
+}
+export async function proofread(body: string, signal: AbortSignal) {
+  const token = generation
+  const provider = activeProvider(state())
+  const cancel = () => {
+    if (token === generation && state().assistantAction === 'proofread:' + provider) permission()
+  }
+  signal.addEventListener('abort', cancel)
+  try {
+    const { answer } = await request<ChatResult>(provider, 'proofread', { prompt: { body } })
+    if (token !== generation) throw Error('Cancelled')
+    return answer
+  } finally {
+    signal.removeEventListener('abort', cancel)
   }
 }
 export function startAssistant() {
