@@ -75,6 +75,8 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 In bulleted, numbered and checkbox lists, **Tab** nests an item under the preceding item and **Shift+Tab** moves it out one level. Continuation lines and nested items move with it. Select several sibling items to move them together. Both keys keep focus in the editor and leave text unchanged outside lists or when there is no level to move to.
 
+Moving numbered items renumbers the affected levels in the Markdown. A new nested list starts at 1. Existing lists keep their starting numbers. Undo reverses the indentation and numbering together.
+
 Checking a task in the main preview changes its Markdown marker. Each task has its own strikethrough, so checking a parent leaves open subtasks readable. Use the **×** after a checked task to remove the entire item, including any nested list. The button disappears while you edit the list source. Clipped and embedded content is read-only.
 
 Trailing spaces on the last list item stay editable without adding a blank line in preview. In the preview, checkboxes take the place of bullets. Task text, including wrapped lines and additional paragraphs, starts at the same position as ordinary list text. Long items can still wrap differently while editing.

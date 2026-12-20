@@ -4698,20 +4698,30 @@ test('Tab nests list items with their children and Shift+Tab restores them', asy
   await expect(editor.locator('ul ul > li')).toHaveText('Grandchild')
 })
 
-test('numbered items indent in one undo step and save their Markdown', async ({ page }) => {
-  await replaceNoteBody(page, ['10. Parent', '11. Child'])
+test('Tab and Shift+Tab renumber both levels in one undo step and save the numbers', async ({
+  page,
+}) => {
+  const original = ['10. Parent', '11. Child', '12. Last']
+  const nested = ['10. Parent', '    1. Child', '11. Last']
+  await replaceNoteBody(page, original)
   const editor = page.locator('.cm-content')
+  const lines = () => editor.locator('.cm-line').allTextContents()
   await clickPreviewText(editor.locator('ol'), 'Child')
   await page.keyboard.press('Tab')
-  expect(await editor.locator('.cm-activeLine').textContent()).toBe('    11. Child')
+  expect(await lines()).toEqual(nested)
+  expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(nested[1].indexOf('Child'))
   await page.keyboard.press('ControlOrMeta+z')
-  expect(await editor.locator('.cm-activeLine').textContent()).toBe('11. Child')
+  expect(await lines()).toEqual(original)
   await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  expect(await lines()).toEqual(original)
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await lines()).toEqual(nested)
   await page.keyboard.press('Escape')
   await expect(editor.locator('ol ol > li')).toHaveText('Child')
   await expect
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
-    .toContain('10. Parent\n    11. Child')
+    .toContain(nested.join('\n'))
 })
 
 test('checking a parent strikes only its own label and keeps nested tasks independent', async ({
