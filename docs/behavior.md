@@ -246,9 +246,9 @@ Exact, prefix and partial note titles take priority in filename-aware searches. 
 Place files under the library’s top-level `Attachments` folder using the filesystem. The sidebar shows the total number of attachments in the active library. Filtering by path updates the count in the table header and leaves the sidebar total unchanged. Sort by **Name**, **Created**, **Modified** or **Size**. Click the same header again to reverse the order. Dates come from the filesystem. An em dash (—) marks a missing timestamp. On very narrow screens, scroll horizontally to see all columns. The link icon opens referring notes. An unused indicator means no recognized incoming reference was found.
 
 - `.txt` opens as plain text. PNG, GIF, JPEG, WebP, AVIF, BMP and SVG open in the image viewer. At 100% an image fits the viewer.
-- PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. An out-of-range integer page is clamped to the document.
+- PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. The page counter shows the current page and total and cannot be selected. An out-of-range integer page is clamped to the document.
 - Other files open with the system’s default application. Open only files you trust.
-- Choose **Export to PDF** or press **Ctrl+P**. An **Exporting PDF…** dialog with a spinner appears while Notolith prepares the file. With reduced motion enabled, the spinner stays still. Escape cannot interrupt preparation. Choose a destination or cancel in the native Save dialog. The export message closes automatically and focus returns to the previous control.
+- Choose **Export to PDF** or press **Ctrl+P**. While the **Exporting PDF…** spinner is visible, click **Cancel** or press **Escape** to stop without saving a file. With reduced motion enabled, the spinner stays still. Once the PDF is ready, choose a destination or cancel in the system Save dialog.
 - Notolith renders the note into fixed-height image slices, so text can cross a page boundary and is not exported as selectable text. It forces a `.pdf` extension and asks before replacing an existing PDF.
 
 ## Settings and updates

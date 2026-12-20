@@ -155,6 +155,10 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem('openedUrl', parameters.url)
           return
         case 'export_pdf':
+          sessionStorage.setItem(
+            'pdfSaveRequests',
+            String(Number(sessionStorage.getItem('pdfSaveRequests')) + 1),
+          )
           if (sessionStorage.getItem('failExport')) throw Error('Disk full')
           sessionStorage.setItem('exportedPdf', parameters.name)
           return
@@ -1613,9 +1617,7 @@ test('note shortcuts pin, tag, edit properties, move and export the displayed no
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
 })
 
-test('Ctrl+P shows a spinner before PDF generation and restores editor focus after export', async ({
-  page,
-}) => {
+test('Escape cancels PDF loading and a new Ctrl+P export restores editor focus', async ({ page }) => {
   let resumeExport!: () => void
   const paused = new Promise<void>((resolve) => {
     resumeExport = resolve
@@ -1626,7 +1628,9 @@ test('Ctrl+P shows a spinner before PDF generation and restores editor focus aft
   })
   await page.locator('.rendered h2').click()
   await page.keyboard.press('End')
+  const loading = page.waitForRequest('**/src/export.ts*')
   await page.keyboard.press('ControlOrMeta+p')
+  await loading
   const dialog = page.getByRole('dialog', { name: 'Exporting PDF…' })
   const status = dialog.getByRole('status')
   await expect(status).toHaveText('Exporting PDF…')
@@ -1636,14 +1640,38 @@ test('Ctrl+P shows a spinner before PDF generation and restores editor focus aft
   await expect(spinner).toHaveCSS('animation-iteration-count', 'infinite')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(spinner).toHaveCSS('animation-name', 'none')
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+p')
   await expect(dialog).toBeVisible()
   resumeExport()
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
+  expect(await page.evaluate(() => sessionStorage.getItem('pdfSaveRequests'))).toBe('1')
   await expect(dialog).toBeHidden()
   await expect(page.locator('.cm-content')).toBeFocused()
   await page.keyboard.type('!')
   await expect(page.locator('.cm-activeLine')).toHaveText('## Decisions!')
+})
+
+test('Cancel stops a multipage PDF export before the Save dialog', async ({ page }) => {
+  await replaceNoteBody(
+    page,
+    Array.from({ length: 400 }, (_, index) => 'Line ' + index),
+  )
+  const firstPage = page.waitForEvent('frameattached')
+  await page.keyboard.press('ControlOrMeta+p')
+  await firstPage
+  const sheet = page.locator('.printNote.export')
+  expect(await sheet.evaluate((element) => element.scrollHeight)).toBeGreaterThan(1080)
+  const dialog = page.getByRole('dialog', { name: 'Exporting PDF…' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.locator('iframe.html2canvas-container')).toHaveCount(0)
+  await expect(page.locator('#notice')).not.toContainText('AbortError')
+  expect(await page.evaluate(() => sessionStorage.getItem('pdfSaveRequests'))).toBeNull()
 })
 
 test('a failed context menu PDF export dismisses the spinner and reports the error', async ({
@@ -2270,10 +2298,15 @@ test('PDF fit modes track page and viewer dimensions until zoom is adjusted or r
   }
 
   await expectFit(600, 900, 'width')
+  const counter = viewer.getByText('1 / 2', { exact: true })
+  await expect(counter).toHaveCSS('user-select', 'none')
+  await counter.dblclick()
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('')
   await fitPage.click()
   await expectFit(600, 900, 'page')
   await page.keyboard.press('ArrowRight')
   await expectFit(1200, 600, 'page')
+  await expect(viewer.getByText('2 / 2', { exact: true })).toBeVisible()
   await page.keyboard.press('F11')
   await expect(viewer).toHaveCSS('width', '1280px')
   await expect(viewer).toHaveCSS('height', '800px')

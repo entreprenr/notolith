@@ -29,7 +29,18 @@ import {
   turn,
   type Dialog,
 } from './store'
-import { clean, join, key, metadata, name, parent, validPath, webAddress, type Note } from './model'
+import {
+  clean,
+  join,
+  key,
+  metadata,
+  name,
+  parent,
+  title,
+  validPath,
+  webAddress,
+  type Note,
+} from './model'
 import { isFormattingCommand } from './formatting'
 import { pageZoom } from './settingsStorage'
 
@@ -194,18 +205,26 @@ async function exportPdf(
   propertyOrder: string[],
   origin = document.activeElement as HTMLElement,
 ) {
-  dialog('export', { origin })
+  const controller = new AbortController()
+  const { signal } = controller
+  dialog('export', { origin, cancel: () => controller.abort() })
+  let bytes: number[]
   try {
     await waitForDialogPaint()
-    const { exportNote } = await import('./export')
-    await exportNote(note, propertyOrder)
+    signal.throwIfAborted()
+    const { preparePdf } = await import('./export')
+    bytes = await preparePdf(note, propertyOrder, signal)
   } catch (error) {
-    notice(error)
+    if (!signal.aborted) notice(error)
+    return
   } finally {
-    const { dialogs } = state()
-    if (dialogs.at(-1)?.kind === 'export') dismiss()
-    else patch({ dialogs: dialogs.filter((item) => item.kind !== 'export') })
+    if (!signal.aborted) {
+      const { dialogs } = state()
+      if (dialogs.at(-1)?.kind === 'export') dismiss()
+      else patch({ dialogs: dialogs.filter((item) => item.kind !== 'export') })
+    }
   }
+  await invoke('export_pdf', { name: title(note.path) + '.pdf', bytes }).catch(notice)
 }
 export function run(id: string, options: Partial<Dialog> = {}) {
   const { root, roots, prefs, active, files, section } = state()

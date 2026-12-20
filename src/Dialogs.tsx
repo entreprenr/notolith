@@ -890,6 +890,10 @@ function anchorSearch(dialog: HTMLDialogElement) {
 function Modal({ item }: { item: Dialog }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { kind } = item
+  function cancel() {
+    item.cancel?.()
+    dismiss()
+  }
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
   const titles: Record<string, string> = {
     addFolder: 'Add folder',
@@ -933,7 +937,7 @@ function Modal({ item }: { item: Dialog }) {
       ref={ref}
       onCancel={(event) => {
         event.preventDefault()
-        if (kind !== 'export') dismiss()
+        cancel()
       }}
       onClick={(event) => {
         if (menu && event.target === event.currentTarget) dismiss()
@@ -942,10 +946,15 @@ function Modal({ item }: { item: Dialog }) {
       {menu ? (
         <Menu item={item} />
       ) : kind === 'export' ? (
-        <div role="status">
-          <LoaderCircle className="spinner" aria-hidden="true" />
-          {t(titles.export)}
-        </div>
+        <>
+          <div role="status">
+            <LoaderCircle className="spinner" aria-hidden="true" />
+            {t(titles.export)}
+          </div>
+          <button type="button" data-initial onClick={cancel}>
+            {t('Cancel')}
+          </button>
+        </>
       ) : kind === 'unsaved' ? (
         <UnsavedNotes item={item} />
       ) : kind === 'settings' ? (

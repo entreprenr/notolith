@@ -272,7 +272,13 @@ dialog p {
 }
 #pdfExport {
   width: min(280px, 80%);
-  padding: 30px 20px;
+  padding: 30px 20px 22px;
+  text-align: center;
+}
+#pdfExport button {
+  margin-top: 20px;
+  padding-inline: 22px;
+  border: 1px solid var(--edge, #cbd4c6);
 }
 #pdfExport [role='status'] {
   display: grid;
@@ -1676,6 +1682,10 @@ html[data-fullscreen] #fileViewer {
 }
 #fileTools > div:only-child {
   margin-inline: auto;
+}
+#fileTools .pageCount {
+  -webkit-user-select: none;
+  user-select: none;
 }
 #fileTools output {
   min-width: 54px;

@@ -303,7 +303,9 @@ export function Viewer({ item }: { item: Dialog }) {
             <button disabled={page <= 1} aria-label={t('Previous')} onClick={() => setPage(page - 1)}>
               <ChevronLeft />
             </button>
-            {page} / {pdf.numPages}
+            <span className="pageCount">
+              {page} / {pdf.numPages}
+            </span>
             <button
               disabled={page >= pdf.numPages}
               aria-label={t('Next')}

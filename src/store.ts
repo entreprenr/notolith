@@ -38,6 +38,7 @@ export type Dialog = Target & {
   leaving?: 'close' | 'restart'
   page?: number
   origin?: HTMLElement
+  cancel?: () => void
   restoreFocus?: () => void
   position?: { x: number; y: number }
 }
