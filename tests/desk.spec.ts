@@ -155,6 +155,7 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem('openedUrl', parameters.url)
           return
         case 'export_pdf':
+          if (sessionStorage.getItem('failExport')) throw Error('Disk full')
           sessionStorage.setItem('exportedPdf', parameters.name)
           return
         case 'load_document':
@@ -1484,9 +1485,15 @@ test('Ctrl+E toggles the displayed note editor and preserves its selection', asy
   await expect(editor.locator('.cm-activeLine')).toHaveText('Changed heading')
   await page.keyboard.press('Escape')
   await expect(editor).not.toBeFocused()
+  await expect(editor.locator('.rendered').first()).toHaveText('Changed heading')
+  const now = Date.now()
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(now + 1000)
   await page.keyboard.press('ControlOrMeta+e')
+  await page.clock.runFor(16)
   await expect(editor).toBeFocused()
   await page.keyboard.type('!')
+  await page.clock.resume()
   await expect(editor.locator('.cm-activeLine')).toHaveText('Changed heading!')
 })
 
@@ -1604,6 +1611,50 @@ test('note shortcuts pin, tag, edit properties, move and export the displayed no
   await page.keyboard.press('Escape')
   await page.keyboard.press('ControlOrMeta+p')
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
+})
+
+test('Ctrl+P shows a spinner before PDF generation and restores editor focus after export', async ({
+  page,
+}) => {
+  let resumeExport!: () => void
+  const paused = new Promise<void>((resolve) => {
+    resumeExport = resolve
+  })
+  await page.route('**/src/export.ts*', async (route) => {
+    await paused
+    await route.continue()
+  })
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ControlOrMeta+p')
+  const dialog = page.getByRole('dialog', { name: 'Exporting PDF…' })
+  const status = dialog.getByRole('status')
+  await expect(status).toHaveText('Exporting PDF…')
+  const spinner = status.locator('svg')
+  await expect(spinner).toBeVisible()
+  await expect(spinner).toHaveCSS('width', '48px')
+  await expect(spinner).toHaveCSS('animation-iteration-count', 'infinite')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(spinner).toHaveCSS('animation-name', 'none')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  resumeExport()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.keyboard.type('!')
+  await expect(page.locator('.cm-activeLine')).toHaveText('## Decisions!')
+})
+
+test('a failed context menu PDF export dismisses the spinner and reports the error', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('failExport', 'yes'))
+  await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Export to PDF/ }).click()
+  await expect(page.locator('#notice')).toContainText('Disk full')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.printNote')).toHaveCount(0)
 })
 
 test('F1 and shortcut settings group note editing commands together', async ({ page }) => {
@@ -3996,7 +4047,7 @@ test('cancels browser sign-in and a pending question without losing the draft', 
   const spinner = status.locator('svg')
   await expect(spinner).toBeVisible()
   await expect(spinner).toHaveAttribute('aria-hidden', 'true')
-  await expect(spinner).toHaveCSS('animation-name', 'chat-spin')
+  await expect(spinner).toHaveCSS('animation-name', 'spin')
   await expect(spinner).toHaveCSS('animation-iteration-count', 'infinite')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(spinner).toHaveCSS('animation-name', 'none')

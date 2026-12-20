@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, LoaderCircle, X } from 'lucide-react'
 import { Dropdown, positionDropdown } from './Dropdown'
 import { arrow } from './Sidebar'
 import { TagInput } from './Book'
@@ -894,10 +894,12 @@ function Modal({ item }: { item: Dialog }) {
   const titles: Record<string, string> = {
     addFolder: 'Add folder',
     clearChat: 'Clear chat',
+    export: 'Exporting PDF…',
     unsaved: 'Unsaved notes',
   }
   const ids: Record<string, string> = {
     add: 'addNote',
+    export: 'pdfExport',
     settings: 'preferences',
     viewer: 'fileViewer',
     replace: 'replaceDesk',
@@ -931,7 +933,7 @@ function Modal({ item }: { item: Dialog }) {
       ref={ref}
       onCancel={(event) => {
         event.preventDefault()
-        dismiss()
+        if (kind !== 'export') dismiss()
       }}
       onClick={(event) => {
         if (menu && event.target === event.currentTarget) dismiss()
@@ -939,6 +941,11 @@ function Modal({ item }: { item: Dialog }) {
     >
       {menu ? (
         <Menu item={item} />
+      ) : kind === 'export' ? (
+        <div role="status">
+          <LoaderCircle className="spinner" aria-hidden="true" />
+          {t(titles.export)}
+        </div>
       ) : kind === 'unsaved' ? (
         <UnsavedNotes item={item} />
       ) : kind === 'settings' ? (

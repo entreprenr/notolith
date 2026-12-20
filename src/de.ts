@@ -130,6 +130,7 @@ export const german: Record<string, string> = {
   'Exit fullscreen': 'Vollbild verlassen',
   'Expand sidebar': 'Seitenleiste ausklappen',
   'Export to PDF…': 'Als PDF exportieren…',
+  'Exporting PDF…': 'PDF wird exportiert…',
   file: 'Datei',
   'File changed on disk': 'Datei wurde extern geändert',
   Filenames: 'Dateinamen',

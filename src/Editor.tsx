@@ -797,6 +797,14 @@ export function Editor({ note }: { note: Note }) {
           return true
         }),
         EditorView.focusChangeEffect.of((_, focused) => focusChange.of(focused)),
+        EditorView.domEventObservers({
+          focus(_, view) {
+            // Flush CodeMirror's delayed focus change before a keystroke can replace a preview widget.
+            queueMicrotask(() => {
+              if (view.hasFocus) view.update([])
+            })
+          },
+        }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged || receiving) return
           const latest = current(note.path)

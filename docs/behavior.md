@@ -248,7 +248,8 @@ Place files under the library’s top-level `Attachments` folder using the files
 - `.txt` opens as plain text. PNG, GIF, JPEG, WebP, AVIF, BMP and SVG open in the image viewer. At 100% an image fits the viewer.
 - PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. An out-of-range integer page is clamped to the document.
 - Other files open with the system’s default application. Open only files you trust.
-- **Export to PDF** renders the current note into fixed-height image slices, so text can cross a page boundary and is not exported as selectable text. Choose a destination in the native dialog. Notolith forces a `.pdf` extension and asks before replacing an existing PDF.
+- Choose **Export to PDF** or press **Ctrl+P**. An **Exporting PDF…** dialog with a spinner appears while Notolith prepares the file. With reduced motion enabled, the spinner stays still. Escape cannot interrupt preparation. Choose a destination or cancel in the native Save dialog. The export message closes automatically and focus returns to the previous control.
+- Notolith renders the note into fixed-height image slices, so text can cross a page boundary and is not exported as selectable text. It forces a `.pdf` extension and asks before replacing an existing PDF.
 
 ## Settings and updates
 

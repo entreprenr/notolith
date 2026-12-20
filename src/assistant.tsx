@@ -833,7 +833,7 @@ export function Chat({ provider, messages, busy }: ReturnType<typeof useConversa
         ))}
         {busy && (
           <span role="status">
-            <LoaderCircle aria-hidden="true" />
+            <LoaderCircle className="spinner" aria-hidden="true" />
             {t(asking)}
           </span>
         )}

@@ -270,6 +270,22 @@ dialog input[type='search'] {
 dialog p {
   line-height: 1.6;
 }
+#pdfExport {
+  width: min(280px, 80%);
+  padding: 30px 20px;
+}
+#pdfExport [role='status'] {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  font-size: 16px;
+  font-weight: 550;
+}
+#pdfExport .spinner {
+  width: 48px;
+  height: 48px;
+  color: var(--accent, #527760);
+}
 .result {
   display: block;
   margin-top: 5px;
@@ -4604,15 +4620,17 @@ html[data-mode='dark'] .reply .rendered {
 .sourceOptions [role='status'] svg {
   width: 1.2em;
   height: 1.2em;
-  animation: chat-spin 0.9s linear infinite;
 }
-@keyframes chat-spin {
+.spinner {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
   to {
     transform: rotate(1turn);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sourceOptions [role='status'] svg {
+  .spinner {
     animation: none;
   }
 }

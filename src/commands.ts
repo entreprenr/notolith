@@ -6,6 +6,7 @@ import {
   change,
   current,
   dialog,
+  dismiss,
   edit,
   general,
   keepVisible,
@@ -28,7 +29,7 @@ import {
   turn,
   type Dialog,
 } from './store'
-import { clean, join, key, metadata, name, parent, validPath, webAddress } from './model'
+import { clean, join, key, metadata, name, parent, validPath, webAddress, type Note } from './model'
 import { isFormattingCommand } from './formatting'
 import { pageZoom } from './settingsStorage'
 
@@ -183,6 +184,29 @@ async function focusSection(section: string) {
   select(section)
   focus(`nav [data-section="${section}"]`)
 }
+function waitForDialogPaint() {
+  return new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  )
+}
+async function exportPdf(
+  note: Note,
+  propertyOrder: string[],
+  origin = document.activeElement as HTMLElement,
+) {
+  dialog('export', { origin })
+  try {
+    await waitForDialogPaint()
+    const { exportNote } = await import('./export')
+    await exportNote(note, propertyOrder)
+  } catch (error) {
+    notice(error)
+  } finally {
+    const { dialogs } = state()
+    if (dialogs.at(-1)?.kind === 'export') dismiss()
+    else patch({ dialogs: dialogs.filter((item) => item.kind !== 'export') })
+  }
+}
 export function run(id: string, options: Partial<Dialog> = {}) {
   const { root, roots, prefs, active, files, section } = state()
   const path = options.path || (!files ? active : '')
@@ -273,10 +297,7 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       return requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.addTag')?.click())
   }
   if (id === 'show') return invoke('show_file', { root, path, open: false })
-  if (id === 'export') {
-    const note = current(path)!
-    return import('./export').then((module) => module.exportNote(note, prefs.properties))
-  }
+  if (id === 'export') return exportPdf(current(path)!, prefs.properties, options.origin)
   if (['delete', 'rename', 'move', 'copy', 'property', 'replace'].includes(id))
     return dialog(id, { path, origin: options.origin ?? (document.activeElement as HTMLElement) })
 }
