@@ -35,6 +35,7 @@ Notolith runs a React application in a Tauri desktop window. The library folder 
 | [Dialogs.tsx](../src/Dialogs.tsx), [Dropdown.tsx](../src/Dropdown.tsx) | Modal focus, action forms, confirmations and choice navigation |
 | [Settings.tsx](../src/Settings.tsx), [Updates.tsx](../src/Updates.tsx) | Preference panels, shortcut editing and updater state |
 | [de.ts](../src/de.ts), [app.css](../src/app.css), [desk.css](../src/desk.css) | German translations with English fallback, theme variables, responsive desk and controls |
+| [binding.webp](../public/binding.webp), [page-shade.svg](../public/page-shade.svg) | Medieval book texture and light-mode overlay. The overlay follows the parchment edges and spine in both layouts. |
 
 A note is identified by its exact slash-separated relative path within a canonical root. Two files with the same title remain distinct. Folder and tag lookup instead uses normalized keys. A branch holds physical directory paths, direct note matches and inclusive descendant matches. The store reuses the tree on body-only edits when the note prefix is unchanged.
 

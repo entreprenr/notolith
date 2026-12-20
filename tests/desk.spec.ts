@@ -1627,6 +1627,32 @@ test('replace review, undo, search and attachments', async ({ page }) => {
   await page.locator('#backToNotes').click()
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
 })
+test('Medieval light mode brightens only the parchment between the leather edges', async ({ page }) => {
+  await selectTheme(page, 'Medieval')
+  for (const width of [1280, 600]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(page.locator('article')).toHaveCount(width > 800 ? 2 : 1)
+    const book = (await page.locator('main > section').boundingBox())!
+    const strip = (fraction: number) =>
+      page.screenshot({
+        clip: {
+          x: Math.round(book.x + book.width * 0.15),
+          y: Math.round(book.y + book.height * fraction),
+          width: Math.floor(book.width * 0.7),
+          height: 4,
+        },
+      })
+    const top = await strip(0.02)
+    const bottom = await strip(0.98)
+    const parchment = await strip(0.5)
+    await page.evaluate(() => document.documentElement.style.setProperty('--pageShade', 'none'))
+    expect(top.equals(await strip(0.02))).toBe(true)
+    expect(bottom.equals(await strip(0.98))).toBe(true)
+    expect(parchment.equals(await strip(0.5))).toBe(false)
+    await page.evaluate(() => document.documentElement.style.removeProperty('--pageShade'))
+  }
+})
+
 test('settings, theme and language', async ({ page }) => {
   await page.locator('#settings').click()
   await page.getByRole('tab', { name: 'Themes' }).click()

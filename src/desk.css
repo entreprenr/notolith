@@ -2588,14 +2588,7 @@ h1 [role='alert']:not(:empty) {
     --labelInk: #5d2111;
     --folio: 'Cormorant Garamond', Georgia, serif;
     --bookType: 'Lora', Georgia, serif;
-    --pageShade: linear-gradient(
-      90deg,
-      transparent 5.5%,
-      #fff0c462 7% 46.8%,
-      transparent 49.7% 50.3%,
-      #fff0c462 53.2% 93%,
-      transparent 94.5%
-    );
+    --pageShade: url('/page-shade.svg');
     --pageBlend: normal;
     --deskInk: #f3dbad;
     --gilt: #cc9c5f;
