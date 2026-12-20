@@ -162,6 +162,34 @@ footer .unsaved {
   color: var(--danger, #923f2c);
   gap: 5px;
 }
+#interruptedSaves {
+  width: min(700px, 90%);
+}
+#interruptedSaves .versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+#interruptedSaves section {
+  border-top: 1px solid var(--line, #d5d9cd);
+  padding: 16px 0 4px;
+  overflow-wrap: anywhere;
+}
+#interruptedSaves small {
+  display: block;
+  margin-top: 4px;
+}
+#interruptedSaves pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  max-height: 20dvh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--well, #f1f1e9);
+}
 #unsavedNotes ul {
   padding: 0;
   max-height: 40dvh;
@@ -184,10 +212,12 @@ footer .unsaved {
 #unsavedNotes li button {
   flex-shrink: 0;
 }
+#interruptedSaves .buttons,
 #unsavedNotes .buttons {
   flex-wrap: wrap;
 }
 #noteForm .buttons,
+#interruptedSaves .buttons,
 #unsavedNotes .buttons {
   margin-top: 20px;
   display: flex;

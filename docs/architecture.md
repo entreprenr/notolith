@@ -54,11 +54,17 @@ The native watcher emits `library-change` for relevant events and errors. The fr
 ### Writes and conflict detection
 
 1. An editor or metadata change calls `edit`. The store updates the parsed note and retains `{ base, text }` in the draft map. The base comes from the last known disk version. Draft persistence and Markdown autosave use separate timers.
-2. A promise queue orders saves, scans and mutations. The `change` command accepts a tagged `Change` enum. Rust validates the root, path segments, attachment boundary, symlink status and operation-specific file type. Before replacing a note it checks the expected text. An already matching result needs no write.
-3. `atomic_write` stages a temporary file in the destination directory, preserves permissions on replacement, syncs the file and rechecks the expected contents before persisting. Creation uses a no-clobber operation. A save that finishes during more typing advances the newer draft’s base.
+2. A promise queue orders saves, scans and mutations. The `change` command accepts a tagged `Change` enum. Rust validates the root, path segments, attachment boundary, symlink status and operation-specific file type. Before saving a note it checks the expected text. An already matching result needs no write.
+3. New notes use no-clobber creation. Existing notes use `save_note` to preserve file identity and creation time. A save that finishes during more typing advances the newer draft’s base.
 4. Failed writes schedule up to ten retries five seconds apart. The timer waits outside the queue. Its callback checks that it is still scheduled for that path and reads the latest draft. Dropping a draft, pausing for review or changing libraries cancels its timer.
 5. Reconciliation compares disk, base and draft independently. A scan that cannot read a draft’s file leaves its retry timer intact. A conflicting edit pauses that note immediately. Resolution rescans the reviewed file and writes the losing text under `recovery/`.
 6. The **Unsaved notes** dialog tracks paused paths. Close and update requests check the result of `flush()` and include all remaining drafts in the active library. Only an explicit choice to keep locally persisted drafts allows the window to close with pending edits. See [autosave and conflicts](behavior.md#autosave-and-conflicts).
+
+For in-place saves, Unix uses an advisory lock and checks the device and inode. Windows opens the note for shared reading while excluding other writers and renames. Notolith syncs a private copy of the original text under [`recovery/`](behavior.md#autosave-and-conflicts), rechecks the expected contents and link count, writes from the start of the file, sets its final length, syncs and verifies the result. The write is non-atomic. A failed write triggers rollback. [recovery.rs](../src-tauri/src/recovery.rs) pairs each locked `Notolith-save-*.md` copy with a JSON record of the canonical library, relative path and BLAKE3 hashes of the original and intended text. Both files are synced before the write. A successful save or rollback removes them.
+
+At startup [Recovery.tsx](../src/Recovery.tsx) checks for interrupted saves before activating a library or replaying drafts. Rust skips active copies and verifies the record, registered root, Markdown path and copy hash. If the disk matches either known version, it archives the copy without prompting. Otherwise the review includes previews and a revision for the current file. Restore rechecks the reviewed state, preserves displaced bytes and uses the normal save path for readable notes. An incomplete UTF-8 sequence requires byte-checked atomic replacement. Missing files use no-clobber creation. A pending draft gets a persisted `review` flag before restoration so even a matching base requires conflict review.
+
+Files without a readable birth time and files with multiple hard links use atomic replacement. This avoids changing other paths through a hard link. On Windows and macOS, replacement copies the note’s creation timestamp when available. Settings and drafts retain atomic replacement on all platforms.
 
 Moves use platform-specific no-replace operations. Same-depth folder renames proceed deepest first. A folder merge checks visible and full revisions for source and destination, plans collisions before moving and attempts to roll back failed filesystem steps. `relocate` then remaps preferences and applies individual link and tag edits. These later writes are outside the directory rollback. Bulk replacement and tag changes use `batch`, returning separate successful and skipped paths. There is no library-wide transaction.
 
@@ -79,7 +85,7 @@ On Linux, the base directories below default to `~/.config`, `~/.local/share` an
 | `~/.config/notolith/libraries.json` | Ordered array of canonical library paths |
 | `~/.config/notolith/settings.json` | General settings, last library, release information, provider connections and preferences keyed by root, including chat and reading state |
 | `~/.local/share/notolith/drafts.json` | Original and edited text keyed by root and relative path |
-| `~/.local/share/notolith/recovery/` | Markdown copies from conflict resolution |
+| `~/.local/share/notolith/recovery/` | Temporary note backups, matching save records and archived Markdown copies |
 | `~/.local/share/notolith/codex/` | Dedicated Codex profile and empty working directory |
 | `~/.local/share/notolith/claude/` | Private Anthropic CLI profile, including OAuth credentials. Keep it out of shared folders and public backups. |
 | `~/.local/share/notolith/servers/` | User-supplied local MCP executables |

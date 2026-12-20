@@ -15,7 +15,7 @@ Choose a package from [GitHub Releases](https://github.com/entreprenr/notolith/r
 - **macOS** — Open the `.dmg` for Apple Silicon or Intel and drag Notolith into Applications.
 - **Linux x64** — Move the `.AppImage` to a permanent folder, allow execution in its file properties and launch it once to register the desktop shortcut.
 
-Open **Settings → Libraries → Add library** and choose a folder of Markdown files. Start with a copy and keep backups. This development build edits, moves and deletes real files, including in synced folders. [Autosave retries and draft recovery](docs/behavior.md#autosave-and-conflicts) help when a file is locked.
+Open **Settings → Libraries → Add library** and choose a folder of Markdown files. Start with a copy and keep backups. This development build edits, moves and deletes real files, including in synced folders. Notolith [retries failed saves and checks for interrupted saves at startup](docs/behavior.md#autosave-and-conflicts).
 
 ## Develop
 

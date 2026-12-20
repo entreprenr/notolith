@@ -213,6 +213,25 @@ it('retries the latest draft on schedule through a failed scan and typing during
   expect(desk.state().dialogs).toEqual([])
 })
 
+it('keeps a draft paused after restoring its original, even across libraries', async () => {
+  const { desk, write, disk } = await openAutosaveLibrary()
+  await desk.switchLibrary('/Other')
+  draftsFile.value['/Notes'] = { 'A.md': { base: 'Original', text: 'Draft', review: true } }
+  await desk.switchLibrary('/Notes')
+  expect(desk.state().paused['A.md']).toBe('conflict')
+  desk.edit('A.md', 'Revised draft')
+  await desk.switchLibrary('/Other')
+  await desk.switchLibrary('/Notes')
+  expect(desk.state().paused['A.md']).toBe('conflict')
+  expect(desk.current()?.text).toBe('Revised draft')
+  expect(disk['/Notes']).toBe('Original')
+  expect(write).not.toHaveBeenCalled()
+  disk['/Notes'] = 'Revised draft'
+  desk.scheduleScan()
+  await vi.advanceTimersByTimeAsync(400)
+  expect(desk.state().drafts).toEqual({})
+})
+
 it('cancels retries on a library switch and checks the original when the draft returns', async () => {
   const { desk, disk, write } = await openAutosaveLibrary()
   write.mockRejectedValueOnce(Error('Locked')).mockRejectedValueOnce(Error('Locked'))

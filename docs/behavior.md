@@ -151,6 +151,24 @@ Backlinks count each referring note once and omit self-references. Link discover
 
 Edits appear immediately and create a local draft containing both the original text and the edit. Notolith schedules a note save after 450 ms of inactivity. If a write fails, for example while a sync client locks the file, Notolith silently retries up to ten times at five-second intervals. Each note has its own timer. You can keep typing or open another note. The next attempt uses your latest text.
 
+Ordinary edits update the original file in place on Linux, Windows and macOS. This preserves **Created** and advances **Modified**. Files with no readable creation timestamp or multiple hard links use replacement instead. Replacing a hard link protects the other paths and can change the creation time of the edited path.
+
+Before an in-place write, Notolith saves a temporary Markdown copy of the original text. If writing fails, it attempts to restore the original. A successful save or rollback removes the copy. A crash can leave a partial note and its recovery copy.
+
+At startup, **Interrupted saves** lets you compare the first 300 characters of each affected note with its pre-save copy before drafts resume. Notolith checks registered libraries and skips files that already match either the original or the completed save.
+
+- **Restore note** puts back the pre-save text and keeps a copy of the displaced file. It can recreate a missing note if its folder still exists. If the file changes during review, choose **Retry** to check again. A separate unsaved draft stays paused for conflict review when you open its library.
+- **Archive copy** keeps the file on disk as it is and retains the pre-save copy in the recovery folder without asking again.
+- **Reveal recovery copy** shows the full copy in your file manager. **Later** or Escape leaves pending copies for the next startup.
+
+| Platform | Default recovery folder |
+| --- | --- |
+| Linux | `~/.local/share/notolith/recovery/` or `$XDG_DATA_HOME/notolith/recovery/` when set |
+| Windows | `%APPDATA%\com.entreprenr.notolith\recovery\` |
+| macOS | `~/Library/Application Support/com.entreprenr.notolith/recovery/` |
+
+Pending copies use `Notolith-save-*.md` with a matching JSON file that identifies the note. Keep the pair together. Archived copies use `Notolith-*.md`. Recovery files can contain private text. Keep separate backups for version history.
+
 After the last failed attempt, **Unsaved notes** lists affected files in the active library. Restore access and choose **Retry** beside a file to rescan and check its original text before saving. Saved files leave the list. Choose **Keep editing** or press Escape to dismiss the alert. The warning button in the footer reopens it.
 
 Notolith watches the active folder and also schedules a scan every minute. An external rename can look like a missing file plus a new note.

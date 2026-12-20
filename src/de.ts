@@ -362,6 +362,19 @@ export const german: Record<string, string> = {
   Resolve: 'Konflikt lösen',
   'Restore window': 'Fenster wiederherstellen',
   Retry: 'Erneut versuchen',
+  'Before save': 'Vor dem Speichern',
+  'On disk': 'Auf dem Datenträger',
+  'Empty file': 'Leere Datei',
+  'Interrupted saves': 'Unterbrochene Speichervorgänge',
+  'Restore a note to its version before the save. Any file you replace will be kept in the recovery folder.':
+    'Stelle die Version vor dem Speichern wieder her. Jede ersetzte Datei bleibt im Sicherungsordner erhalten.',
+  'Could not complete recovery.': 'Wiederherstellung fehlgeschlagen.',
+  'If you restore this note, you can review your unsaved draft separately.':
+    'Nach der Wiederherstellung kannst du deinen ungespeicherten Entwurf separat prüfen.',
+  'Choose between your unsaved draft and the restored note on disk.':
+    'Wähle zwischen deinem ungespeicherten Entwurf und der wiederhergestellten Notiz auf dem Datenträger.',
+  'Archive copy': 'Kopie archivieren',
+  'Restore note': 'Notiz wiederherstellen',
   'Reveal recovery copy': 'Sicherungskopie anzeigen',
   Search: 'Suche',
   'Select all': 'Alle auswählen',

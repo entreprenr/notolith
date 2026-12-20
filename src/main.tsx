@@ -17,6 +17,7 @@ import {
 import { Book } from './Book'
 import { Sidebar } from './Sidebar'
 import { Attachments } from './Attachments'
+import { Recovery } from './Recovery'
 import { Dialogs } from './Dialogs'
 import { context, eligible, fullscreen, hint, label, run, shortcuts } from './commands'
 import {
@@ -160,8 +161,20 @@ function observeViewer(viewer: HTMLElement | null) {
 }
 
 function App() {
-  const { section, active, files, root, full, prefs, notice, recovery, version, ready, paused } =
-    useDeskLayout()
+  const {
+    section,
+    active,
+    files,
+    root,
+    full,
+    prefs,
+    notice,
+    recovery,
+    version,
+    ready,
+    paused,
+    finishRecovery,
+  } = useDeskLayout()
   const unsaved = Object.keys(paused).length
   const list = listing(),
     index = list.indexOf(active)
@@ -174,6 +187,7 @@ function App() {
     html.toggleAttribute('data-mac', native && mac)
     html.lang = lang()
   })
+  if (finishRecovery) return <Recovery finish={finishRecovery} />
   if (!ready) return null
   return (
     <>

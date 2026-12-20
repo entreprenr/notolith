@@ -17,7 +17,7 @@ export type General = {
   zoom: number
 }
 export type Latest = { version: string; time: number; tag: string }
-export type Drafts = Record<string, { base: string; text: string }>
+export type Drafts = Record<string, { base: string; text: string; review?: boolean }>
 type Settings = {
   general: General
   lastLibrary: string
@@ -143,7 +143,12 @@ function validateDrafts(value: Record<string, Drafts>) {
   for (const drafts of Object.values(value)) {
     if (!isRecord(drafts)) throw Error('Invalid drafts.json')
     for (const draft of Object.values(drafts)) {
-      if (!isRecord(draft) || typeof draft.base !== 'string' || typeof draft.text !== 'string')
+      if (
+        !isRecord(draft) ||
+        typeof draft.base !== 'string' ||
+        typeof draft.text !== 'string' ||
+        (draft.review !== undefined && typeof draft.review !== 'boolean')
+      )
         throw Error('Invalid draft in drafts.json')
     }
   }

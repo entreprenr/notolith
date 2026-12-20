@@ -1,8 +1,9 @@
+use crate::recovery::Backup;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs,
-    io::{self, Write},
+    io::{self, Seek, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -85,7 +86,7 @@ fn info(metadata: &fs::Metadata) -> Info {
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
-fn is_note(path: &Path) -> bool {
+pub(crate) fn is_note(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
 }
@@ -246,23 +247,151 @@ fn verify_directory(path: &Path, revision: &str, mode: Visit) -> io::Result<()> 
 }
 
 pub fn atomic_write(path: &Path, bytes: &[u8], before: Option<&str>) -> io::Result<()> {
+    atomic_write_bytes(path, bytes, before.map(str::as_bytes))
+}
+
+pub(crate) fn atomic_write_bytes(
+    path: &Path,
+    bytes: &[u8],
+    before: Option<&[u8]>,
+) -> io::Result<()> {
     let mut temporary = NamedTempFile::new_in(
         path.parent()
             .ok_or_else(|| invalid("Invalid destination"))?,
     )?;
     temporary.write_all(bytes)?;
     if let Some(expected) = before {
-        let permissions = path.metadata()?.permissions();
+        let metadata = path.metadata()?;
+        let permissions = metadata.permissions();
         if permissions.readonly() {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
+        #[cfg(any(windows, target_os = "macos"))]
+        if is_note(path) {
+            #[cfg(target_os = "macos")]
+            use std::os::macos::fs::FileTimesExt;
+            #[cfg(windows)]
+            use std::os::windows::fs::FileTimesExt;
+            if let Ok(created) = metadata.created() {
+                temporary
+                    .as_file()
+                    .set_times(fs::FileTimes::new().set_created(created))?;
+            }
+        }
         temporary.as_file().set_permissions(permissions)?;
         temporary.as_file().sync_all()?;
-        verify(path, expected)?;
+        if fs::read(path)? != expected {
+            return Err(invalid("File changed on disk"));
+        }
         temporary.persist(path)?;
     } else {
         temporary.as_file().sync_all()?;
         temporary.persist_noclobber(path)?;
+    }
+    Ok(())
+}
+
+fn overwrite(mut file: &fs::File, text: &str) -> io::Result<()> {
+    file.rewind()?;
+    file.write_all(text.as_bytes())?;
+    file.set_len(text.len() as u64)?;
+    file.sync_all()
+}
+
+fn open_note_for_update(path: &Path) -> io::Result<fs::File> {
+    let mut options = fs::OpenOptions::new();
+    options.read(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
+        // Allow readers, but prevent other writers and renames until this handle closes.
+        options
+            .share_mode(FILE_SHARE_READ)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
+    options.open(path)
+}
+
+#[cfg(unix)]
+fn link_count(file: &fs::File) -> io::Result<u64> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(file.metadata()?.nlink())
+}
+
+#[cfg(windows)]
+fn link_count(file: &fs::File) -> io::Result<u64> {
+    Ok(winapi_util::file::information(file)?.number_of_links())
+}
+
+fn verify_note(path: &Path, file: &fs::File, expected: &str) -> io::Result<()> {
+    verify(path, expected)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let current = path.symlink_metadata()?;
+        let original = file.metadata()?;
+        if current.ino() != original.ino() || current.dev() != original.dev() {
+            return Err(invalid("File changed on disk"));
+        }
+    }
+    if link_count(file)? != 1 {
+        return Err(invalid("File changed on disk"));
+    }
+    Ok(())
+}
+
+fn save_note(
+    root: &Path,
+    relative: &str,
+    path: &Path,
+    before: &str,
+    after: &str,
+    recovery: &Path,
+) -> io::Result<()> {
+    let file = open_note_for_update(path)?;
+    let original = file.metadata()?;
+    if !original.is_file() || original.permissions().readonly() {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    // Replacing a hard link keeps edits from reaching other paths outside the library.
+    if link_count(&file)? > 1 || original.created().is_err() {
+        drop(file);
+        return atomic_write(path, after.as_bytes(), Some(before));
+    }
+    #[cfg(unix)]
+    file.try_lock()?;
+    let mut backup = Backup::create(recovery, root, relative, before, after)?;
+    verify_note(path, &file, before)?;
+    overwrite_with_rollback(&file, before, &mut backup, || overwrite(&file, after))?;
+    if let Err(error) = verify_note(path, &file, after) {
+        backup.retain();
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn overwrite_with_rollback(
+    file: &fs::File,
+    before: &str,
+    backup: &mut Backup,
+    write: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    if let Err(error) = write() {
+        if let Err(restore) = overwrite(file, before) {
+            backup.retain();
+            return Err(io::Error::other(format!(
+                "{error}. Restore failed: {restore}. Original saved at {}",
+                backup.path().display()
+            )));
+        }
+        return Err(error);
     }
     Ok(())
 }
@@ -293,7 +422,7 @@ pub(crate) fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
     }
 }
 #[cfg(windows)]
-fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
+pub(crate) fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     #[link(name = "kernel32")]
     extern "system" {
@@ -440,7 +569,12 @@ fn apply_directory_renames(steps: &[Move], empty: &[PathBuf]) -> io::Result<()> 
     Ok(())
 }
 
-pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<Info>> {
+pub fn change(
+    root: &Path,
+    relative: &str,
+    change: Change,
+    recovery: &Path,
+) -> io::Result<Option<Info>> {
     let path = match change {
         Change::Directory
         | Change::CreateFolder
@@ -499,7 +633,7 @@ pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<
                 if actual != before {
                     return Err(invalid("File changed on disk"));
                 }
-                atomic_write(&path, after.as_bytes(), Some(&before))?;
+                save_note(root, relative, &path, &before, &after, recovery)?;
             }
             return Ok(Some(info(&path.metadata()?)));
         }
@@ -511,6 +645,11 @@ pub fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    fn change(root: &Path, relative: &str, change: Change) -> io::Result<Option<Info>> {
+        super::change(root, relative, change, &root.join(".recovery"))
+    }
+
     #[test]
     fn read_only_discovery_and_private_index() {
         let directory = tempdir().unwrap();
@@ -892,6 +1031,126 @@ mod tests {
         assert!(child.join("Plan.md").is_file());
         assert!(!parent.join("KB").exists());
         assert!(root.join("R&D").is_dir());
+    }
+
+    #[test]
+    fn edits_preserve_creation_time_on_disk_and_after_rescan() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let path = root.join("Edited.md");
+        fs::write(&path, "original").unwrap();
+        let original = fs::File::open(&path).unwrap();
+        let created = original.metadata().unwrap().created().ok();
+        for (before, after) in [
+            ("original", "a longer note"),
+            ("a longer note", "short"),
+            ("short", ""),
+        ] {
+            let old = path.metadata().unwrap().modified().unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            let saved = change(
+                &root,
+                "Edited.md",
+                Change::Save {
+                    before: before.into(),
+                    after: after.into(),
+                },
+            )
+            .unwrap()
+            .unwrap();
+            let metadata = path.metadata().unwrap();
+            if created.is_some() {
+                assert_eq!(original.metadata().unwrap().len(), after.len() as u64);
+                assert_eq!(fs::read_dir(root.join(".recovery")).unwrap().count(), 0);
+            }
+            assert_eq!(created, metadata.created().ok());
+            assert!(metadata.modified().unwrap() > old);
+            let scanned = scan(&root).unwrap().notes.remove("Edited.md").unwrap();
+            assert_eq!(scanned.text, after);
+            assert_eq!(scanned.info.created, saved.created);
+            assert_eq!(scanned.info.modified, saved.modified);
+        }
+    }
+
+    #[test]
+    fn failed_in_place_save_restores_the_original_contents() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("Existing.md");
+        fs::write(&path, "original").unwrap();
+        let file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        let mut backup = Backup::create(
+            directory.path(),
+            directory.path(),
+            "Existing.md",
+            "original",
+            "edit",
+        )
+        .unwrap();
+        let result = overwrite_with_rollback(&file, "original", &mut backup, || {
+            overwrite(&file, "part of a longer note")?;
+            Err(io::ErrorKind::StorageFull.into())
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::StorageFull);
+        assert_eq!(fs::read_to_string(path).unwrap(), "original");
+        drop(backup);
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn failed_rollback_keeps_the_recovery_copy() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("Existing.md");
+        fs::write(&path, "partial").unwrap();
+        let read_only = fs::File::open(path).unwrap();
+        let mut backup = Backup::create(
+            directory.path(),
+            directory.path(),
+            "Existing.md",
+            "original",
+            "edit",
+        )
+        .unwrap();
+        let copy = backup.path().to_owned();
+        let result = overwrite_with_rollback(&read_only, "original", &mut backup, || {
+            Err(io::ErrorKind::StorageFull.into())
+        });
+        drop(backup);
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains(&*copy.to_string_lossy()));
+        assert_eq!(fs::read_to_string(copy).unwrap(), "original");
+    }
+
+    #[test]
+    fn save_checks_the_disk_and_does_not_edit_other_hard_links() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("Existing.md");
+        let recovery = directory.path().join("recovery");
+        fs::write(&path, "original").unwrap();
+        assert!(save_note(
+            directory.path(),
+            "Existing.md",
+            &path,
+            "stale",
+            "edit",
+            &recovery
+        )
+        .is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "original");
+        let other = directory.path().join("Other.md");
+        fs::hard_link(&path, &other).unwrap();
+        save_note(
+            directory.path(),
+            "Existing.md",
+            &path,
+            "original",
+            "edit",
+            &recovery,
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(other).unwrap(), "original");
+        assert_eq!(fs::read_to_string(path).unwrap(), "edit");
     }
 
     #[test]

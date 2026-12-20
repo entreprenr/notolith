@@ -7,12 +7,13 @@ mod desktop;
 mod index;
 mod library;
 mod mcp;
+mod recovery;
 mod settings;
 
 use library::{Change, Info, Snapshot};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::{
-    fs, io,
+    fs,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -208,13 +209,16 @@ async fn deletion_inventory(
 
 #[tauri::command]
 async fn change(
+    app: AppHandle,
     desk: State<'_, Desk>,
     root: String,
     path: String,
     change: Change,
 ) -> Result<Option<Info>> {
+    let recovery = storage(&app)?.join("recovery");
     desk.with_library(&root, |folder| {
-        library::change(folder, &path, change).map_err(|error| format!("{path}: {error}"))
+        library::change(folder, &path, change, &recovery)
+            .map_err(|error| format!("{path}: {error}"))
     })
 }
 #[tauri::command]
@@ -258,22 +262,29 @@ async fn show_file(
 }
 #[tauri::command]
 async fn recover(app: AppHandle, text: String) -> Result<String> {
-    use io::Write;
+    recovery::preserve(&storage(&app)?.join("recovery"), text.as_bytes()).map_err(message)
+}
+#[tauri::command]
+async fn interrupted_saves(app: AppHandle) -> Result<Vec<recovery::InterruptedSave>> {
     let directory = storage(&app)?.join("recovery");
-    fs::create_dir_all(&directory).map_err(message)?;
-    let mut temporary = tempfile::Builder::new()
-        .prefix("Notolith-")
-        .suffix(".md")
-        .tempfile_in(directory)
-        .map_err(message)?;
-    temporary.write_all(text.as_bytes()).map_err(message)?;
-    temporary.as_file().sync_all().map_err(message)?;
-    let (_, path) = temporary.keep().map_err(message)?;
-    Ok(path.file_name().unwrap().to_string_lossy().into_owned())
+    recovery::pending(&directory, &libraries(app)?).map_err(message)
+}
+#[tauri::command]
+async fn resolve_interrupted_save(
+    app: AppHandle,
+    item: recovery::InterruptedSave,
+    restore: bool,
+) -> Result<()> {
+    let directory = storage(&app)?.join("recovery");
+    recovery::resolve(&directory, &libraries(app)?, item, restore).map_err(message)
 }
 #[tauri::command]
 fn reveal_copy(app: AppHandle, name: String) -> Result<()> {
-    let path = library::resolve(&storage(&app)?.join("recovery"), &name, false).map_err(message)?;
+    let recovery = storage(&app)?
+        .join("recovery")
+        .canonicalize()
+        .map_err(message)?;
+    let path = library::resolve(&recovery, &name, false).map_err(message)?;
     app.opener().reveal_item_in_dir(path).map_err(message)
 }
 #[tauri::command]
@@ -349,6 +360,8 @@ fn main() {
             attachment,
             show_file,
             recover,
+            interrupted_saves,
+            resolve_interrupted_save,
             reveal_copy,
             export_pdf
         ])

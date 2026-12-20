@@ -64,6 +64,7 @@ type State = {
   recovery: string
   version: string
   ready: boolean
+  finishRecovery?: () => void
   assistantAction: string
   accounts: Record<Provider, string>
   accountIssues: Partial<Record<Provider, string>>
@@ -295,7 +296,7 @@ export function edit(path: string, text: string) {
   const next = notes.map((item) => (item === note ? updated : item))
   if (previousTree?.notes === notes && updated.prefix === note.prefix) previousTree.notes = next
   patch({ notes: next })
-  persistDrafts({ ...drafts, [path]: { base, text } })
+  persistDrafts({ ...drafts, [path]: { ...drafts[path], base, text } })
   if (!state().paused[path] && !scheduledSaves.get(path)?.retry) scheduleSave(path)
 }
 async function writeDraft(path: string, draft: Drafts[string], before: string) {
@@ -312,7 +313,7 @@ async function writeDraft(path: string, draft: Drafts[string], before: string) {
   })
   if (drafts[path]?.text === draft.text) dropDraft(path)
   else if (drafts[path]) {
-    persistDrafts({ ...drafts, [path]: { ...drafts[path], base: draft.text } })
+    persistDrafts({ ...drafts, [path]: { text: drafts[path].text, base: draft.text } })
     resume(path)
     scheduleSave(path)
   }
@@ -321,6 +322,7 @@ async function save(path: string, retry: number | 'manual' = 0) {
   const { drafts, paused } = state()
   const draft = drafts[path]
   if (!draft) return true
+  if (draft.review) return false
   if (paused[path] && (retry !== 'manual' || paused[path] === 'conflict')) return false
   try {
     await writeDraft(path, draft, draft.base)
@@ -386,8 +388,8 @@ function reconcile(snapshot: Snapshot, initial = false) {
     if (draft) {
       if (disk === draft.text || (draft.base === draft.text && disk !== undefined)) dropDraft(path)
       else if (disk === undefined) {
-        if (paused[path] === 'conflict') pause(path, 'Missing file')
-      } else if (disk !== draft.base) pause(path, 'conflict')
+        if (draft.review || paused[path] === 'conflict') pause(path, 'Missing file')
+      } else if (draft.review || disk !== draft.base) pause(path, 'conflict')
       else if (paused[path] === 'conflict') {
         resume(path)
         scheduleSave(path)
@@ -590,7 +592,14 @@ export async function startup() {
   if (desktop) {
     await loadSettings()
     const roots = await invoke<string[]>('libraries')
-    patch({ general: settings.value.general, roots })
+    const last = settings.value.lastLibrary
+    patch({
+      general: settings.value.general,
+      roots,
+      prefs: preferences(roots.includes(last) ? last : (roots[0] ?? '')),
+    })
+    await new Promise<void>((finishRecovery) => patch({ finishRecovery }))
+    patch({ finishRecovery: undefined })
   }
   try {
     if (native) {

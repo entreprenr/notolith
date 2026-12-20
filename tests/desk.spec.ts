@@ -146,6 +146,22 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem(document, JSON.stringify({ revision, value }))
           return revision
         }
+        case 'interrupted_saves':
+          return JSON.parse(sessionStorage.getItem('interrupted') ?? '[]')
+        case 'resolve_interrupted_save': {
+          if (sessionStorage.getItem('failRecovery')) throw 'File changed on disk'
+          const { item, restore } = parameters
+          if (restore) libraries[item.target.root][item.target.path] = item.target.preview
+          const items = JSON.parse(sessionStorage.getItem('interrupted')!)
+          sessionStorage.setItem(
+            'interrupted',
+            JSON.stringify(items.filter((entry: { name: string }) => entry.name !== item.name)),
+          )
+          return
+        }
+        case 'reveal_copy':
+          sessionStorage.setItem('revealed', parameters.name)
+          return
         case 'libraries':
           return libraryOrder()
         case 'reorder_libraries':
@@ -359,6 +375,96 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('/')
   await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+test('interrupted saves are reviewed before replaying drafts, including after restart', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const target = {
+      root: '/Notes',
+      path: 'A.md',
+      original: 'hash',
+      current: 'partial',
+      diskPreview: 'Partial text',
+      preview: 'Original',
+    }
+    sessionStorage.setItem('interrupted', JSON.stringify([{ name: 'Notolith-save-abc.md', target }]))
+    sessionStorage.setItem(
+      'drafts',
+      JSON.stringify({
+        revision: '2',
+        value: { '/Notes': { 'A.md': { base: 'Original', text: 'My draft' } } },
+      }),
+    )
+  })
+  await page.reload()
+  const review = page.getByRole('dialog', { name: 'Interrupted saves' })
+  await expect(review).toContainText('A.md')
+  await expect(review).toContainText('Original')
+  await expect(review).toContainText('Partial text')
+  await expect(review.getByText('Later')).toBeFocused()
+  await review.getByText('Reveal recovery copy').click()
+  expect(await page.evaluate(() => sessionStorage.getItem('revealed'))).toBe('Notolith-save-abc.md')
+  await review.getByText('Restore note').click()
+  await expect(page.getByText('Use version on disk')).toBeVisible()
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['A.md'])).toBe('Original')
+  expect(await page.evaluate(() => (window as any).saveAttempts)).toEqual([])
+  await page.getByText('Use version on disk').click()
+  await expect(page.locator('.cm-content').first()).toContainText('Original')
+  expect(await page.evaluate(() => sessionStorage.getItem('recovered'))).toBe('My draft')
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await expect(review).toHaveCount(0)
+})
+
+test('interrupted saves can be deferred, rechecked, restored or archived independently', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const target = {
+      root: '/Other',
+      path: 'Private.md',
+      original: 'hash',
+      current: null,
+      preview: 'Recovered',
+    }
+    sessionStorage.setItem(
+      'interrupted',
+      JSON.stringify([
+        { name: 'Notolith-save-1.md', target },
+        {
+          name: 'Notolith-save-2.md',
+          target: {
+            ...target,
+            root: '/Notes',
+            path: 'Z.md',
+            current: 'saved',
+            diskPreview: 'Last page.',
+          },
+        },
+      ]),
+    )
+  })
+  await page.reload()
+  const review = page.getByRole('dialog', { name: 'Interrupted saves' })
+  await expect(review).toContainText('Private.md')
+  await expect(review).toContainText('Missing file')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.reload()
+  await expect(review.getByText('Restore note')).toHaveCount(2)
+  await page.evaluate(() => sessionStorage.setItem('failRecovery', 'yes'))
+  await review.getByText('Restore note').first().click()
+  await expect(review.getByRole('alert')).toContainText('File changed on disk')
+  await page.evaluate(() => sessionStorage.removeItem('failRecovery'))
+  await review.getByText('Retry').click()
+  await review.getByText('Restore note').first().click()
+  await expect(review.getByText('Private.md')).toHaveCount(0)
+  await review.getByText('Archive copy').click()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  expect(await page.evaluate(() => (window as any).libraries['/Other']['Private.md'])).toBe('Recovered')
+  expect(await page.evaluate(() => sessionStorage.getItem('interrupted'))).toBe('[]')
 })
 
 async function createFolder(parent: Locator, name: string) {

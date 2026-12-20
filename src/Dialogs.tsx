@@ -748,7 +748,13 @@ function Action({ item }: { item: Dialog }) {
           <p>
             {path} · {t('Autosave paused')}
           </p>
-          <p>{t('The file changed outside Notolith. Keeping your draft may sync to colleagues.')}</p>
+          <p>
+            {t(
+              state().drafts[path]?.review
+                ? 'Choose between your unsaved draft and the restored note on disk.'
+                : 'The file changed outside Notolith. Keeping your draft may sync to colleagues.',
+            )}
+          </p>
           {revision !== undefined &&
             ['Use version on disk', 'Keep my version'].map((text, index) => (
               <button
