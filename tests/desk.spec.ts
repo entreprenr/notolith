@@ -590,11 +590,15 @@ test('a note context menu adds a tag to that note until the last use is removed'
 
 test('removing the last nested tag leaves its physical parent folder intact', async ({ page }) => {
   await createFolder(page.locator('[data-section="all"]'), 'KB')
+  await expect(page.locator('nav [data-tag="KB"]')).toBeFocused()
   await pressShortcut(page, 'add')
+  await expect(page.getByRole('combobox', { name: 'Folder' })).toHaveValue('KB')
   await page.getByLabel('Title').fill('Getting started')
   await page.getByLabel('Tags', { exact: true }).focus()
-  await page.getByRole('textbox', { name: 'Add tag' }).fill('KB/Guides')
-  await page.keyboard.press('Enter')
+  const input = page.getByRole('textbox', { name: 'Add tag' })
+  await input.fill('KB/Guides')
+  await input.press('Enter')
+  await expect(page.locator('#noteForm .tagChip')).toHaveText('KB/Guides')
   await page.getByRole('button', { name: 'Create note' }).click()
   const guides = page.locator('nav [data-tag="KB/Guides"]')
   await expect(guides.locator('.count')).toHaveText('1')
