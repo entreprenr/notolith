@@ -66,6 +66,8 @@ Use Cmd for Ctrl and Option for Alt on macOS. **F1** opens a scrollable list of 
 | Action | Shortcut |
 | --- | --- |
 | Add note, search, ask the library | Ctrl+N, Ctrl+F, Ctrl+K |
+| Bold, italic, strikethrough | Ctrl+B, Ctrl+I, Ctrl+Shift+X |
+| Inline code, fenced code block | Ctrl+E, Ctrl+Shift+C |
 | Replace | Ctrl+H or Cmd+Option+F on macOS |
 | Switch library, cycle to next | Ctrl+O, Ctrl+Shift+O |
 | All notes, recent notes, bookmarks, attachments | Alt+1 through Alt+4 |

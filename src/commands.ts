@@ -28,6 +28,7 @@ import {
   type Dialog,
 } from './store'
 import { clean, join, key, metadata, name, parent, validPath, webAddress } from './model'
+import { isFormattingCommand } from './formatting'
 import { pageZoom } from './settingsStorage'
 
 export const commands: Record<string, [string, string]> = {
@@ -67,13 +68,18 @@ export const commands: Record<string, [string, string]> = {
   next: ['Next', 'Alt+→'],
   ribbon: ['Toggle bookmark', 'Alt+Shift+←'],
   help: ['Keyboard shortcuts', 'F1'],
+  bold: ['Bold', 'Ctrl+B'],
+  italic: ['Italic', 'Ctrl+I'],
+  strikethrough: ['Strikethrough', 'Ctrl+Shift+X'],
+  inlineCode: ['Inline code', 'Ctrl+E'],
+  codeBlock: ['Code block', 'Ctrl+Shift+C'],
   mode0: ['Everything', 'Alt+1'],
   mode1: ['Filenames', 'Alt+2'],
   mode2: ['Contents', 'Alt+3'],
 }
 export const binding = (id: string) => state().general.bindings[id] ?? commands[id]?.[1] ?? ''
 const readingArrows: Record<string, string> = { previous: '←', next: '→' }
-function boundCommand(key: string) {
+export function boundCommand(key: string) {
   return Object.keys(commands).find((id) => !id.startsWith('mode') && binding(id) === key)
 }
 export function shortcut(id: string, includeAlternates = true) {
@@ -320,7 +326,7 @@ export function shortcuts(event: KeyboardEvent) {
   ) {
     id = Object.keys(readingArrows).find((command) => readingArrows[command] === key)
   }
-  if (!id) return
+  if (!id || isFormattingCommand(id)) return
   event.preventDefault()
   if (event.repeat) return
   if (id === 'menu') context(element)

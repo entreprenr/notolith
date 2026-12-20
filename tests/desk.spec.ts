@@ -4776,6 +4776,64 @@ test('Home and End move and extend selections within the current source line', a
   }
 })
 
+test('Markdown shortcuts toggle selected text and render in the note preview', async ({ page }) => {
+  await replaceNoteBody(page, ['Word'])
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Home')
+  const line = page.locator('.cm-line')
+  for (const [key, source] of [
+    ['b', '**Word**'],
+    ['i', '*Word*'],
+    ['Shift+x', '~~Word~~'],
+    ['e', '`Word`'],
+  ]) {
+    await page.keyboard.press('ControlOrMeta+' + key)
+    await expect(line).toHaveText(source)
+    await page.keyboard.press('ControlOrMeta+' + key)
+    await expect(line).toHaveText('Word')
+  }
+  await page.keyboard.press('ControlOrMeta+i')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content em')).toHaveText('Word')
+})
+
+test('Markdown shortcuts follow reassignment in the open editor', async ({ page }) => {
+  await replaceNoteBody(page, ['Word'])
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Keyboard shortcuts' }).click()
+  const binding = page.locator('.keyRow').filter({ hasText: 'Bold' }).locator('.binding')
+  await binding.click()
+  await page.keyboard.press('ControlOrMeta+Shift+b')
+  await expect(binding).toContainText('Shift+B')
+  await page.keyboard.press('Escape')
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+Shift+b')
+  await expect(page.locator('.cm-line')).toHaveText('**Word**')
+})
+
+test('Markdown shortcuts pair markers at the caret and wrap selected lines in a code block', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['One', 'Two'])
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+Shift+c')
+  await expect(page.locator('.cm-line')).toHaveText(['```', 'One', 'Two', '```'])
+  await page.keyboard.press('ControlOrMeta+Shift+c')
+  await expect(page.locator('.cm-line')).toHaveText(['One', 'Two'])
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.type(' ')
+  await page.keyboard.press('ControlOrMeta+b')
+  await page.keyboard.type('three')
+  await page.keyboard.press('ControlOrMeta+b')
+  await page.keyboard.type(' four')
+  await expect(page.locator('.cm-activeLine')).toHaveText('Two **three** four')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content strong')).toHaveText('three')
+})
+
 test('Enter pairs code fences and keeps the whole block editable until the caret leaves', async ({
   page,
 }) => {

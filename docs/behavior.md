@@ -51,6 +51,10 @@ In a dropdown, use arrow keys or type a prefix to highlight an option. Enter, Sp
 
 Click rendered Markdown to edit its source at the position you clicked. Double-click to select a word or triple-click to select the whole Markdown line, excluding its line break. Drag across rendered text to select multiple lines. Selected lines show their Markdown source. Lists and code blocks stay open while the caret or any part of the selection is inside them. Leaving the editor restores the preview.
 
+Select text in the note body and use a [formatting shortcut](features.md#common-default-shortcuts) to toggle bold, italic, strikethrough or inline code. The text stays selected so you can press the same shortcut again to remove the markers. With no selection, type between the inserted markers. Press the shortcut again to leave the closing marker behind or remove an empty pair.
+
+**Ctrl+Shift+C** (**Cmd+Shift+C** on macOS) wraps the selection in a fenced code block or inserts an empty block at the caret. Press it again with the block contents selected to remove the fences.
+
 From the start of a line, **Shift+Up** and **Shift+Down** extend the selection to the start of the previous or next Markdown line, even if it wraps. From within a line, they keep the caret near its original horizontal position. If a shorter line gets in the way, the caret returns to that position when the text is long enough.
 
 The editor highlights the full line at the moving end of the selection. In the Medieval theme, the page texture shows through the line highlight and code blocks in both modes. Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.

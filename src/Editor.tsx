@@ -1,3 +1,5 @@
+import { boundCommand, chord } from './commands'
+import { formatMarkdown, isFormattingCommand } from './formatting'
 import { withBody } from './noteText'
 import { useLayoutEffect, useRef } from 'react'
 import {
@@ -14,6 +16,7 @@ import {
 import {
   EditorSelection,
   EditorState,
+  Prec,
   StateEffect,
   StateField,
   Text as EditorText,
@@ -569,6 +572,17 @@ export function Editor({ note }: { note: Note }) {
           activateOnTypingDelay: 80,
           icons: false,
         }),
+        Prec.high(
+          EditorView.domEventHandlers({
+            keydown(event, view) {
+              if (event.isComposing || event.defaultPrevented || state().dialogs.length) return false
+              const command = boundCommand(chord(event))
+              if (!command || !isFormattingCommand(command)) return false
+              if (!event.repeat) view.dispatch(formatMarkdown(view.state, command))
+              return true
+            },
+          }),
+        ),
         keymap.of([
           ...completionKeymap,
           { key: 'Enter', run: closeCodeFence },
