@@ -2586,6 +2586,10 @@ test('all attachment columns remain reachable on a phone-sized screen', async ({
     await page.keyboard.press('ArrowLeft')
     await expect(file).toBeFocused()
     await expect(file).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowLeft')
+    await expect(file).toBeFocused()
+    await expect(file).toBeInViewport({ ratio: 1 })
   }
 })
 

@@ -37,6 +37,18 @@ function attachmentDate(value: number | null) {
   return value == null ? '—' : date(value)
 }
 
+function navigateAttachments(event: React.KeyboardEvent) {
+  arrow(event, '[data-file]')
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+  event.preventDefault()
+  const row = (event.target as HTMLElement).closest('tr')
+  const selector = event.key === 'ArrowRight' ? '[data-refs]' : '[data-file]'
+  const button = row?.querySelector<HTMLButtonElement>(selector)
+  if (!button) return
+  button.focus({ preventScroll: true })
+  button.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' })
+}
+
 export function Attachments() {
   const { snapshot, notes } = useDesk()
   const [query, setQuery] = useState(''),
@@ -109,18 +121,7 @@ export function Attachments() {
                 <th>{t('Links')}</th>
               </tr>
             </thead>
-            <tbody
-              onKeyDown={(event) => {
-                arrow(event, '[data-file]')
-                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft')
-                  (event.target as HTMLElement)
-                    .closest('tr')
-                    ?.querySelector<HTMLButtonElement>(
-                      event.key === 'ArrowRight' ? '[data-refs]' : '[data-file]',
-                    )
-                    ?.focus()
-              }}
-            >
+            <tbody onKeyDown={navigateAttachments}>
               {files.map((path, index) => {
                 const sources = (indexByPath.get(path) ?? []).map((note) => note.path)
                 const { size, created, modified } = attachments[path]
