@@ -4,7 +4,8 @@ import { ChevronRight, LoaderCircle, X } from 'lucide-react'
 import { Dropdown, positionDropdown } from './Dropdown'
 import { arrow } from './Sidebar'
 import { TagInput } from './Book'
-import { emptyFolder, focus, label, moveNote, renameNote, run, shortcut } from './commands'
+import { emptyFolder, exportPdf, focus, label, moveNote, renameNote, run, shortcut } from './commands'
+import type { PdfOptions } from './settingsStorage'
 import {
   branchRenames,
   canonicalTag,
@@ -39,6 +40,7 @@ import {
   edit,
   ensureSaved,
   files,
+  general,
   notice,
   openNote,
   paths,
@@ -53,12 +55,13 @@ import {
   tree,
   useDesk,
   type Dialog,
+  type PdfRequest,
 } from './store'
 import { Settings, Help } from './Settings'
 import { Search, Replace } from './Search'
 import { Viewer } from './Attachments'
 import { clearChat } from './assistant'
-import { label as noteLabel, retargetWikilink } from './links'
+import { headings, label as noteLabel, retargetWikilink } from './links'
 
 export function Heading({ text }: { text: string }) {
   return (
@@ -887,18 +890,73 @@ function anchorSearch(dialog: HTMLDialogElement) {
   return () => window.removeEventListener('resize', position)
 }
 
+const pdfFields: [keyof PdfOptions, string][] = [
+  ['title', 'Show note title'],
+  ['folderAndTags', 'Show folder and tags'],
+  ['tableOfContents', 'Show table of contents'],
+  ['properties', 'Show properties'],
+  ['pageNumbers', 'Show page numbers'],
+]
+
+function PdfExport({ request, cancel }: { request: PdfRequest; cancel: () => void }) {
+  const options = useDesk().general.pdf
+  const [busy, setBusy] = useState(false)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const hasHeadings = useMemo(() => headings(request.note.body).length > 0, [request.note])
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (busy) return
+        setBusy(true)
+        cancelButton.current?.focus()
+        void exportPdf(request, { ...options, tableOfContents: hasHeadings && options.tableOfContents })
+      }}
+    >
+      <h2 data-tauri-drag-region="deep">{t('Export to PDF')}</h2>
+      {pdfFields.map(([key, label]) => {
+        const unavailable = key === 'tableOfContents' && !hasHeadings
+        return (
+          <label key={key}>
+            <input
+              type="checkbox"
+              checked={!unavailable && options[key]}
+              disabled={busy || unavailable}
+              onChange={(event) => general({ pdf: { ...options, [key]: event.target.checked } })}
+            />
+            {t(label)}
+          </label>
+        )
+      })}
+      <div className="buttons">
+        {busy && (
+          <span role="status" aria-label={t('Exporting PDF…')}>
+            <LoaderCircle className="spinner" aria-hidden="true" />
+          </span>
+        )}
+        <button ref={cancelButton} type="button" onClick={cancel}>
+          {t('Cancel')}
+        </button>
+        <button className="ask" data-initial disabled={busy}>
+          {t('Export to PDF')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function Modal({ item }: { item: Dialog }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { kind } = item
   function cancel() {
-    item.cancel?.()
+    item.pdf?.controller.abort()
     dismiss()
   }
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
   const titles: Record<string, string> = {
     addFolder: 'Add folder',
     clearChat: 'Clear chat',
-    export: 'Exporting PDF…',
+    export: 'Export to PDF',
     unsaved: 'Unsaved notes',
   }
   const ids: Record<string, string> = {
@@ -946,15 +1004,7 @@ function Modal({ item }: { item: Dialog }) {
       {menu ? (
         <Menu item={item} />
       ) : kind === 'export' ? (
-        <>
-          <div role="status">
-            <LoaderCircle className="spinner" aria-hidden="true" />
-            {t(titles.export)}
-          </div>
-          <button type="button" data-initial onClick={cancel}>
-            {t('Cancel')}
-          </button>
-        </>
+        <PdfExport request={item.pdf!} cancel={cancel} />
       ) : kind === 'unsaved' ? (
         <UnsavedNotes item={item} />
       ) : kind === 'settings' ? (

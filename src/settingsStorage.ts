@@ -3,7 +3,17 @@ import { defaults, providers, type Preferences, type Provider } from './model'
 
 export const pageZoom = { minimum: 60, maximum: 200, step: 10, initial: 100 }
 
+const defaultPdfOptions = {
+  title: true,
+  folderAndTags: true,
+  tableOfContents: false,
+  properties: false,
+  pageNumbers: true,
+}
+export type PdfOptions = typeof defaultPdfOptions
+
 export type General = {
+  pdf: PdfOptions
   language: string
   automatic: boolean
   bindings: Record<string, string>
@@ -32,6 +42,7 @@ type Settings = {
 function defaultSettings(): Settings {
   return {
     general: {
+      pdf: { ...defaultPdfOptions },
       language: 'system',
       automatic: true,
       bindings: {},
@@ -77,7 +88,10 @@ function validateSettings(value: Settings) {
   if (value.mistral === undefined) value.mistral = false
   if (value.claude === undefined) value.claude = false
   if (value.ollama === undefined) value.ollama = false
-  const { language, automatic, bindings, provider, zoom } = value.general
+  const { language, automatic, bindings, provider, zoom, pdf } = value.general
+  if (!isRecord(pdf) || Object.values(pdf).some((option) => typeof option !== 'boolean'))
+    throw Error('Invalid PDF options in settings.json')
+  value.general.pdf = { ...defaultPdfOptions, ...pdf }
   if (
     typeof language !== 'string' ||
     typeof automatic !== 'boolean' ||

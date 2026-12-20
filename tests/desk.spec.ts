@@ -1615,6 +1615,8 @@ test('note shortcuts pin, tag, edit properties, move and export the displayed no
   await expect(page.getByRole('dialog', { name: /Move note/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.keyboard.press('ControlOrMeta+p')
+  await expect(page.getByRole('button', { name: 'Export to PDF', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
 })
 
@@ -1631,13 +1633,20 @@ test('Escape cancels PDF loading and a new Ctrl+P export restores editor focus',
   await page.keyboard.press('End')
   const loading = page.waitForRequest('**/src/export.ts*')
   await page.keyboard.press('ControlOrMeta+p')
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  const submit = dialog.getByRole('button', { name: 'Export to PDF' })
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  await submit.click()
   await loading
-  const dialog = page.getByRole('dialog', { name: 'Exporting PDF…' })
   const status = dialog.getByRole('status')
-  await expect(status).toHaveText('Exporting PDF…')
+  await expect(status).toHaveAccessibleName('Exporting PDF…')
+  await expect(submit).toBeDisabled()
+  await expect(dialog.getByRole('checkbox', { name: 'Show note title' })).toBeDisabled()
   const spinner = status.locator('svg')
   await expect(spinner).toBeVisible()
-  await expect(spinner).toHaveCSS('width', '48px')
+  const cancel = dialog.getByRole('button', { name: 'Cancel' })
+  const bounds = (await spinner.boundingBox())!
+  expect(bounds.x + bounds.width).toBeLessThan((await cancel.boundingBox())!.x)
   await expect(spinner).toHaveCSS('animation-iteration-count', 'infinite')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(spinner).toHaveCSS('animation-name', 'none')
@@ -1647,6 +1656,7 @@ test('Escape cancels PDF loading and a new Ctrl+P export restores editor focus',
   await expect(page.locator('.cm-content')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+p')
   await expect(dialog).toBeVisible()
+  await submit.click()
   resumeExport()
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
   expect(await page.evaluate(() => sessionStorage.getItem('pdfSaveRequests'))).toBe('1')
@@ -1654,6 +1664,168 @@ test('Escape cancels PDF loading and a new Ctrl+P export restores editor focus',
   await expect(page.locator('.cm-content')).toBeFocused()
   await page.keyboard.type('!')
   await expect(page.locator('.cm-activeLine')).toHaveText('## Decisions!')
+})
+
+async function readExportedPdf(page: Page) {
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
+  const bytes = await page.evaluate(() => (window as any).exportedPdfBytes as number[])
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  return getDocument({ data: Uint8Array.from(bytes), useSystemFonts: true }).promise
+}
+
+test('PDF settings persist across restarts and headingless notes leave the contents preference intact', async ({
+  page,
+}) => {
+  await page.keyboard.press('ControlOrMeta+p')
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  const contents = dialog.getByLabel('Show table of contents')
+  const fields = ['Show note title', 'Show folder and tags', 'Show page numbers']
+  const properties = dialog.getByLabel('Show properties')
+  await expect(properties).not.toBeChecked()
+  await properties.check()
+  await expect(contents).not.toBeChecked()
+  await contents.check()
+  for (const field of fields) await dialog.getByLabel(field).uncheck()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  expect(await page.evaluate(() => sessionStorage.getItem('pdfSaveRequests'))).toBeNull()
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.general.pdf))
+    .toEqual({
+      title: false,
+      folderAndTags: false,
+      tableOfContents: true,
+      properties: true,
+      pageNumbers: false,
+    })
+  await page.reload()
+  await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Export to PDF/ }).click()
+  await expect(contents).toBeDisabled()
+  await expect(contents).not.toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.locator('nav [data-path="A.md"]').click()
+  await page.keyboard.press('ControlOrMeta+p')
+  await expect(contents).toBeChecked()
+  await expect(properties).toBeChecked()
+  for (const field of fields) await expect(dialog.getByLabel(field)).not.toBeChecked()
+})
+
+test('PDF settings fit a narrow German desk and localize the exported contents', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem('settings')!)
+    saved.value.general.language = 'de'
+    saved.value.preferences['/Notes'].theme = 'medieval'
+    saved.value.preferences['/Notes'].mode = 'dark'
+    sessionStorage.setItem('settings', JSON.stringify(saved))
+  })
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.keyboard.press('ControlOrMeta+p')
+  const dialog = page.getByRole('dialog', { name: 'Als PDF exportieren' })
+  await dialog.getByLabel('Inhaltsverzeichnis anzeigen').check()
+  await dialog.getByLabel('Eigenschaften anzeigen').check()
+  await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeInViewport({ ratio: 1 })
+  const submit = dialog.getByRole('button', { name: 'Als PDF exportieren' })
+  await expect(submit).toBeInViewport({ ratio: 1 })
+  await submit.click()
+  const pdf = await readExportedPdf(page)
+  try {
+    const { items } = await (await pdf.getPage(1)).getTextContent()
+    expect(items).toContainEqual(expect.objectContaining({ str: 'Inhaltsverzeichnis' }))
+    const text = items.flatMap((item) => ('str' in item && item.str.trim() ? [item.str] : []))
+    expect(text.join(' ')).toContain('Author Maya Erstellt Nicht verfügbar Geändert')
+  } finally {
+    await pdf.destroy()
+  }
+})
+
+test('PDF export places linked contents below the tags and omits the footer on a single page', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['## Decisions', 'First paragraph.', '### Details', 'Last paragraph.'])
+  await page.keyboard.press('ControlOrMeta+p')
+  await page.getByLabel('Show table of contents').check()
+  await page.getByRole('button', { name: 'Export to PDF', exact: true }).click()
+  const pdf = await readExportedPdf(page)
+  try {
+    expect(pdf.numPages).toBe(1)
+    const first = await pdf.getPage(1)
+    const { items } = await first.getTextContent()
+    const text = items
+      .filter((item) => 'str' in item && item.str.trim())
+      .map((item) => ('str' in item ? item.str : ''))
+    expect(text.join(' ')).toBe(
+      'A Strategy Table of contents Decisions Details Decisions First paragraph. Details Last paragraph.',
+    )
+    const links = await first.getAnnotations()
+    expect(links).toHaveLength(2)
+    expect(links[1].rect[0]).toBeGreaterThan(links[0].rect[0])
+    for (const [index, heading] of ['Decisions', 'Details'].entries()) {
+      const link = links[index]
+      expect(link.subtype).toBe('Link')
+      expect(await pdf.getPageIndex(link.dest[0])).toBe(0)
+      const matches = items.filter((item) => 'str' in item && item.str === heading)
+      expect(matches).toHaveLength(2)
+      const [entry, target] = matches
+      if (!('transform' in entry && 'transform' in target)) throw Error('Missing heading positions')
+      expect(entry.transform[5]).toBeGreaterThan(link.rect[1])
+      expect(entry.transform[5]).toBeLessThan(link.rect[3])
+      expect(link.dest[3]).toBeGreaterThan(target.transform[5])
+      expect(link.dest[3] - target.transform[5]).toBeLessThan(24)
+    }
+  } finally {
+    await pdf.destroy()
+  }
+})
+
+test('PDF export can hide metadata and page numbers and link repeated headings across pages', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, [
+    '# Overview',
+    ...Array(60).fill('Some body text.'),
+    '# Overview',
+    'Last paragraph.',
+  ])
+  await page.keyboard.press('ControlOrMeta+p')
+  for (const field of [
+    'Show note title',
+    'Show folder and tags',
+    'Show properties',
+    'Show page numbers',
+  ]) {
+    await page.getByLabel(field).uncheck()
+  }
+  await page.getByLabel('Show table of contents').check()
+  await page.getByRole('button', { name: 'Export to PDF', exact: true }).click()
+  const pdf = await readExportedPdf(page)
+  try {
+    expect(pdf.numPages).toBeGreaterThan(1)
+    const first = await pdf.getPage(1)
+    const links = await first.getAnnotations()
+    expect(links).toHaveLength(2)
+    expect(await pdf.getPageIndex(links[0].dest[0])).toBe(0)
+    expect(await pdf.getPageIndex(links[1].dest[0])).toBe(pdf.numPages - 1)
+    const text: string[] = []
+    for (let number = 1; number <= pdf.numPages; number++) {
+      const { items } = await (await pdf.getPage(number)).getTextContent()
+      for (const item of items) {
+        if (!('str' in item) || !item.str.trim()) continue
+        expect(item.transform[5]).toBeGreaterThan(48)
+        text.push(item.str)
+      }
+    }
+    expect(text.join(' ')).toBe(
+      'Table of contents Overview Overview Overview ' +
+        'Some body text. '.repeat(60) +
+        'Overview Last paragraph.',
+    )
+  } finally {
+    await pdf.destroy()
+  }
 })
 
 test('exported PDFs have selectable text, spaced blocks and complete lines across pages', async ({
@@ -1692,11 +1864,12 @@ test('exported PDFs have selectable text, spaced blocks and complete lines acros
     '',
     'That is all.',
   ])
+  const properties = await page.locator('.fileDetails > :is(dt,dd)').allTextContents()
+  expect(properties.slice(0, 5)).toEqual(['Author', 'Maya', 'Created', 'Unavailable', 'Modified'])
   await page.keyboard.press('ControlOrMeta+p')
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
-  const bytes = await page.evaluate(() => (window as any).exportedPdfBytes as number[])
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const pdf = await getDocument({ data: Uint8Array.from(bytes), useSystemFonts: true }).promise
+  await page.getByLabel('Show properties').check()
+  await page.getByRole('button', { name: 'Export to PDF', exact: true }).click()
+  const pdf = await readExportedPdf(page)
   try {
     expect(pdf.numPages).toBeGreaterThan(3)
     const pages: string[] = []
@@ -1705,8 +1878,16 @@ test('exported PDFs have selectable text, spaced blocks and complete lines acros
       const pdfPage = await pdf.getPage(number)
       const { items } = await pdfPage.getTextContent()
       const lines: string[] = []
+      const footers: string[] = []
       for (const item of items) {
         if (!('str' in item)) continue
+        if (item.str.trim() && item.transform[5] < 48) {
+          footers.push(item.str)
+          expect(item.transform[4] + item.width / 2).toBeCloseTo(pdfPage.view[2] / 2, 0)
+          expect(item.transform[5]).toBeGreaterThan(18)
+          expect(item.transform[5]).toBeLessThan(30)
+          continue
+        }
         lines.push(item.str)
         if (item.hasEOL) lines.push(' ')
         if (!item.str.trim()) continue
@@ -1715,6 +1896,7 @@ test('exported PDFs have selectable text, spaced blocks and complete lines acros
         expect(baseline + item.height).toBeLessThan(pdfPage.view[3] - 45)
         if (number === 1) positions.set(item.str.trim().replace(/^•\s*/, ''), baseline)
       }
+      expect(footers).toEqual([String(number)])
       pages.push(lines.join('').replace(/\s+/g, ' '))
     }
     expect(pages[0]).toContain('A Strategy Überblick Grüße aus Zürich.')
@@ -1725,7 +1907,7 @@ test('exported PDFs have selectable text, spaced blocks and complete lines acros
     expect(text).toContain(paragraphs.join(' '))
     expect(text).toContain(code.join(' '))
     expect(text).toContain('That is all.')
-    expect(text).toContain('Author Maya')
+    expect(text).toContain(properties.join(' ').replace(/\s+/g, ' '))
   } finally {
     await pdf.destroy()
   }
@@ -1738,6 +1920,7 @@ test('Cancel stops a multipage PDF export before the Save dialog', async ({ page
   )
   const firstPage = page.waitForEvent('frameattached')
   await page.keyboard.press('ControlOrMeta+p')
+  await page.keyboard.press('Enter')
   await firstPage
   const sheet = page.locator('.printNote.export')
   const layout = await sheet.evaluate((element) => {
@@ -1755,7 +1938,7 @@ test('Cancel stops a multipage PDF export before the Save dialog', async ({ page
   expect(layout.spacing).toBeGreaterThanOrEqual(16)
   expect(layout.border).toBe('0px')
   expect(layout.radius).toBe('0px')
-  const dialog = page.getByRole('dialog', { name: 'Exporting PDF…' })
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()
   await expect(sheet).toHaveCount(0)
@@ -1770,6 +1953,7 @@ test('a failed context menu PDF export dismisses the spinner and reports the err
   await page.evaluate(() => sessionStorage.setItem('failExport', 'yes'))
   await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Export to PDF/ }).click()
+  await page.getByRole('button', { name: 'Export to PDF', exact: true }).click()
   await expect(page.locator('#notice')).toContainText('Disk full')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.printNote')).toHaveCount(0)

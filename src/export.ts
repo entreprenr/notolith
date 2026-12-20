@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Tag, Folder } from 'lucide-react'
 import type { jsPDF } from 'jspdf'
 import { measureNote, type PdfText } from './pdfLayout'
+import type { PdfOptions } from './settingsStorage'
+import { noteDates, t } from './store'
 
 async function loadFont(pdf: jsPDF, style: 'normal' | 'italic', signal: AbortSignal) {
   const name = style === 'normal' ? 'Lora-Regular.ttf' : 'Lora-Italic.ttf'
@@ -123,39 +125,106 @@ function addListMarkers(body: HTMLElement) {
   }
 }
 
-function printSheet(note: Note, propertyOrder: string[], width: number, height: number) {
+type ContentsLink = { entry: HTMLElement; heading: HTMLElement }
+
+function linkContents(
+  pdf: jsPDF,
+  sheet: HTMLElement,
+  links: ContentsLink[],
+  pages: { top: number; bottom: number }[],
+  margin: number,
+) {
+  const origin = sheet.getBoundingClientRect()
+  for (const { entry, heading } of links) {
+    const headingTop = heading.getBoundingClientRect().top - origin.top
+    const destination = pages.findIndex((page) => headingTop < page.bottom)
+    if (destination < 0) continue
+    const rect = entry.getBoundingClientRect()
+    for (const [index, page] of pages.entries()) {
+      if (page.top >= rect.bottom - origin.top) break
+      const top = Math.max(rect.top - origin.top, page.top)
+      const bottom = Math.min(rect.bottom - origin.top, page.bottom)
+      if (bottom <= top) continue
+      pdf.setPage(index + 1)
+      pdf.link(margin + rect.left - origin.left, margin + top - page.top, rect.width, bottom - top, {
+        pageNumber: destination + 1,
+        top: margin + headingTop - pages[destination].top,
+      })
+    }
+  }
+}
+
+function add(parent: HTMLElement, tag: string, value: string) {
+  const element = document.createElement(tag)
+  element.textContent = value
+  parent.append(element)
+  return element
+}
+
+function addContents(sheet: HTMLElement, body: HTMLElement): ContentsLink[] {
+  const headings = Array.from(
+    body.querySelectorAll<HTMLElement>(':scope > :is(h1,h2,h3,h4,h5,h6)'),
+  ).filter((heading) => heading.textContent.trim())
+  if (!headings.length) return []
+  const contents = add(sheet, 'div', '')
+  contents.className = 'printContents'
+  add(contents, 'h2', t('Table of contents'))
+  const firstLevel = Math.min(...headings.map((heading) => Number(heading.tagName[1])))
+  return headings.map((heading) => {
+    const entry = add(contents, 'div', heading.textContent.trim())
+    entry.style.marginLeft = (Number(heading.tagName[1]) - firstLevel) * 18 + 'px'
+    return { entry, heading }
+  })
+}
+
+function printSheet(
+  note: Note,
+  propertyOrder: string[],
+  options: PdfOptions,
+  width: number,
+  height: number,
+) {
   const sheet = document.createElement('div')
   sheet.className = 'printNote export'
   sheet.style.width = width + 'px'
   sheet.style.setProperty('--page-height', height + 'px')
-  function add(parent: HTMLElement, tag: string, value: string) {
-    const element = document.createElement(tag)
-    element.textContent = value
-    parent.append(element)
-    return element
-  }
-  add(sheet, 'h1', title(note.path))
-  const tags = add(sheet, 'div', '')
-  tags.className = 'printTags'
-  for (const tag of note.tags) {
-    const chip = add(tags, 'span', tag)
-    chip.insertAdjacentHTML(
-      'afterbegin',
-      renderToStaticMarkup(createElement(tag === note.folder ? Folder : Tag)),
-    )
+  if (options.title) add(sheet, 'h1', title(note.path))
+  const labels = options.folderAndTags ? note.tags : []
+  if (options.title || labels.length) {
+    const tags = add(sheet, 'div', '')
+    tags.className = 'printTags'
+    for (const tag of labels) {
+      const chip = add(tags, 'span', tag)
+      chip.insertAdjacentHTML(
+        'afterbegin',
+        renderToStaticMarkup(createElement(tag === note.folder ? Folder : Tag)),
+      )
+    }
   }
   const body = renderMarkdown(note.body, note.path)
+  const links = options.tableOfContents ? addContents(sheet, body) : []
   addListMarkers(body)
   sheet.append(body)
-  const list = add(sheet, 'dl', '')
-  for (const field of orderedProperties(note, propertyOrder)) {
-    add(list, 'dt', field)
-    add(list, 'dd', note.properties[field])
+  if (options.properties) {
+    const list = add(sheet, 'dl', '')
+    for (const field of orderedProperties(note, propertyOrder)) {
+      add(list, 'dt', field)
+      add(list, 'dd', note.properties[field])
+    }
+    for (const [label, value] of noteDates(note.path)) {
+      add(list, 'dt', label)
+      add(list, 'dd', value)
+    }
   }
-  return sheet
+  return { sheet, links }
 }
 
-export async function preparePdf(note: Note, propertyOrder: string[], signal: AbortSignal) {
+export async function preparePdf(
+  note: Note,
+  propertyOrder: string[],
+  options: PdfOptions,
+  signal: AbortSignal,
+) {
   signal.throwIfAborted()
   const [{ jsPDF }, { default: canvas }] = await Promise.all([import('jspdf'), import('html2canvas')])
   signal.throwIfAborted()
@@ -163,7 +232,7 @@ export async function preparePdf(note: Note, propertyOrder: string[], signal: Ab
   const margin = 68
   const width = Math.floor(pdf.internal.pageSize.width - 2 * margin)
   const height = Math.floor(pdf.internal.pageSize.height - 2 * margin)
-  const sheet = printSheet(note, propertyOrder, width, height)
+  const { sheet, links } = printSheet(note, propertyOrder, options, width, height)
   document.body.append(sheet)
   const removeSheet = () => sheet.remove()
   signal.addEventListener('abort', removeSheet)
@@ -178,8 +247,8 @@ export async function preparePdf(note: Note, propertyOrder: string[], signal: Ab
     await allowCancellation(signal)
     preserveSymbols(sheet, pdf)
     const { text, pages, artwork } = measureNote(sheet, height)
-    for (const { top, bottom } of pages) {
-      if (top) pdf.addPage()
+    for (const [index, { top, bottom }] of pages.entries()) {
+      if (index) pdf.addPage()
       if (artwork.some((item) => item.top < bottom && item.bottom > top)) {
         const page = await canvas(sheet, {
           y: top,
@@ -196,8 +265,19 @@ export async function preparePdf(note: Note, propertyOrder: string[], signal: Ab
         const middle = (line.top + line.bottom) / 2
         if (middle >= top && middle < bottom) drawText(pdf, line, margin, top)
       }
+      if (options.pageNumbers && pages.length > 1) {
+        const size = pdf.internal.pageSize
+        pdf.setFont('Lora', 'normal').setFontSize(10).setTextColor('#53634f')
+        pdf.text(String(index + 1), size.width / 2, size.height - margin / 2, {
+          align: 'center',
+          baseline: 'middle',
+          horizontalScale: 1,
+          renderingMode: 'fill',
+        })
+      }
       await allowCancellation(signal)
     }
+    linkContents(pdf, sheet, links, pages, margin)
     const bytes = Array.from(new Uint8Array(pdf.output('arraybuffer')))
     await allowCancellation(signal)
     return bytes

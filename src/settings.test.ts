@@ -14,6 +14,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('fills missing PDF options while keeping saved choices', async () => {
+  const value = { ...settings.value, general: { pdf: { title: false, tableOfContents: true } } }
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ value, revision: '1' })
+    .mockResolvedValueOnce({ value: {}, revision: '1' })
+  await loadSettings()
+  expect(settings.value.general.pdf).toEqual({
+    title: false,
+    folderAndTags: true,
+    tableOfContents: true,
+    properties: false,
+    pageNumbers: true,
+  })
+})
+
+it.each([null, [], { pageNumbers: 'false' }])(
+  'rejects invalid PDF options %j without overwriting settings',
+  async (pdf) => {
+    const value = { ...settings.value, general: { pdf } }
+    vi.mocked(invoke).mockResolvedValueOnce({ value, revision: '1' })
+    await expect(loadSettings()).rejects.toThrow('Invalid PDF options')
+    expect(invoke).toHaveBeenCalledTimes(1)
+  },
+)
+
 it('rejects invalid zoom levels without overwriting the settings file', async () => {
   const value = structuredClone(settings.value)
   value.general.zoom = 0

@@ -30,6 +30,7 @@ export const mac = /Mac/.test(navigator.platform)
 export const narrow = matchMedia('(max-width: 680px)')
 export const preferences = (root: string): Preferences => settings.value.preferences[root] ?? defaults()
 type Target = { path?: string; tag?: string; directory?: string; chip?: boolean; section?: string }
+export type PdfRequest = { note: Note; controller: AbortController }
 export type Dialog = Target & {
   kind: string
   wikilink?: { source: Note; link: Link; offset: number }
@@ -38,7 +39,7 @@ export type Dialog = Target & {
   leaving?: 'close' | 'restart'
   page?: number
   origin?: HTMLElement
-  cancel?: () => void
+  pdf?: PdfRequest
   restoreFocus?: () => void
   position?: { x: number; y: number }
 }
@@ -107,6 +108,18 @@ export const lang = () =>
       : 'en'
     : state().general.language
 export const t = (text: string) => (lang() === 'de' ? (german[text] ?? text) : text)
+export function date(value?: number | null) {
+  return value == null
+    ? t('Unavailable')
+    : new Date(value).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' })
+}
+export function noteDates(path: string) {
+  const info = state().snapshot.notes[path]
+  return [
+    [t('Created'), date(info?.created)],
+    [t('Modified'), date(info?.modified)],
+  ] as const
+}
 export function general(update: Partial<General>) {
   const general = { ...state().general, ...update }
   settings.value.general = general

@@ -21,8 +21,8 @@ import {
   dialog,
   edit,
   files,
-  lang,
   listing,
+  noteDates,
   notice,
   openNote,
   patch,
@@ -284,16 +284,10 @@ const OutlineItems = memo(function OutlineItems({
     </div>
   )
 })
-export function date(value?: number | null) {
-  return value == null
-    ? t('Unavailable')
-    : new Date(value).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' })
-}
 function Properties({ note }: { note: Note }) {
   const order = useDesk((store) => store.prefs.properties)
   const editing = useDesk((store) => store.property)
   const setEditing = (property: string) => patch({ property })
-  const info = state().snapshot.notes[note.path]
   useLayoutEffect(() => {
     function activate(event: Event) {
       const field = (event as CustomEvent).detail
@@ -371,10 +365,12 @@ function Properties({ note }: { note: Note }) {
             </Fragment>
           )
         })}
-        <dt>{t('Created')}</dt>
-        <dd>{date(info?.created)}</dd>
-        <dt>{t('Modified')}</dt>
-        <dd>{date(info?.modified)}</dd>
+        {noteDates(note.path).map(([label, value]) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
       </dl>
     </div>
   )

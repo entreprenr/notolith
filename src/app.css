@@ -220,6 +220,7 @@ footer .unsaved {
   flex-wrap: wrap;
 }
 #noteForm .buttons,
+#pdfExport .buttons,
 #interruptedSaves .buttons,
 #unsavedNotes .buttons {
   margin-top: 20px;
@@ -789,7 +790,17 @@ footer .ask {
 }
 .printNote > .rendered {
   display: flow-root;
+}
+.printNote > * + :is(.rendered, .printContents) {
   padding-top: 22px;
+}
+.printContents h2 {
+  font-size: 1.25em;
+  margin: 0 0 8px;
+}
+.printContents > div {
+  color: var(--link);
+  font-size: 14px;
 }
 .printNote .rendered > * {
   margin-block: 0;

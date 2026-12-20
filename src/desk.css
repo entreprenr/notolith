@@ -271,25 +271,27 @@ dialog p {
   line-height: 1.6;
 }
 #pdfExport {
-  width: min(280px, 80%);
-  padding: 30px 20px 22px;
-  text-align: center;
+  width: min(370px, 92%);
 }
-#pdfExport button {
-  margin-top: 20px;
-  padding-inline: 22px;
-  border: 1px solid var(--edge, #cbd4c6);
+#pdfExport h2 {
+  margin-bottom: 18px;
+}
+#pdfExport label {
+  display: flex;
+  align-items: center;
+  padding-block: 3px;
+}
+#pdfExport label:has(:disabled) {
+  opacity: 0.55;
 }
 #pdfExport [role='status'] {
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  font-size: 16px;
-  font-weight: 550;
+  display: flex;
+  align-items: center;
+  margin-right: auto;
 }
 #pdfExport .spinner {
-  width: 48px;
-  height: 48px;
+  width: 24px;
+  height: 24px;
   color: var(--accent, #527760);
 }
 .result {
@@ -2379,7 +2381,7 @@ h1 [role='alert']:not(:empty) {
   padding-bottom: 16px;
   border-bottom: 1px solid #cbd3c9;
 }
-.printNote .printTags:not(:empty) {
+.printNote > h1 + .printTags:not(:empty) {
   margin-top: 10px;
 }
 .printTags > span {

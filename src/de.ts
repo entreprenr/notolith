@@ -130,6 +130,12 @@ export const german: Record<string, string> = {
   'Exit fullscreen': 'Vollbild verlassen',
   'Expand sidebar': 'Seitenleiste ausklappen',
   'Export to PDF…': 'Als PDF exportieren…',
+  'Export to PDF': 'Als PDF exportieren',
+  'Show note title': 'Notiztitel anzeigen',
+  'Show folder and tags': 'Ordner und Tags anzeigen',
+  'Show table of contents': 'Inhaltsverzeichnis anzeigen',
+  'Show properties': 'Eigenschaften anzeigen',
+  'Show page numbers': 'Seitenzahlen anzeigen',
   'Exporting PDF…': 'PDF wird exportiert…',
   'PDF saved, but the viewer and file manager could not be opened.':
     'PDF gespeichert, aber PDF-Betrachter und Dateimanager konnten nicht geöffnet werden.',

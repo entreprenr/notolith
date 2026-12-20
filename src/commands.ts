@@ -28,21 +28,11 @@ import {
   tree,
   turn,
   type Dialog,
+  type PdfRequest,
 } from './store'
-import {
-  clean,
-  join,
-  key,
-  metadata,
-  name,
-  parent,
-  title,
-  validPath,
-  webAddress,
-  type Note,
-} from './model'
+import { clean, join, key, metadata, name, parent, title, validPath, webAddress } from './model'
 import { isFormattingCommand } from './formatting'
-import { pageZoom } from './settingsStorage'
+import { pageZoom, type PdfOptions } from './settingsStorage'
 
 export const commands: Record<string, [string, string]> = {
   sidebar: ['Toggle sidebar', 'Ctrl+Tab'],
@@ -200,28 +190,25 @@ function waitForDialogPaint() {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   )
 }
-async function exportPdf(
-  note: Note,
-  propertyOrder: string[],
-  origin = document.activeElement as HTMLElement,
-) {
-  const controller = new AbortController()
+export async function exportPdf(request: PdfRequest, options: PdfOptions) {
+  const { note, controller } = request
   const { signal } = controller
-  dialog('export', { origin, cancel: () => controller.abort() })
+  const { prefs } = state()
   let bytes: number[]
   try {
     await waitForDialogPaint()
     signal.throwIfAborted()
     const { preparePdf } = await import('./export')
-    bytes = await preparePdf(note, propertyOrder, signal)
+    bytes = await preparePdf(note, prefs.properties, options, signal)
+    signal.throwIfAborted()
   } catch (error) {
     if (!signal.aborted) notice(error)
     return
   } finally {
     if (!signal.aborted) {
       const { dialogs } = state()
-      if (dialogs.at(-1)?.kind === 'export') dismiss()
-      else patch({ dialogs: dialogs.filter((item) => item.kind !== 'export') })
+      if (dialogs.at(-1)?.pdf === request) dismiss()
+      else patch({ dialogs: dialogs.filter((item) => item.pdf !== request) })
     }
   }
   await invoke('export_pdf', { name: title(note.path) + '.pdf', bytes }).catch(notice)
@@ -316,7 +303,11 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       return requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.addTag')?.click())
   }
   if (id === 'show') return invoke('show_file', { root, path, open: false })
-  if (id === 'export') return exportPdf(current(path)!, prefs.properties, options.origin)
+  if (id === 'export')
+    return dialog('export', {
+      origin: options.origin ?? (document.activeElement as HTMLElement),
+      pdf: { note: current(path)!, controller: new AbortController() },
+    })
   if (['delete', 'rename', 'move', 'copy', 'property', 'replace'].includes(id))
     return dialog(id, { path, origin: options.origin ?? (document.activeElement as HTMLElement) })
 }

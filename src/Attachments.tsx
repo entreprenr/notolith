@@ -17,13 +17,12 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { dialog, dismiss, lang, patch, state, t, useDesk, type Dialog } from './store'
+import { date, dialog, dismiss, lang, patch, state, t, useDesk, type Dialog } from './store'
 import { fullscreen, hint } from './commands'
 import { name, parent } from './model'
 import { referenceIndex } from './links'
 import { image, loadImage, openFile } from './markdown'
 import { arrow } from './Sidebar'
-import { date } from './Book'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
