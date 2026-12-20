@@ -523,10 +523,14 @@ function previews(path: string) {
     for (const token of marked.lexer(markdown)) {
       const start = offset
       offset = Math.min(source.length, offset + token.raw.length)
-      const end =
+      let end =
         token.type === 'code' && offset === source.length && hasUnclosedFence(token.raw)
           ? offset
           : start + token.raw.replace(/\n+$/, '').length
+      // Marked can leave trailing spaces outside a list. CodeMirror would give them a separate row.
+      if (token.type === 'list') {
+        while (source[end] === ' ' || source[end] === '\t') end++
+      }
       if (!focused || firstLine.from > end || lastLine.to < start) preview(start, end)
       else if (token.type === 'hr') {
         decorations.push(Decoration.line({ class: 'sourceRule' }).range(start))

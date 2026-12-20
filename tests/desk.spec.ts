@@ -4593,6 +4593,45 @@ test('unordered lists use em dashes at every level and preserve task and number 
   await expect(page.locator('.rendered ol > li')).toHaveCSS('list-style-type', 'decimal')
 })
 
+test('trailing whitespace on the last task does not add a row before a divider', async ({ page }) => {
+  const tasks = ['- [x] First', '- [ ] Second', '- [ ] Last task ']
+  await replaceNoteBody(page, ['## Tasks', '', ...tasks, '', '---', '', '- Next list'])
+  const checklist = page.locator('.cm-content ul').first()
+  const divider = page.locator('.cm-content hr')
+  const following = page.locator('.cm-content ul').last()
+  await selectTheme(page, 'Medieval')
+  await page.evaluate(() => document.fonts.ready)
+  const preview = await divider.boundingBox()
+  const next = await textPosition(following, 'Next')
+  await clickPreviewText(checklist, 'Last task')
+  expect(await page.locator('.cm-activeLine').textContent()).toBe(tasks[2])
+  expect(await divider.boundingBox()).toEqual(preview)
+  expect(await textPosition(following, 'Next')).toEqual(next)
+  await page.keyboard.press('Tab')
+  await expect(checklist.getByRole('checkbox')).toHaveCount(3)
+  expect(await divider.boundingBox()).toEqual(preview)
+})
+
+test('editing a checklist keeps the following paragraph in place', async ({ page }) => {
+  const tasks = ['- [ ] First', '- [x] Second', '- [ ] Third']
+  await replaceNoteBody(page, ['Before', '', ...tasks, '', 'After'])
+  const list = page.locator('.cm-content ul')
+  const paragraph = page.locator('.cm-content p').last()
+  // Native checkbox sizes vary by platform. Exercise a larger control than Chromium's default.
+  await page.addStyleTag({ content: '.cm-content input { width: 16px; height: 16px }' })
+  for (const theme of ['Medieval', 'Modern']) {
+    await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
+    const preview = await textPosition(paragraph, 'After')
+    await clickPreviewText(list, 'Second')
+    await expect(page.locator('.cm-activeLine')).toHaveText(tasks[1])
+    expect((await textPosition(paragraph, 'After')).y, theme).toBe(preview.y)
+    await page.keyboard.press('Tab')
+    await expect(list).toBeVisible()
+    expect((await textPosition(paragraph, 'After')).y, theme).toBe(preview.y)
+  }
+})
+
 test('arrows reach all source lines and keep the entire list editable', async ({ page }) => {
   const list = ['- first', '  - nested', '- [ ] last']
   const lines = ['Start', '', '---', '## Heading', ...list, '', 'Created: 2023-05-21', 'Tags: #testing']

@@ -69,7 +69,11 @@ Select text in the note body and use a [formatting shortcut](features.md#common-
 
 From the start of a line, **Shift+Up** and **Shift+Down** extend the selection to the start of the previous or next Markdown line, even if it wraps. From within a line, they keep the caret near its original horizontal position. If a shorter line gets in the way, the caret returns to that position when the text is long enough.
 
-The editor highlights the full line at the moving end of the selection. In the Medieval theme, the page texture shows through the line highlight and code blocks in both modes. Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
+The editor highlights the full line at the moving end of the selection. In the Medieval theme, the page texture shows through the line highlight and code blocks in both modes.
+
+Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
+
+Trailing spaces on the last list item stay editable without adding a blank line in preview. Checkboxes fit within the text line. Long items can still wrap differently while editing.
 
 **Home** and **End** move to the start and end of the current Markdown line, even when it wraps across several rows. In a list, **Home** first moves to the text after the bullet, number or checkbox. Press **Home** again to reach the start of the line. **Shift+Home** selects all the way to the start, including indentation and list markers. **Shift+End** selects to the end.
 
