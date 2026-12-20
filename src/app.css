@@ -681,12 +681,11 @@ footer .ask {
 }
 .paper .rendered li:has(> input[type='checkbox'], > p > input[type='checkbox']) {
   position: relative;
-  padding-inline-start: 1.5em;
   min-block-size: 1lh;
 }
 .paper .rendered li input[type='checkbox'] {
   position: absolute;
-  inset-inline-start: 0;
+  inset-inline-end: calc(100% + 0.5em);
   inset-block-start: 0.5lh;
   translate: 0 -50%;
   font: inherit;

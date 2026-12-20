@@ -4725,8 +4725,11 @@ test('trailing whitespace on the last task does not add a row before a divider',
   expect(await divider.boundingBox()).toEqual(preview)
 })
 
-test('checklist preview aligns wrapped and continued lines with the first word', async ({ page }) => {
+test('checklist preview aligns task text and wrapped lines with ordinary list text', async ({
+  page,
+}) => {
   await replaceNoteBody(page, [
+    '- Ordinary',
     '- [ ] Something important',
     '',
     '1. [x] Finished',
@@ -4734,14 +4737,21 @@ test('checklist preview aligns wrapped and continued lines with the first word',
     '',
     '   Details',
   ])
-  await page.addStyleTag({ content: '.cm-content .rendered li { width: 9em }' })
+  await page.addStyleTag({ content: '.cm-content .rendered li { width: 8em }' })
   const items = page.locator('.cm-content li')
-  await expect(items).toHaveCount(2)
+  await expect(items).toHaveCount(3)
   for (const theme of ['Modern', 'Medieval']) {
     await selectTheme(page, theme)
     await page.evaluate(() => document.fonts.ready)
-    const first = await textPosition(items.first(), 'Something')
-    const wrapped = await textPosition(items.first(), 'important')
+    const ordinary = await textPosition(items.first(), 'Ordinary')
+    const task = items.nth(1)
+    const first = await textPosition(task, 'Something')
+    expect(first.x).toBeCloseTo(ordinary.x, 0)
+    const checkbox = await task.getByRole('checkbox').boundingBox()
+    const list = await page.locator('.cm-content ul').boundingBox()
+    expect(checkbox!.x).toBeGreaterThanOrEqual(list!.x)
+    expect(checkbox!.x + checkbox!.width).toBeLessThan(ordinary.x)
+    const wrapped = await textPosition(task, 'important')
     expect(wrapped.y).toBeGreaterThan(first.y)
     expect(wrapped.x).toBeCloseTo(first.x, 0)
     const checked = await textPosition(items.last(), 'Finished')
