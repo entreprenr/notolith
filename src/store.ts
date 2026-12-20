@@ -582,8 +582,11 @@ export async function batch(updates: { path: string; before: string; after: stri
   })
 }
 export async function startup() {
+  let wasNarrow = narrow.matches
   let sidebarWasClosed = false
   narrow.onchange = () => {
+    if (narrow.matches === wasNarrow) return
+    wasNarrow = narrow.matches
     if (narrow.matches) sidebarWasClosed = state().closed
     patch({ closed: narrow.matches || sidebarWasClosed })
   }

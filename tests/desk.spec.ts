@@ -1444,6 +1444,7 @@ test('the sidebar collapses only after the book has switched to one page', async
     await expect(pages).toHaveCount(1)
   }
   await page.locator('#sidebar').click()
+  await expect(sidebar).toHaveClass('closed')
   await page.setViewportSize({ width: 400, height: 800 })
   await expect(sidebar).toHaveCSS('position', 'fixed')
   await page.setViewportSize({ width: 1280, height: 800 })

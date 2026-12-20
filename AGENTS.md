@@ -5,6 +5,11 @@
 Please always keep the README.md and its associated docs/*.md files up-to-date.
 Keep the README.md itself short and concise.
 
+## Tests
+
+Always fix failing tests (if you see them), including intermittent and pre-existing failures. 
+Verify each fix by rerunning the affected tests.
+
 ## Code Style
 
 1. Always write human-readable and easy to understand code.
