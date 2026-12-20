@@ -341,7 +341,7 @@ function OllamaConnection() {
   }
 
   return (
-    <div role="group" aria-label="Ollama">
+    <div className="prefGroup" role="group" aria-label="Ollama">
       <div className="prefRow aiAccount">
         <div className="detail">
           <strong>{providerLogo('Ollama')}Ollama</strong>
@@ -421,7 +421,7 @@ function Account({ provider }: { provider: Exclude<Provider, 'Ollama'> }) {
     }
   }
   return (
-    <div role="group" aria-label={provider}>
+    <div className="prefGroup" role="group" aria-label={provider}>
       <div className="prefRow aiAccount">
         <div className="detail">
           <strong>

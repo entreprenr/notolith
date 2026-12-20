@@ -1149,6 +1149,14 @@ test('desk controls ignore selection while property values can be copied', async
   await expect(page.getByRole('textbox', { name: 'Author' })).toHaveCSS('user-select', 'text')
 })
 
+async function expectSingleSection(group: Locator) {
+  await expect(group).toHaveCSS('border-top-width', '1px')
+  for (const row of await group.locator(':scope > *').all()) {
+    await expect(row).toHaveCSS('border-top-width', '0px')
+    await expect(row).toHaveCSS('border-bottom-width', '0px')
+  }
+}
+
 test('Settings lets readers select version numbers', async ({ page }) => {
   await page.evaluate(() => {
     const settings = JSON.parse(sessionStorage.getItem('settings')!)
@@ -1158,7 +1166,11 @@ test('Settings lets readers select version numbers', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.noteTitle')).toHaveText('A')
   await pressShortcut(page, 'settings')
-  await expect(page.locator('.detail').filter({ hasText: 'Current version' }).locator('p')).toHaveCSS(
+  const updates = page.getByRole('group', { name: 'App updates' })
+  await expectSingleSection(updates)
+  await expect(updates.getByRole('checkbox', { name: 'Automatic Updates' })).toBeVisible()
+  await expect(updates.getByRole('button', { name: 'Check for updates' })).toBeVisible()
+  await expect(updates.locator('.detail').filter({ hasText: 'Current version' }).locator('p')).toHaveCSS(
     'user-select',
     'text',
   )
@@ -2915,6 +2927,9 @@ test('AI settings offer account models, filter effort and persist choices across
   await page.getByRole('button', { name: 'Sign in to ChatGPT' }).click()
   await expect(model.locator('option')).toHaveText(['Default · Main', 'Main', 'Alternative'])
   await expect(effort.locator('option')).toHaveText(['Default · Low', 'Low', 'High'])
+  for (const provider of ['Codex', 'Mistral', 'Claude', 'Ollama']) {
+    await expectSingleSection(page.getByRole('group', { name: provider, exact: true }))
+  }
   const edges = await page
     .locator('.aiChoice select')
     .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right))

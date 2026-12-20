@@ -83,15 +83,17 @@ export function Updates() {
   const { version, general: settings } = useDesk()
   const releaseLabel = t('Release notes on GitHub') + ' ' + latest?.version
   return (
-    <>
+    <div className="prefGroup" role="group" aria-labelledby="updatesTitle">
       <div className="prefRow">
-        <strong>{t('App updates')}</strong>
+        <strong id="updatesTitle" className="detail">
+          {t('App updates')}
+        </strong>
         <button className="link" onClick={() => external(repository)}>
           {t('GitHub repository')}
           <ExternalLink />
         </button>
       </div>
-      <label className="prefRow">
+      <label>
         <input
           type="checkbox"
           checked={settings.automatic}
@@ -99,7 +101,7 @@ export function Updates() {
         />
         {t('Automatic Updates')}
       </label>
-      <div className="prefRow">
+      <div className="prefRow updateVersions">
         <div className="detail">
           {t('Current version')}
           <p className="copyable">{version}</p>
@@ -137,6 +139,6 @@ export function Updates() {
         )}
         <span role="status">{t(status)}</span>
       </div>
-    </>
+    </div>
   )
 }
