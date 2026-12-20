@@ -168,11 +168,11 @@ After [setting up the checkout](#set-up-a-checkout), run `pnpm tauri build` on t
 
 On x64 Linux, use IntelliJ IDEA’s Shell Script configurations or run [installers.sh](../scripts/installers.sh) from the repository root. All paths below are relative to `src-tauri/target/release/bundle/`. These actions only generate files. They leave the installed app and GitHub releases untouched.
 
-| Run configuration | Command | Output for version 1.0.1 |
+| Run configuration | Command | Output for version 1.0.2 |
 | --- | --- | --- |
-| **Build Windows Installer** | `./scripts/installers.sh windows` | `nsis/Notolith-1.0.1-x64-setup.exe` |
-| **Build macOS Installer** | `./scripts/installers.sh macos` | Apple Silicon `dmg/Notolith-1.0.1-aarch64.dmg` and Intel `dmg/Notolith-1.0.1-x64.dmg` |
-| **Build all** | `./scripts/installers.sh all` | Both rows above plus `appimage/Notolith-1.0.1-x64.AppImage` |
+| **Build Windows Installer** | `./scripts/installers.sh windows` | `nsis/Notolith-1.0.2-x64-setup.exe` |
+| **Build macOS Installer** | `./scripts/installers.sh macos` | Apple Silicon `dmg/Notolith-1.0.2-aarch64.dmg` and Intel `dmg/Notolith-1.0.2-x64.dmg` |
+| **Build all** | `./scripts/installers.sh all` | Both rows above plus `appimage/Notolith-1.0.2-x64.AppImage` |
 
 Start with the [checkout prerequisites](#set-up-a-checkout), Rust managed by rustup, Python 3.11+. For Windows add MinGW-w64 and NSIS 3. For macOS add Clang, LLVM, LLD, curl, zstd and Go 1.25+ (or install [dmg-packer](https://pkg.go.dev/github.com/jetbrains/go-dmg-packer) v0.1.0 on PATH). For example, on Ubuntu 26.04 install the extra tools for both builds with
 
@@ -201,7 +201,7 @@ The script checks dependencies and runs Cargo with incremental release compilati
 
 Check that the AppImage contains no provider binaries or Vibe archive. Use an isolated cache and exercise a real library read with the downloaded Code Mode host and no system Codex on `PATH`.
 
-Launch the installed file once. For example, version `1.0.1` installs as `~/Applications/Notolith/Notolith-1.0.1-x64.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
+Launch the installed file once. For example, version `1.0.2` installs as `~/Applications/Notolith/Notolith-1.0.2-x64.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
 
 - `applications/com.entreprenr.notolith.desktop` for the executable path and `StartupWMClass=Notolith`
 - `icons/hicolor/128x128/apps/com.entreprenr.notolith.png` for the icon referenced by the launcher
@@ -212,7 +212,7 @@ A newer version refreshes the entry. Launching the same version from a different
 
 ## Versioning and releases
 
-Edit only `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml). Build once without `--locked` to refresh [Cargo.lock](../src-tauri/Cargo.lock) and commit both changes. Use a stable three-component version such as `1.0.1`. All build configurations retain the patch number and architecture.
+Edit only `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml). Build once without `--locked` to refresh [Cargo.lock](../src-tauri/Cargo.lock) and commit both changes. Use a stable three-component version such as `1.0.2`. All build configurations retain the patch number and architecture.
 
 The [Desktop workflow](../.github/workflows/desktop.yml) verifies pull requests, main and master pushes, manual branch runs and version tags on Ubuntu, Windows and macOS. Keep checkout v7 for SHA-256 repositories.
 
