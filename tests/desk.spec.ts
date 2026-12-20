@@ -4719,6 +4719,30 @@ test('Home visits the list text before the line start and skips markers only in 
   expect(await offset()).toBe(0)
 })
 
+test('Home visits quoted text before the line start and ignores literal markers in code', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['> First', '', '> > Nested', '', '```', '> Literal', '```'])
+  const selected = () => page.evaluate(() => window.getSelection()?.toString())
+  for (const line of ['> First', '> > Nested', '> Literal']) {
+    const word = line.split(' ').at(-1)!
+    await clickPreviewText(page.locator('.cm-content .rendered').filter({ hasText: word }), word)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Shift+End')
+    expect(await selected()).toBe(word === 'Literal' ? line : word)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Shift+End')
+    expect(await selected()).toBe(line)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Home')
+    expect(await selected()).toBe(line)
+    await page.keyboard.press('Tab')
+  }
+})
+
 test('Home and End span the full source line when it wraps', async ({ page }) => {
   const line = 'A long line of text with several words. '.repeat(8).trim()
   await replaceNoteBody(page, ['Before', line, 'After'])

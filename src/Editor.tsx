@@ -210,13 +210,15 @@ function moveToLineStart(view: EditorView) {
   const { state } = view
   const cursor = state.selection.main
   const line = state.doc.lineAt(cursor.head)
-  const prefix = /^([ \t]*)(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?/.exec(line.text)
+  const quote = /^([ \t]*)(?:>[ \t]*)+/.exec(line.text)
+  const prefix = quote ?? /^([ \t]*)(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?/.exec(line.text)
   if (!prefix || state.selection.ranges.length > 1) return cursorLineStart(view)
   const marker = line.from + prefix[1].length
   const start = line.from + prefix[0].length
+  const markerType = quote ? 'QuoteMark' : 'ListMark'
   if (
     cursor.head === start ||
-    ensureSyntaxTree(state, marker + 1)?.resolveInner(marker, 1).name !== 'ListMark'
+    ensureSyntaxTree(state, marker + 1)?.resolveInner(marker, 1).name !== markerType
   )
     return cursorLineStart(view)
   view.dispatch({ selection: { anchor: start }, scrollIntoView: true, userEvent: 'select' })
