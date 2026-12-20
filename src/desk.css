@@ -65,7 +65,7 @@ aside .line {
   background-clip: padding-box;
   color: var(--strong, #314f42);
 }
-aside .line:focus-within {
+:where(html[data-tab-focus]) aside .line:focus-within {
   border-color: var(--focus, #496647);
 }
 aside .line > svg {
@@ -975,7 +975,7 @@ header button,
 .bookmark.home svg {
   stroke-width: 2;
 }
-.bookmark:focus-visible {
+:where(html[data-tab-focus]) .bookmark:focus-visible {
   box-shadow: inset 0 0 0 3px var(--focus, #324e40);
 }
 nav {
@@ -1316,7 +1316,7 @@ main.browsing #fileBar {
   width: min(100%, 235px);
   min-width: 0;
 }
-#fileBar label:focus-within {
+:where(html[data-tab-focus]) #fileBar label:focus-within {
   outline: 2px solid var(--focus, #6a866e);
   outline-offset: 1px;
 }
@@ -1467,7 +1467,7 @@ main.browsing #fileBar {
 #fileTable [data-file]:focus-visible {
   outline: none;
 }
-#fileTable tr:has(:focus-visible) {
+:where(html[data-tab-focus]) #fileTable tr:has(:focus-visible) {
   box-shadow: inset 3px 0 var(--focus, #41654e);
 }
 #folderEmpty {
@@ -1871,6 +1871,8 @@ html[data-fullscreen] #fileViewer {
 .noteProperties textarea:focus {
   background: var(--well, #fffefa);
   outline: none;
+}
+:where(html[data-tab-focus]) .noteProperties textarea:focus {
   border-color: var(--focus, #69816a);
   box-shadow: 0 0 0 2px #64816020;
 }
@@ -2705,7 +2707,7 @@ h1 [role='alert']:not(:empty) {
   margin: 0;
   z-index: 1;
 }
-#themePicker label:has(:focus-visible) {
+:where(html[data-tab-focus]) #themePicker label:has(:focus-visible) {
   outline: 2px solid var(--focus, #325743);
   outline-offset: 3px;
 }
@@ -3199,7 +3201,7 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] .bookmark.yes:is(:hover, :focus-visible) {
     background-color: #ba482e;
   }
-  html[data-theme='medieval'] .bookmark.yes:focus-visible {
+  html[data-theme='medieval'][data-tab-focus] .bookmark.yes:focus-visible {
     box-shadow: inset 0 0 0 3px #fff2c9;
   }
   html[data-theme='medieval'] article + article .bookmark {
@@ -3782,7 +3784,7 @@ html[data-fullscreen] #windowActions #exitFullscreen {
   color: var(--strong, #214732);
   box-shadow: 0 1px 4px #182d2225;
 }
-.rpOptions input:focus-visible + span {
+:where(html[data-tab-focus]) .rpOptions input:focus-visible + span {
   outline: 2px solid var(--focus, #527760);
 }
 #rpTarget,
@@ -4597,7 +4599,7 @@ html[data-mode='dark'] .reply .rendered {
   border: 1px solid var(--edge, #bfcbbe);
   background: var(--well, #fffefb);
 }
-.composer:focus-within {
+:where(html[data-tab-focus]) .composer:focus-within {
   border-color: var(--focus, #597c66);
   box-shadow: 0 0 0 1px var(--focus, #597c66);
 }

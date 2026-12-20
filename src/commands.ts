@@ -12,6 +12,7 @@ import {
   mac,
   bookmark,
   membership,
+  narrow,
   native,
   notice,
   openNote,
@@ -50,6 +51,7 @@ export const commands: Record<string, [string, string]> = {
   files: ['Attachments', 'Alt+4'],
   menu: ['Open context menu', 'Shift+F10'],
   add: ['Add note', 'Ctrl+N'],
+  editor: ['Edit current note', 'Ctrl+E'],
   tag: ['Add tag', 'Ctrl+Shift+T'],
   pin: ['Pin as home', 'Ctrl+Shift+H'],
   bookmark: ['Add bookmark', 'Ctrl+Shift+B'],
@@ -66,7 +68,7 @@ export const commands: Record<string, [string, string]> = {
   bold: ['Bold', 'Ctrl+B'],
   italic: ['Italic', 'Ctrl+I'],
   strikethrough: ['Strikethrough', 'Ctrl+Shift+X'],
-  inlineCode: ['Inline code', 'Ctrl+E'],
+  inlineCode: ['Inline code', 'Ctrl+Shift+I'],
   codeBlock: ['Code block', 'Ctrl+Shift+C'],
   mode0: ['Everything', 'Alt+1'],
   mode1: ['Filenames', 'Alt+2'],
@@ -207,6 +209,11 @@ export function run(id: string, options: Partial<Dialog> = {}) {
     return dialog('libraries')
   }
   if (!root) return
+  if (id === 'editor') {
+    if (!active || files || (!state().wide && state().clip === 'chat')) return
+    if (narrow.matches) patch({ closed: true })
+    return focus('.noteBody .cm-content')
+  }
   if (id === 'search') return dialog(id)
   if (id === 'chat' && eligible() && !files) return patch({ clip: 'chat' })
   if (['bookmarks', 'recent', 'all'].includes(id)) return focusSection(id)
@@ -315,6 +322,11 @@ export function shortcuts(event: KeyboardEvent) {
     id = Object.keys(readingArrows).find((command) => readingArrows[command] === key)
   }
   if (!id || isFormattingCommand(id)) return
+  if (
+    id === 'editor' &&
+    (element.isContentEditable || element.closest('input, textarea, select[aria-expanded="true"]'))
+  )
+    return
   event.preventDefault()
   if (event.repeat) return
   if (id === 'menu') context(element)

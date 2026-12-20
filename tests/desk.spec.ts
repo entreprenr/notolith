@@ -1330,6 +1330,70 @@ test.describe('touch zoom', () => {
   })
 })
 
+test('focus outlines follow Tab and Shift+Tab but stay hidden after shortcuts and clicks', async ({
+  page,
+}) => {
+  const sidebar = page.locator('#sidebar')
+  const search = page.locator('#search')
+  await sidebar.focus()
+  await expect(sidebar).toHaveCSS('outline-style', 'none')
+  await page.keyboard.press('Tab')
+  await expect(search).toBeFocused()
+  await expect(search).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Shift+Tab')
+  await expect(sidebar).toBeFocused()
+  await expect(sidebar).toHaveCSS('outline-style', 'solid')
+  await sidebar.click()
+  await expect(sidebar).toHaveCSS('outline-style', 'none')
+  await page.keyboard.press('Tab')
+  await expect(search).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Alt+3')
+  const all = page.locator('[data-section="all"]')
+  await expect(all).toBeFocused()
+  await expect(all).toHaveCSS('outline-style', 'none')
+  await page.keyboard.press('F1')
+  const filter = page.getByRole('searchbox')
+  await expect(filter).toBeFocused()
+  await expect(filter).toHaveCSS('outline-style', 'none')
+})
+
+test('Ctrl+E edits the displayed note and preserves an existing selection', async ({ page }) => {
+  await page.locator('nav [data-path="Z.md"]').focus()
+  await page.keyboard.press('ControlOrMeta+e')
+  const editor = page.locator('.cm-content')
+  await expect(editor).toBeFocused()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.press('ControlOrMeta+e')
+  await page.keyboard.type('Changed heading')
+  await expect(editor.locator('.cm-activeLine')).toHaveText('Changed heading')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('!')
+  await expect(editor.locator('.cm-activeLine')).toHaveText('Changed heading!')
+})
+
+test('Ctrl+E leaves dialogs and text inputs alone and closes the narrow sidebar', async ({ page }) => {
+  await page.locator('.noteTitle').click()
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(page.locator('.titleField')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('F1')
+  await expect(page.getByRole('searchbox')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(page.getByRole('searchbox')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 600, height: 800 })
+  await expect(page.locator('nav')).toBeHidden()
+  await page.keyboard.press('Alt+3')
+  await expect(page.locator('[data-section="all"]')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(page.locator('nav')).toBeHidden()
+  await expect(page.locator('.cm-content')).toBeFocused()
+})
+
 test('section shortcuts reveal and focus the sidebar in reading order', async ({ page }) => {
   await page.locator('.rendered h2').click()
   await page.keyboard.press('Control+Tab')
@@ -4974,7 +5038,7 @@ test('Markdown shortcuts toggle selected text and render in the note preview', a
     ['b', '**Word**'],
     ['i', '*Word*'],
     ['Shift+x', '~~Word~~'],
-    ['e', '`Word`'],
+    ['Shift+i', '`Word`'],
   ]) {
     await page.keyboard.press('ControlOrMeta+' + key)
     await expect(line).toHaveText(source)

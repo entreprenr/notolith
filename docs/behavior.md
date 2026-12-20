@@ -49,7 +49,9 @@ Page zoom starts at 100% and changes in ten-point steps. It scales both pages in
 
 **Alt+1**, **Alt+2** and **Alt+3** open Bookmarks, Recent notes and All notes respectively and focus the section heading. These shortcuts reveal the sidebar, leaving fullscreen if needed. Use Up and Down to move between rows.
 
-Right-click, long-press or use **Shift+F10** on a row for actions. Note shortcuts target the focused row when available, otherwise the displayed note. Escape dismisses a dialog and returns focus to its opener when available. Outside dialogs, Escape leaves an editable field, closes a clip or chat, then exits fullscreen on successive presses. Tab can leave the editor without inserting text.
+Right-click, long-press or use **Shift+F10** on a row for actions. Note shortcuts target the focused row when available, otherwise the displayed note. Escape dismisses a dialog and returns focus to its opener when available. Outside dialogs, Escape leaves an editable field, closes a clip or chat, then exits fullscreen on successive presses. Tab and Shift+Tab show focus outlines as you move between controls. Clicking, tapping or using another shortcut hides them.
+
+**Ctrl+E** focuses the displayed note body, even when a different sidebar row has focus. It leaves open dialogs and active text fields alone. Tab leaves the editor without inserting text.
 
 In a dropdown, use arrow keys or type a prefix to highlight an option. Enter, Space or a click commits the highlighted choice. Escape, Tab or leaving the dropdown closes it without changing the value.
 

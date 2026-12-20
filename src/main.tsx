@@ -272,6 +272,27 @@ function App() {
     </>
   )
 }
+let tabPressed = false
+function hideFocusOutline() {
+  tabPressed = false
+  document.documentElement.removeAttribute('data-tab-focus')
+}
+document.addEventListener('pointerdown', hideFocusOutline, true)
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'Shift') return
+    hideFocusOutline()
+    tabPressed = event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey
+  },
+  true,
+)
+document.addEventListener('keyup', () => {
+  tabPressed = false
+})
+document.addEventListener('focusin', () => {
+  document.documentElement.toggleAttribute('data-tab-focus', tabPressed)
+})
 document.addEventListener('contextmenu', (event) => {
   const element = event.target as HTMLElement
   if (state().dialogs.length || element.closest('.sideSheet,textarea,input')) return

@@ -82,6 +82,9 @@ article.empty .ask {
   margin-top: 15px;
   font: 550 14px system-ui;
 }
+html:not([data-tab-focus]) :focus {
+  outline: none !important;
+}
 :focus-visible {
   outline: 2px solid var(--focus, #496b57);
   outline-offset: 1px;
@@ -259,7 +262,8 @@ label .dropdown {
   pointer-events: none;
   color: var(--secondary, #56655a);
 }
-:is(#prefContent, #noteForm) .dropdown select:is(:focus-visible, [aria-expanded='true']) {
+:where(html[data-tab-focus]) :is(#prefContent, #noteForm) .dropdown select:focus-visible,
+:is(#prefContent, #noteForm) .dropdown select[aria-expanded='true'] {
   outline: none;
   border-color: var(--focus, #496647);
 }

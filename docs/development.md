@@ -142,6 +142,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 | Symptom | Where to look |
 | --- | --- |
 | Blank library picker in a browser | Launch `pnpm tauri dev` for native IPC. Use the Playwright fixture for simulated libraries. |
+| Ctrl+Shift+I also opens the WebKit inspector on Linux | Debug builds enable developer tools. Check inline code formatting in a release build or the Playwright fixture. |
 | Vite or Playwright cannot start | Free port 1420. Vite uses a strict port and Playwright owns its test server. |
 | Cargo cannot stage ant | Check GitHub release access and the pinned target checksum. Verify that the system archive tool can extract the matching release. |
 | AI client download fails | Check the target URL and digest in `src-tauri/clients.json` and the matching archive on the Notolith version tag. Local builds may not have a published fallback. Check available space and executable permissions under the cache directory. |

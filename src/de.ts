@@ -123,6 +123,7 @@ export const german: Record<string, string> = {
   'Add bookmark': 'Lesezeichen setzen',
   Bookmarks: 'Lesezeichen',
   Edit: 'Bearbeiten',
+  'Edit current note': 'Aktuelle Notiz bearbeiten',
   'Enable AI': 'KI aktivieren',
   English: 'Englisch',
   Everything: 'Alles',
