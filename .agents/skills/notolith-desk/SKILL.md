@@ -5,7 +5,7 @@ description: Update the Notolith reading desk, live preview, dialogs, themes, ke
 
 Read the corresponding specification in `.agents/specs/` when available. Verify the running desk using the Playwright fixture in `tests/desk.spec.ts`. Keep fixtures in tests.
 
-- Follow `src/commands.ts` for command names, bindings and targets. Exercise toolbar, focused sidebar row, page and context menu where applicable. Include Escape, focus return, and Tab leaving CodeMirror without editing text.
+- Follow `src/commands.ts` for command names, bindings and targets. Exercise toolbar, focused sidebar row, page and context menu where applicable. Check that Ctrl+E toggles editing and restores the selection, and that Escape leaves the editor after dismissing any suggestions. Verify that Tab and Shift+Tab indent and outdent list items with their children and preserve focus and text outside lists.
 - Keep note identity, selection, drafts and scrolling stable while changing the window shape. Measure the viewer beside the sidebar. Check that a square viewer has one page and the sidebar collapses only at 680px or less. Toggle the sidebar and fullscreen, then check a two-page spread with a clip and an odd final note.
 - Use the existing palette variables and local typefaces. Check Modern and Medieval in light and dark. Translate owned labels via `src/de.ts` and keep user content literal.
 - Route general and per-library changes through `src/store.ts` and `src/settingsStorage.ts`. Load settings before starting the assistant and updater. Keep defaults and validation compatible with older files. Key preferences and drafts by canonical library path.

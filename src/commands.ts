@@ -51,7 +51,7 @@ export const commands: Record<string, [string, string]> = {
   files: ['Attachments', 'Alt+4'],
   menu: ['Open context menu', 'Shift+F10'],
   add: ['Add note', 'Ctrl+N'],
-  editor: ['Edit current note', 'Ctrl+E'],
+  editor: ['Toggle note editing', 'Ctrl+E'],
   tag: ['Add tag', 'Ctrl+Shift+T'],
   pin: ['Pin as home', 'Ctrl+Shift+H'],
   bookmark: ['Add bookmark', 'Ctrl+Shift+B'],
@@ -211,6 +211,8 @@ export function run(id: string, options: Partial<Dialog> = {}) {
   if (!root) return
   if (id === 'editor') {
     if (!active || files || (!state().wide && state().clip === 'chat')) return
+    const editor = document.querySelector<HTMLElement>('.noteBody .cm-content:focus')
+    if (editor) return editor.blur()
     if (narrow.matches) patch({ closed: true })
     return focus('.noteBody .cm-content')
   }
@@ -324,6 +326,7 @@ export function shortcuts(event: KeyboardEvent) {
   if (!id || isFormattingCommand(id)) return
   if (
     id === 'editor' &&
+    !element.matches('.noteBody .cm-content') &&
     (element.isContentEditable || element.closest('input, textarea, select[aria-expanded="true"]'))
   )
     return

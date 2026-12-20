@@ -65,9 +65,10 @@ On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+T
 
 | Action | Shortcut |
 | --- | --- |
-| Add note, edit current note | Ctrl+N, Ctrl+E |
+| Add note, toggle note editing | Ctrl+N, Ctrl+E |
 | Search, ask the library | Ctrl+F, Ctrl+K |
 | Bold, italic, strikethrough | Ctrl+B, Ctrl+I, Ctrl+Shift+X |
+| Indent, outdent list items | Tab, Shift+Tab |
 | Inline code, fenced code block | Ctrl+Shift+I, Ctrl+Shift+C |
 | Replace | Ctrl+H or Cmd+Option+F on macOS |
 | Switch library, cycle to next | Ctrl+O, Ctrl+Shift+O |

@@ -676,10 +676,10 @@ footer .ask {
 .rendered li > ul {
   margin-block: 0.15em;
 }
-.rendered li:has(> input, > p > input) {
+.rendered li:has(> input, > :is(p, .taskLabel) > input) {
   list-style: none;
 }
-.paper .rendered li:has(> input[type='checkbox'], > p > input[type='checkbox']) {
+.paper .rendered li:has(> input[type='checkbox'], > :is(p, .taskLabel) > input[type='checkbox']) {
   position: relative;
   min-block-size: 1lh;
 }
@@ -691,7 +691,8 @@ footer .ask {
   font: inherit;
   margin: 0;
 }
-.rendered li:has(> input[type='checkbox']:checked, > p > input[type='checkbox']:checked) {
+.rendered :is(li, .taskLabel):has(> input[type='checkbox']:checked),
+.rendered li:has(> p > input[type='checkbox']:checked) > p {
   text-decoration: line-through;
 }
 .taskAction {

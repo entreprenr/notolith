@@ -1467,7 +1467,7 @@ test('focus outlines follow Tab and Shift+Tab but stay hidden after shortcuts an
   await expect(filter).toHaveCSS('outline-style', 'none')
 })
 
-test('Ctrl+E edits the displayed note and preserves an existing selection', async ({ page }) => {
+test('Ctrl+E toggles the displayed note editor and preserves its selection', async ({ page }) => {
   await page.locator('nav [data-path="Z.md"]').focus()
   await page.keyboard.press('ControlOrMeta+e')
   const editor = page.locator('.cm-content')
@@ -1476,9 +1476,14 @@ test('Ctrl+E edits the displayed note and preserves an existing selection', asyn
   await page.keyboard.press('End')
   await page.keyboard.press('Shift+Home')
   await page.keyboard.press('ControlOrMeta+e')
+  await expect(editor).not.toBeFocused()
+  await expect(page.locator('.rendered h2')).toHaveText('Decisions')
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(editor).toBeFocused()
   await page.keyboard.type('Changed heading')
   await expect(editor.locator('.cm-activeLine')).toHaveText('Changed heading')
   await page.keyboard.press('Escape')
+  await expect(editor).not.toBeFocused()
   await page.keyboard.press('ControlOrMeta+e')
   await expect(editor).toBeFocused()
   await page.keyboard.type('!')
@@ -2299,7 +2304,7 @@ test('edit preview and rename with incoming links', async ({ page }) => {
   await expect(page.locator('.cm-line').first()).toContainText('## Decisions')
   await page.keyboard.press('End')
   await page.keyboard.type(' here')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.rendered h2')).toHaveText('Decisions here')
   await page.locator('.noteTitle').click()
   await page.locator('.titleField').fill('New name')
@@ -2777,7 +2782,7 @@ test('saving metadata adds a hidden separator before the first editable line', a
     await page.locator('.rendered h2').click()
     await page.keyboard.press('ControlOrMeta+Home')
     await expect(page.locator('.cm-line').first()).toHaveText('## Decisions')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
   }
   await checkFirstLine()
   await page.locator('.fields .value').first().click()
@@ -2790,7 +2795,7 @@ test('saving metadata adds a hidden separator before the first editable line', a
   await page.keyboard.press('ControlOrMeta+Home')
   await page.keyboard.press('Backspace')
   await page.keyboard.type('New ')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect.poll(markdown).toContain('---\n\nNew ## Decisions')
 })
 
@@ -4502,7 +4507,7 @@ async function replaceNoteBody(page: Page, lines: string[]) {
     clipboardData.setData('text/plain', text)
     editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }))
   }, lines.join('\n'))
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content')).not.toBeFocused()
 }
 
@@ -4647,6 +4652,85 @@ test('unordered lists use em dashes at every level and preserve task and number 
   await expect(page.locator('.rendered ol > li')).toHaveCSS('list-style-type', 'decimal')
 })
 
+test('Tab and Shift+Tab keep focus without editing prose or list markers in code', async ({ page }) => {
+  await replaceNoteBody(page, ['Paragraph', '', '~~~', '- A', '- B', '~~~'])
+  const editor = page.locator('.cm-content')
+  for (const [selector, word] of [
+    ['p', 'Paragraph'],
+    ['pre', 'B'],
+  ]) {
+    await clickPreviewText(editor.locator(selector), word)
+    await page.keyboard.press('Shift+End')
+    const before = await editor.textContent()
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key)
+      await expect(editor).toBeFocused()
+      expect(await editor.textContent()).toBe(before)
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(word)
+    }
+    await page.keyboard.press('Escape')
+    await expect(editor).not.toBeFocused()
+  }
+})
+
+test('Tab nests list items with their children and Shift+Tab restores them', async ({ page }) => {
+  const lines = ['- Parent', '- [ ] Child', '  continued', '  - Grandchild', '- Last']
+  await replaceNoteBody(page, lines)
+  const editor = page.locator('.cm-content')
+  await clickPreviewText(editor.locator('ul').first(), 'Child')
+  await page.keyboard.press('Tab')
+  await expect(editor).toBeFocused()
+  expect(await editor.locator('.cm-line').allTextContents()).toEqual([
+    '- Parent',
+    '  - [ ] Child',
+    '    continued',
+    '    - Grandchild',
+    '- Last',
+  ])
+  expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(8)
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(editor.locator('ul ul ul > li')).toHaveText('Grandchild')
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  expect(await editor.locator('.cm-line').allTextContents()).toEqual(lines)
+  await page.keyboard.press('Escape')
+  await expect(editor.locator('ul ul > li')).toHaveText('Grandchild')
+})
+
+test('numbered items indent in one undo step and save their Markdown', async ({ page }) => {
+  await replaceNoteBody(page, ['10. Parent', '11. Child'])
+  const editor = page.locator('.cm-content')
+  await clickPreviewText(editor.locator('ol'), 'Child')
+  await page.keyboard.press('Tab')
+  expect(await editor.locator('.cm-activeLine').textContent()).toBe('    11. Child')
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await editor.locator('.cm-activeLine').textContent()).toBe('11. Child')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  await expect(editor.locator('ol ol > li')).toHaveText('Child')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain('10. Parent\n    11. Child')
+})
+
+test('checking a parent strikes only its own label and keeps nested tasks independent', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['- [ ] Parent', '  - [ ] Open', '  - [x] Done'])
+  const parent = page.locator('.cm-content ul').first().locator(':scope > li')
+  const children = parent.locator('ul > li')
+  await parent.getByRole('checkbox', { name: 'Parent', exact: true }).check()
+  await expect(parent).toHaveCSS('text-decoration-line', 'none')
+  await expect(parent.locator('.taskLabel')).toHaveCSS('text-decoration-line', 'line-through')
+  await expect(children.first()).toHaveCSS('text-decoration-line', 'none')
+  await expect(children.first().getByRole('checkbox')).not.toBeChecked()
+  await expect(children.last()).toHaveCSS('text-decoration-line', 'line-through')
+  await parent.getByRole('checkbox', { name: 'Parent', exact: true }).uncheck()
+  await expect(parent.locator('.taskLabel')).toHaveCSS('text-decoration-line', 'none')
+  await expect(children.last().getByRole('checkbox')).toBeChecked()
+})
+
 test('only checked tasks in preview can be removed, including their nested lists', async ({ page }) => {
   const tasks = ['- [ ] Keep', '- [X] Finish', '  continued', '  - [ ] Child', '- [ ] Later']
   await replaceNoteBody(page, ['Before', '', ...tasks, '', 'After'])
@@ -4657,7 +4741,7 @@ test('only checked tasks in preview can be removed, including their nested lists
   await clickPreviewText(list, 'Finish')
   await expect(page.locator('.cm-activeLine')).toHaveText(tasks[1])
   await expect(remove).toHaveCount(0)
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await remove.click()
   await expect(list.locator('li')).toHaveText(['Keep', 'Later'])
   await expect(remove).toHaveCount(0)
@@ -4679,7 +4763,7 @@ test('removing the final checked task is undoable', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+e')
   await expect(page.locator('.cm-content')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+z')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content li')).toHaveText(['Keep', 'Done'])
   await expect(remove).toBeVisible()
 })
@@ -4720,7 +4804,7 @@ test('trailing whitespace on the last task does not add a row before a divider',
   expect(await page.locator('.cm-activeLine').textContent()).toBe(tasks[2])
   expect(await divider.boundingBox()).toEqual(preview)
   expect(await textPosition(following, 'Next')).toEqual(next)
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(checklist.getByRole('checkbox')).toHaveCount(3)
   expect(await divider.boundingBox()).toEqual(preview)
 })
@@ -4777,7 +4861,7 @@ test('editing a checklist keeps the following paragraph in place', async ({ page
     await clickPreviewText(list, 'Second')
     await expect(page.locator('.cm-activeLine')).toHaveText(tasks[1])
     expect((await textPosition(paragraph, 'After')).y, theme).toBe(preview.y)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
     await expect(list).toBeVisible()
     expect((await textPosition(paragraph, 'After')).y, theme).toBe(preview.y)
   }
@@ -4808,7 +4892,7 @@ test('arrows reach all source lines and keep the entire list editable', async ({
       } else await expect(page.locator('.rendered ul').first()).toBeVisible()
     }
   }
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.rendered hr')).toBeVisible()
   await expect(page.locator('.rendered h2')).toHaveText('Heading')
 })
@@ -4829,7 +4913,7 @@ test('Modern note text and lower headings share the sidebar font', async ({ page
     'font-family',
     sidebarFont,
   )
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await selectTheme(page, 'Medieval')
   await expect(page.locator('.rendered p')).toHaveCSS('font-family', /Lora/)
 })
@@ -4972,7 +5056,7 @@ test('the caret line fills the editor width in both themes and modes', async ({ 
       )
     }
   }
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content p')).toBeVisible()
 })
 
@@ -4981,7 +5065,7 @@ test('clicking a preview after leaving a selection keeps keyboard focus', async 
   await selectTheme(page, 'Medieval')
   await clickPreviewText(page.locator('.cm-content p'), 'Second')
   await page.keyboard.press('Shift+ArrowUp')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content')).not.toBeFocused()
   await page.evaluate(() => window.getSelection()?.removeAllRanges())
   await clickPreviewText(page.locator('.cm-content ul'), 'Next')
@@ -5033,7 +5117,7 @@ test('repeated clicks change columns within the same paragraph line', async ({ p
       await expect(active).toHaveText(line)
       expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(line.indexOf(word))
     }
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
   }
 })
 
@@ -5112,7 +5196,7 @@ for (const count of [2, 3]) {
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
         count === 2 ? word : line,
       )
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Escape')
     }
   })
 }
@@ -5209,7 +5293,7 @@ test('clicks in list items and code lines place the caret at the clicked word', 
       line.replace(word, 'X' + word),
     )
     await page.keyboard.press('Backspace')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
   }
 })
 
@@ -5218,7 +5302,7 @@ test('clicking repeated list text or a blank code line preserves the row', async
   await clickPreviewText(page.locator('.cm-content ol li').nth(1), 'same')
   await page.keyboard.type('X')
   await expect(page.locator('.cm-line').filter({ hasText: 'X' })).toHaveText('2. Xsame')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   const code = page.locator('.cm-content pre')
   const height = await code.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))
   await code.click({ position: { x: 22, y: 12 + height * 1.5 } })
@@ -5243,7 +5327,7 @@ test('Home visits the list text before the line start and skips markers only in 
     await page.keyboard.press('End')
     await page.keyboard.press('Shift+Home')
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(item)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
   }
   await clickPreviewText(page.locator('.cm-content pre'), 'Literal')
   await page.keyboard.press('Home')
@@ -5270,7 +5354,7 @@ test('Home visits quoted text before the line start and ignores literal markers 
     await page.keyboard.press('End')
     await page.keyboard.press('Shift+Home')
     expect(await selected()).toBe(line)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
   }
 })
 
@@ -5349,7 +5433,7 @@ test('Markdown shortcuts toggle selected text and render in the note preview', a
     await expect(line).toHaveText('Word')
   }
   await page.keyboard.press('ControlOrMeta+i')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content em')).toHaveText('Word')
 })
 
@@ -5385,7 +5469,7 @@ test('Markdown shortcuts pair markers at the caret and wrap selected lines in a 
   await page.keyboard.press('ControlOrMeta+b')
   await page.keyboard.type(' four')
   await expect(page.locator('.cm-activeLine')).toHaveText('Two **three** four')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content strong')).toHaveText('three')
 })
 
@@ -5420,7 +5504,7 @@ test('Enter pairs code fences and keeps the whole block editable until the caret
   await expect(lines).toHaveText(['After'])
   await preview.click()
   await expect(lines).toHaveText(['```', 'first', 'second', '```'])
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(preview).toBeVisible()
 })
 
@@ -5483,7 +5567,7 @@ test('language suggestions accept aliases and preserve an existing block', async
   await expect(page.locator('.cm-line .codeKeyword')).toHaveText('const')
 })
 
-test('a complete language tag keeps its casing and Tab still leaves the editor', async ({ page }) => {
+test('a complete language tag keeps its casing and Ctrl+E leaves the editor', async ({ page }) => {
   await replaceNoteBody(page, ['Before'])
   await page.clock.install()
   await page.locator('.cm-content p').click()
@@ -5500,7 +5584,7 @@ test('a complete language tag keeps its casing and Tab still leaves the editor',
   await page.keyboard.press('Backspace')
   await page.keyboard.type('L')
   await expect(popup).toContainText('SQLite')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('ControlOrMeta+e')
   await expect(page.locator('.cm-content')).not.toBeFocused()
   await expect(popup).toHaveCount(0)
 })
@@ -5548,7 +5632,7 @@ test('typing a language fence loads syntax coloring without changing code or ind
     '    print("ready")',
     '```',
   ])
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   const code = page.locator('.cm-content pre code')
   await expect(code.locator('.codeString')).toHaveText('"ready"')
   expect(await code.textContent()).toBe('if True:\n    print("ready")\n')
@@ -5591,7 +5675,7 @@ test('syntax coloring requires an explicit supported fence and preserves literal
   await page.keyboard.press('End')
   for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
   await expect(page.locator('.cm-line .codeKeyword')).toHaveCount(0)
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(blocks.first()).toHaveText('SELECT XCOUNT(*) FROM MyTable;')
   await expect(blocks.first().locator('span')).toHaveCount(0)
 })
@@ -5632,7 +5716,7 @@ test('syntax coloring keeps code layout and caret positions in every theme', asy
       await clickPreviewText(page.locator('.cm-activeLine'), 'label')
       await page.keyboard.press('Shift+Home')
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('WHERE ')
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Escape')
     }
   }
   expect(colors.size).toBe(4)
@@ -5684,7 +5768,7 @@ for (const laterFence of ['```', '```sql']) {
     await page.keyboard.press('Enter')
     await page.keyboard.type('New')
     await expect(page.locator('.cm-activeLine')).toHaveText('New')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
     await expect(page.locator('.cm-content pre')).toHaveText(['New', 'SELECT 1', 'Last\n```'])
     await expect(page.locator('.cm-content p')).toHaveText(['Before', 'Between'])
   })
@@ -5699,7 +5783,7 @@ test('language completion pairs a new fence between existing code blocks', async
   await page.getByRole('option', { name: 'Python' }).click()
   await page.keyboard.type('pass')
   await expect(page.locator('.cm-activeLine .codeKeyword')).toHaveText('pass')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content pre')).toHaveText(['First', 'pass', 'Last'])
 })
 
@@ -5720,7 +5804,7 @@ test('Enter preserves an existing closing fence', async ({ page }) => {
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await expect(page.locator('.cm-line')).toHaveText(['```ts', '', 'example', '```'])
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content pre')).toHaveText(['example', 'Second', 'SELECT 1'])
 })
 
@@ -5745,7 +5829,7 @@ test('fenced code keeps its text, background and surrounding layout in both them
     expect(await textPosition(source.nth(1), 'alpha')).toEqual(first)
     expect(await textPosition(source.nth(3), 'omega')).toEqual(last)
     expect(await textPosition(following, 'After')).toEqual(before)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
     expect(await textPosition(preview, 'alpha')).toEqual(first)
   }
 })
@@ -5760,12 +5844,12 @@ test('heading hashes can be clicked, added and removed in both themes', async ({
     expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(1)
     await page.keyboard.press('Backspace')
     await expect(heading).toHaveText('# Heading')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
     await page.locator('.cm-content h1').click()
     await page.keyboard.press('Home')
     await page.keyboard.type('#')
     await expect(heading).toHaveText('## Heading')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
     await expect(page.locator('.cm-content h2')).toHaveText('Heading')
   }
 })
@@ -5781,7 +5865,7 @@ test('two presses of Enter leave a block quote and start a separate paragraph', 
   await expect(quote).toHaveText('Quoted')
   await page.keyboard.type('Outside')
   await expect(page.locator('.cm-line')).toHaveText(['', 'Outside'])
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content .rendered > p')).toHaveText('Outside')
   await expect(quote).toHaveText('Quoted')
 })
@@ -5817,7 +5901,7 @@ test('block quotes keep their lines and the following text in place while editin
     expect((await textPosition(source.nth(1), 'Second')).y).toBe(second.y)
     expect((await textPosition(source.last(), 'Last')).y).toBe(last.y)
     expect(await textPosition(following, 'After')).toEqual(after)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
     expect(await textPosition(quote, 'Last')).toEqual(last)
     expect(await textPosition(following, 'After')).toEqual(after)
   }
@@ -5845,7 +5929,7 @@ test('quote markers remain editable and quoted blank lines keep their height', a
   await expect(active).toHaveText(' Final')
   await page.keyboard.type('>')
   await expect(active).toHaveText('> Final')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
   expect(await textPosition(following, 'After')).toEqual(after)
 })
 
@@ -5864,7 +5948,7 @@ test('blank lines set the spacing around headings in both themes', async ({ page
     expect(after.y - bounds.y - bounds.height).toBe(2 * blank.height)
     await heading.click()
     expect(await page.locator('.cm-activeLine').boundingBox()).toEqual(bounds)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
   }
 })
 
@@ -5891,7 +5975,7 @@ test('heading sizes and vertical positions match the preview while editing in bo
       await expect(page.locator('.cm-activeLine')).toHaveCSS('padding', '0px')
       expect((await textPosition(page.locator('.cm-activeLine'), 'Heading')).y).toBe(position.y)
       expect(await textPosition(following, 'Following')).toEqual(before)
-      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Escape')
       await expect(preview).toBeVisible()
     }
   }
@@ -6040,7 +6124,7 @@ test('editing a Markdown rule keeps the following text in place', async ({ page 
       await expect(page.locator('.cm-line.sourceRule')).toHaveCount(0)
       await page.keyboard.type('-')
       expect(await textPosition(following, 'After')).toEqual(before)
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Escape')
       await expect(rule).toBeVisible()
       expect(await textPosition(following, 'After')).toEqual(before)
     }

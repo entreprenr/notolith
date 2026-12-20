@@ -174,6 +174,14 @@ function configureTasks(container: HTMLElement) {
       return
     }
     input.disabled = true
+    const parent = input.parentElement!
+    const nested = parent.matches('li') && parent.querySelector(':scope > :is(ul, ol)')
+    if (nested) {
+      const label = document.createElement('span')
+      label.className = 'taskLabel'
+      parent.insertBefore(label, input)
+      while (label.nextSibling && label.nextSibling !== nested) label.append(label.nextSibling)
+    }
     input.setAttribute('aria-label', input.parentElement?.textContent || t('Task'))
   })
 }

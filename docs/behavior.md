@@ -55,7 +55,7 @@ Page zoom starts at 100% and changes in ten-point steps. It scales both pages in
 
 Right-click, long-press or use **Shift+F10** on a row for actions. Note shortcuts target the focused row when available, otherwise the displayed note. Escape dismisses a dialog and returns focus to its opener when available. Outside dialogs, Escape leaves an editable field, closes a clip or chat, then exits fullscreen on successive presses. Tab and Shift+Tab show focus outlines as you move between controls. Clicking, tapping or using another shortcut hides them.
 
-**Ctrl+E** focuses the displayed note body, even when a different sidebar row has focus. It leaves open dialogs and active text fields alone. Tab leaves the editor without inserting text.
+**Ctrl+E** toggles editing of the displayed note, even when a different sidebar row has focus. Returning to the editor restores the caret or selection. The shortcut leaves open dialogs and other text fields alone. **Escape** leaves the editor. If suggestions are open, the first press dismisses them.
 
 In a dropdown, use arrow keys or type a prefix to highlight an option. Enter, Space or a click commits the highlighted choice. Escape, Tab or leaving the dropdown closes it without changing the value.
 
@@ -73,7 +73,9 @@ From the start of a line, **Shift+Up** and **Shift+Down** extend the selection t
 
 The editor highlights the full line at the moving end of the selection. In the Medieval theme, the page texture shows through the line highlight and code blocks in both modes.
 
-Checking a task in the main preview changes its Markdown marker. Use the **×** after a checked task to remove the entire item, including any nested list. The button disappears while you edit the list source. Clipped and embedded content is read-only.
+In bulleted, numbered and checkbox lists, **Tab** nests an item under the preceding item and **Shift+Tab** moves it out one level. Continuation lines and nested items move with it. Select several sibling items to move them together. Both keys keep focus in the editor and leave text unchanged outside lists or when there is no level to move to.
+
+Checking a task in the main preview changes its Markdown marker. Each task has its own strikethrough, so checking a parent leaves open subtasks readable. Use the **×** after a checked task to remove the entire item, including any nested list. The button disappears while you edit the list source. Clipped and embedded content is read-only.
 
 Trailing spaces on the last list item stay editable without adding a blank line in preview. In the preview, checkboxes take the place of bullets. Task text, including wrapped lines and additional paragraphs, starts at the same position as ordinary list text. Long items can still wrap differently while editing.
 

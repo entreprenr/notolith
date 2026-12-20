@@ -1,5 +1,6 @@
 import { boundCommand, chord } from './commands'
 import { formatMarkdown, isFormattingCommand } from './formatting'
+import { indentList } from './listIndent'
 import { withBody } from './noteText'
 import { useLayoutEffect, useRef } from 'react'
 import {
@@ -39,6 +40,7 @@ import {
   autocompletion,
   completionKeymap,
   closeCompletion,
+  currentCompletions,
   type CompletionContext,
   type Completion,
 } from '@codemirror/autocomplete'
@@ -222,6 +224,18 @@ function exitEmptyQuote(view: EditorView) {
     scrollIntoView: true,
     userEvent: 'input.type',
   })
+  return true
+}
+
+function leaveEditor(view: EditorView) {
+  if (currentCompletions(view.state).length) return closeCompletion(view)
+  view.contentDOM.blur()
+  return true
+}
+
+function changeListIndent(view: EditorView, outdent = false) {
+  const transaction = indentList(view.state, outdent)
+  if (transaction) view.dispatch(transaction)
   return true
 }
 
@@ -662,6 +676,7 @@ export function Editor({ note }: { note: Note }) {
       doc: note.body.replaceAll('\r\n', '\n'),
       extensions: [
         EditorView.lineWrapping,
+        Prec.highest(keymap.of([{ key: 'Escape', run: leaveEditor }])),
         Prec.high(keymap.of([{ key: 'Enter', run: exitEmptyQuote }])),
         markdown(),
         history(),
@@ -690,6 +705,7 @@ export function Editor({ note }: { note: Note }) {
         keymap.of([
           ...completionKeymap,
           { key: 'Enter', run: closeCodeFence },
+          { key: 'Tab', run: changeListIndent, shift: (view) => changeListIndent(view, true) },
           { key: 'Home', run: moveToLineStart, shift: selectLineStart, preventDefault: true },
           { key: 'End', run: cursorLineEnd, shift: selectLineEnd, preventDefault: true },
           { key: 'ArrowUp', run: moveSourceLine(-1), shift: moveSourceLine(-1, true) },
