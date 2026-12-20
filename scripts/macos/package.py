@@ -60,7 +60,7 @@ def finalize_disk_image(image):
 def package(target, output, version, minimum):
     release = project / "target" / target / "release"
     architecture = {"aarch64-apple-darwin": "aarch64", "x86_64-apple-darwin": "x64"}[target]
-    filename = f"{name}_{version}_{architecture}.dmg"
+    filename = f"{name}-{version}-{architecture}.dmg"
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output) as directory:
         app = Path(directory) / f"{name}.app"

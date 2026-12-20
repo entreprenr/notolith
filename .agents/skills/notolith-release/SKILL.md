@@ -7,17 +7,17 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 
 ## GitHub Actions
 
-- The Desktop workflow is paused on GitHub. Leave it disabled until the user requests reactivation. When enabled, it verifies pull requests, pushes to `main` or `master`, and pushes of `v*` tags. Keep manual runs available through `workflow_dispatch`.
-- Notolith uses Git’s SHA-256 object format. Use `actions/checkout@v7` in both `verify` and `draft` so runners detect the format and initialize Git correctly. With v4, fetching a 64-character commit ID failed with `couldn’t find remote ref`.
+- The Desktop workflow verifies pull requests, pushes to `main` or `master`, and pushes of `v*` tags. Keep manual runs available through `workflow_dispatch`.
+- Notolith uses Git’s SHA-256 object format. Use `actions/checkout@v7` in `verify`, `package` and `draft` so runners detect the format and initialize Git correctly. With v4, fetching a 64-character commit ID failed with `couldn’t find remote ref`.
 - For verification alone, select **Actions → Desktop → Run workflow** and choose a branch. This runs `verify` on Ubuntu, Windows and macOS and skips `draft`.
-- A `v*` tag triggers verification. The `draft` job requires successful verification and a tag matching the Cargo version exactly, such as `v0.1.0` for `0.1.0`. A manual run targeting a version tag can also start the release job.
+- Use **Release all** or `scripts/release.sh` on clean, pushed main for authorized publication. It rejects existing releases and tags, pushes a version tag, waits for Desktop and publishes the verified draft. A standalone `v*` tag triggers verification and parallel native packaging without publication. The `draft` job requires successful verification and a tag matching the Cargo version exactly, such as `v1.0.0` for `1.0.0`. A manual run targeting a version tag can also start the release job.
 
 ## Local installer builds on Linux
 
 - From x64 Linux use **Build Windows Installer**, **Build macOS Installer** or **Build all**. The corresponding commands are `scripts/installers.sh windows`, `macos` and `all`. Check prerequisites in [development.md](../../../docs/development.md#cross-build-from-linux). Outputs are in `src-tauri/target/release/bundle/{nsis,dmg,appimage}`. Keep the combined build on `scripts/appimage.sh build` to avoid installing anything.
 - Inspect each installer. The installers keep license notices and omit Codex, the Code Mode host, ant and the Vibe archive.
 - Local Windows builds use MinGW. Check `WebView2Loader.dll` beside `notolith.exe`. Preserve the NSIS product, publisher and current-user scope across the local and native MSVC builds. Test upgrading from an earlier version in a custom install folder and verify the library and settings survive.
-- Local DMGs use generated framework declarations, Zig Darwin headers, ad-hoc signing and dmg-packer. Keep the SDK inputs and supplemental imports in `scripts/macos/` in sync with Rust dependencies. Recheck the data fork checksum correction when updating the packer. Test both images with 7-Zip and verify the Applications link, executable modes, architecture and Info.plist. On each Mac, mount with hdiutil and test the installed app. Use native signing and notarization for release.
+- Local DMGs use generated framework declarations, Zig Darwin headers, ad-hoc signing and dmg-packer. Keep the SDK inputs and supplemental imports in `scripts/macos/` in sync with Rust dependencies. Recheck the data fork checksum correction when updating the packer. Test both images with 7-Zip and verify the Applications link, executable modes, architecture and Info.plist. On each Mac, mount with hdiutil and test the installed app. Windows releases are unsigned and macOS releases are ad-hoc signed without notarization. Keep installation warnings current. All updates require version-bound signatures verified against the public key in tauri.conf.json.
 
 ## On-demand cloud clients
 
@@ -42,5 +42,5 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 
 1. Run the checks in `docs/development.md`. Verify the Linux AppImage, Windows installer and macOS DMG on their target systems.
 2. For a draft release, inspect latest.json. Check each platform and architecture, version-specific HTTPS URL and signature against the corresponding uploaded package. Keep private signing material in release secrets.
-3. Test an upgrade from the preceding stable release with a disposable library. Cover offline checks, a bad signature, disabled updates, deferral, pending edits and relaunch. Confirm the installed version and restored library state.
+3. Test an upgrade from the preceding stable release when available with a disposable library. Cover offline checks, a bad signature, disabled updates, deferral, pending edits and relaunch. Confirm the installed version and restored library state.
 4. Report which checks ran and what remains. Treat publication as a separate external action requiring authorization.

@@ -49,6 +49,7 @@ build_windows() {
     build_target "$windows_target" nsis
     local filename="Notolith_${version}_x64-setup.exe"
     local installer="src-tauri/target/$windows_target/release/bundle/nsis/$filename"
+    filename=${filename//_/-}
     test -s "$installer"
     mkdir -p "$output/nsis"
     mv -T -- "$installer" "$output/nsis/$filename"

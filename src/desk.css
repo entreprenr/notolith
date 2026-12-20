@@ -74,6 +74,7 @@ aside .line > svg {
   left: 10px;
 }
 aside .line select {
+  height: 41px;
   display: block;
   appearance: none;
   outline: none;

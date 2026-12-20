@@ -167,11 +167,11 @@ After [setting up the checkout](#set-up-a-checkout), run `pnpm tauri build` on t
 
 On x64 Linux, use IntelliJ IDEA’s Shell Script configurations or run [installers.sh](../scripts/installers.sh) from the repository root. All paths below are relative to `src-tauri/target/release/bundle/`. These actions only generate files. They leave the installed app and GitHub releases untouched.
 
-| Run configuration | Command | Output for version 0.1.0 |
+| Run configuration | Command | Output for version 1.0.0 |
 | --- | --- | --- |
-| **Build Windows Installer** | `./scripts/installers.sh windows` | `nsis/Notolith_0.1.0_x64-setup.exe` |
-| **Build macOS Installer** | `./scripts/installers.sh macos` | Apple Silicon `dmg/Notolith_0.1.0_aarch64.dmg` and Intel `dmg/Notolith_0.1.0_x64.dmg` |
-| **Build all** | `./scripts/installers.sh all` | Both rows above plus `appimage/Notolith-0.1.AppImage` |
+| **Build Windows Installer** | `./scripts/installers.sh windows` | `nsis/Notolith-1.0.0-x64-setup.exe` |
+| **Build macOS Installer** | `./scripts/installers.sh macos` | Apple Silicon `dmg/Notolith-1.0.0-aarch64.dmg` and Intel `dmg/Notolith-1.0.0-x64.dmg` |
+| **Build all** | `./scripts/installers.sh all` | Both rows above plus `appimage/Notolith-1.0.0-x64.AppImage` |
 
 Start with the [checkout prerequisites](#set-up-a-checkout), Rust managed by rustup, Python 3.11+. For Windows add MinGW-w64 and NSIS 3. For macOS add Clang, LLVM, LLD, curl, zstd and Go 1.25+ (or install [dmg-packer](https://pkg.go.dev/github.com/jetbrains/go-dmg-packer) v0.1.0 on PATH). For example, on Ubuntu 26.04 install the extra tools for both builds with
 
@@ -183,7 +183,7 @@ The first run adds the selected Rust targets and installs locked dependencies wi
 
 Windows uses a per-user NSIS installer. Close the app, run a newer installer from the same account and follow the upgrade prompts. The installer detects the installed version and reuses its folder. Keep the product name, publisher, identifier and [install mode](../src-tauri/tauri.windows.conf.json) stable across versions. Test a real upgrade on Windows with a disposable library, including a custom install path, settings and shortcut checks.
 
-Local Windows installers are unsigned. The macOS apps are ad-hoc signed and lack notarization. Use the [native release workflow](#versioning-and-releases) for signed distribution and automatic updates. On Linux, `7z t` and `7z l -slt` can check the archives and list their contents. Before publishing, test installation and launch on each target system.
+Local Windows installers are unsigned. The macOS apps are ad-hoc signed and lack notarization. Use the [native release workflow](#versioning-and-releases) for distribution with signed updates. On Linux, `7z t` and `7z l -slt` can check the archives and list their contents. Before publishing, test installation and launch on each target system.
 
 ### Linux AppImage workflow
 
@@ -200,7 +200,7 @@ The script checks dependencies and runs Cargo with incremental release compilati
 
 Check that the AppImage contains no provider binaries or Vibe archive. Use an isolated cache and exercise a real library read with the downloaded Code Mode host and no system Codex on `PATH`.
 
-Launch the installed file once. For example, version `0.1.0` installs as `~/Applications/Notolith/Notolith-0.1.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
+Launch the installed file once. For example, version `1.0.0` installs as `~/Applications/Notolith/Notolith-1.0.0-x64.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
 
 - `applications/com.entreprenr.notolith.desktop` for the executable path and `StartupWMClass=Notolith`
 - `icons/hicolor/128x128/apps/com.entreprenr.notolith.png` for the icon referenced by the launcher
@@ -209,22 +209,16 @@ A newer version refreshes the entry. Launching the same version from a different
 
 ## Versioning and releases
 
-Edit only `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml). Build once without `--locked` to refresh [Cargo.lock](../src-tauri/Cargo.lock) and commit both changes. Use three components for Cargo and the matching tag, such as `0.1.0` and `v0.1.0`. The AppImage script omits a zero patch component for plain versions, so `0.1.1` keeps all three parts.
+Edit only `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml). Build once without `--locked` to refresh [Cargo.lock](../src-tauri/Cargo.lock) and commit both changes. Use a stable three-component version such as `1.0.0`. All build configurations retain the patch number and architecture.
 
-The [Desktop workflow](../.github/workflows/desktop.yml) is configured for pull requests, pushes to `main` or `master`, `v*` tags and manual dispatch. The project records it as paused. Check **Actions → Desktop** for the live state. **Enable workflow** resumes automation if disabled. Choose **Run workflow** on a branch for verification alone. Both jobs use `actions/checkout@v7` for this repository’s SHA-256 Git object format and 64-character commit IDs.
+The [Desktop workflow](../.github/workflows/desktop.yml) verifies pull requests, main and master pushes, manual branch runs and version tags on Ubuntu, Windows and macOS. Keep checkout v7 for SHA-256 repositories.
 
-1. **Verify** runs the checks above on Ubuntu 24.04, Windows and macOS. A version tag can start **draft** only after verification succeeds. A manual run targeting a tag can also enter that job.
-2. **Draft** uses the `release` environment and [tauri-action](https://github.com/tauri-apps/tauri-action). Protect that environment. The job checks the exact tag and public key, injects the updater configuration and builds Linux x64, Windows x64, macOS Apple Silicon and macOS Intel sequentially. Tagged verification also runs the local client tests. The Linux draft step runs [client-assets.mjs](../scripts/client-assets.mjs) for all supported platforms and attaches the verified original archives separately. If an upstream link fails, the script tries the most recent published Notolith release with the same filename and pinned checksum.
-3. Before publishing the draft, test the AppImage, signed NSIS installer and notarized DMGs on their target systems. Check that each client filename matches the last segment of its URL in `clients.json` and retain the assets for older versions. Inspect `latest.json` for the matching version, platform and architecture entries, version-specific HTTPS URLs and signatures against the uploaded packages.
-4. Test an upgrade from the preceding stable build with a disposable library. Cover offline checks, invalid signatures, automatic checks disabled, deferral, pending edits and restored state after relaunch. Publishing the draft is a separate step.
+1. Commit and push to main. Check **Actions → Desktop**. Use IntelliJ **Release all** or `scripts/release.sh` with authenticated Git and GitHub CLI. It requires a clean checkout matching GitHub main, rejects existing drafts, releases and remote tags, and pushes the matching `vX.Y.Z` tag.
+2. A tag triggers native client tests and four parallel package builds. The Windows installer is unsigned. macOS packages are ad-hoc signed without notarization. See [installation warnings](../README.md#install).
+3. After verification and packaging succeed, the tag-only `release` environment signs the AppImage, NSIS installer and both Mac app archives using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep an offline backup. The matching public key in tauri.conf.json must remain compatible with installed versions.
+4. The workflow verifies each signature and signed version, writes latest.json, checks the pinned cloud client archives and creates a draft with [release notes](release-notes.md). **Release all** waits for success and publishes that draft as latest. Pushing just the tag leaves the release in draft for manual review. On interruption, inspect the tag, workflow and draft before resuming manually. Never replace a published version.
 
-| Purpose | Release environment configuration |
-| --- | --- |
-| Tauri updater | Variable `TAURI_UPDATER_PUBLIC_KEY` and secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` |
-| Windows signing | Secrets `WINDOWS_PFX` (base64) and `WINDOWS_PFX_PASSWORD` |
-| Apple signing and notarization | Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` |
-
-Keep private signing material outside the repository. The updater uses the latest GitHub release’s `latest.json` and version links use the `vX.Y.Z` tag convention.
+Check the public latest.json and downloads after publication. Test upgrades with disposable libraries, including disabled checks, invalid signatures, deferred installation, unsaved edits and restart.
 
 ## Licensing and credits
 

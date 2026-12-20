@@ -241,7 +241,7 @@ Language, shortcut overrides, page zoom, automatic updates, AI connections, the 
 
 Themes, appearance, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts are library-specific and stored on this device. New libraries start in Modern light mode with AI disabled. Changing the library selector in a settings panel lets you edit another library’s preferences without switching the desk.
 
-In packaged builds, automatic checks default to on at startup and every 24 hours. **Settings → General → App updates → Check for updates** starts a manual check even when automatic checks are off. A successful check records the version and time and links to its GitHub release. An available update downloads before the prompt. **Later** defers installation. **Install and restart** flushes edits, installs and relaunches. A failed check can be retried. Local builds lack the release verification key by default.
+In packaged builds, automatic checks default to on at startup and every 24 hours. **Settings → General → App updates → Check for updates** starts a manual check even when automatic checks are off. A successful check records the version and time and links to its GitHub release. An available update downloads before the prompt. **Later** defers installation. **Install and restart** flushes edits, installs and relaunches. A failed check can be retried. Repeated checks reuse an already downloaded version. The updater verifies the package signature and version against the public key bundled with Notolith.
 
 ## Ask your library
 

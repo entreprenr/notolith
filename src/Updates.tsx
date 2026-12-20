@@ -19,31 +19,44 @@ const set = useUpdates.setState
 async function checkRelease(automatic = false) {
   if (useUpdates.getState().busy || (automatic && !state().general.automatic) || !native) return
   set({ busy: true, status: 'Checking for updates…' })
+  let update: Update | null = null
   try {
-    const update = await check({ timeout: 20000 })
+    update = await check({ timeout: 20000 })
     const version = update?.version ?? state().version
     const latest = { version, tag: 'v' + version, time: Date.now() }
     settings.value.release = latest
     settings.changed(notice)
-    set({ latest, status: update ? 'Downloading update…' : 'Up to date' })
-    if (!update || (automatic && !state().general.automatic)) return
+    const { ready } = useUpdates.getState()
+    set({ latest })
+    if (ready && ready.version !== update?.version) {
+      set({ ready: null })
+      await ready.close()
+    }
+    if (!update) return set({ status: 'Up to date' })
+    if (ready?.version === update.version) return set({ status: 'Update ready' })
+    if (automatic && !state().general.automatic) return set({ status: '' })
+    set({ status: 'Downloading update…' })
     let received = 0
-    await update.download((event) => {
-      if (event.event === 'Progress') {
-        received += event.data.chunkLength
-        set({ status: Math.round(received / 1024) + ' KB' })
-      }
-    })
+    await update.download(
+      (event) => {
+        if (event.event === 'Progress') {
+          received += event.data.chunkLength
+          set({ status: Math.round(received / 1024) + ' KB' })
+        }
+      },
+      { timeout: 900000 },
+    )
     set({ ready: update, status: 'Update ready', deferred: automatic && !state().general.automatic })
-  } catch (error) {
+  } catch {
     set({ status: 'Update check failed. Retry.' })
   } finally {
+    if (update && update !== useUpdates.getState().ready) await update.close().catch(() => {})
     set({ busy: false })
   }
 }
 export function scheduleUpdates() {
   set({ latest: settings.value.release })
-  if (!native || import.meta.env.DEV) return
+  if (!native || (import.meta.env.DEV && import.meta.env.MODE !== 'testdesk')) return
   void checkRelease(true)
   setInterval(() => void checkRelease(true), 86400000)
 }
@@ -58,6 +71,8 @@ async function install() {
       return
     }
     await ready.install()
+    set({ ready: null, status: '' })
+    await ready.close().catch(() => {})
     await relaunch()
   } catch {
     set({ status: 'Update check failed. Retry.' })

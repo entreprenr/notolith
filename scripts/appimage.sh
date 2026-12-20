@@ -11,11 +11,7 @@ if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
     exit 1
 fi
 
-display_version=$version
-if [[ $version =~ ^[0-9]+\.[0-9]+\.0$ ]]; then
-    display_version=${version%.0}
-fi
-filename="Notolith-$display_version.AppImage"
+filename="Notolith-${version}-x64.AppImage"
 output="$PWD/src-tauri/target/release/bundle/appimage"
 cache="$PWD/src-tauri/target/appimage-cache"
 

@@ -44,24 +44,24 @@ jobs:
           node scripts/client-assets.mjs src-tauri/target/client-assets native
           cargo test --locked --manifest-path src-tauri/Cargo.toml assistant:: -- --ignored --skip upstream_downloads
 
-  draft:
-    needs: verify
+  package:
     if: startsWith(github.ref, 'refs/tags/v')
-    environment: release
-    permissions:
-      contents: write
     strategy:
-      max-parallel: 1
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
+            bundles: appimage
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            bundles: nsis
           - os: macos-latest
             target: aarch64-apple-darwin
+            bundles: app,dmg
           - os: macos-latest
             target: x86_64-apple-darwin
+            bundles: app,dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -77,72 +77,54 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: pnpm install --frozen-lockfile
-      - name: Import Windows signing certificate
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          PFX: ${{ secrets.WINDOWS_PFX }}
-          PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
-        run: |
-          $path = Join-Path $env:RUNNER_TEMP signing.pfx
-          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX))
-          $password = ConvertTo-SecureString $env:PASSWORD -AsPlainText -Force
-          $certificate = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $password
-          "CERTIFICATE_THUMBPRINT=$($certificate.Thumbprint)" | Out-File $env:GITHUB_ENV -Append
-      - name: Check version and configure signed artifacts
+      - name: Build native packages
         shell: bash
-        env:
-          PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            filename=$(bash scripts/appimage.sh name)
-            echo "APPIMAGE_PATTERN=${filename%.AppImage}[ext]" >> "$GITHUB_ENV"
-          fi
-          node --input-type=module <<'JS'
-          import fs from 'node:fs'
-          import {execFileSync} from 'node:child_process'
-          const env = process.env
-          const path = 'src-tauri/tauri.conf.json'
-          const config = JSON.parse(fs.readFileSync(path))
-          const metadata = execFileSync('cargo', ['metadata', '--manifest-path', 'src-tauri/Cargo.toml', '--format-version', '1', '--no-deps'])
-          config.version = JSON.parse(metadata).packages.find(pkg => pkg.name === 'notolith').version
-          if (env.GITHUB_REF_NAME !== 'v' + config.version || !env.PUBLIC_KEY) throw Error('Check version and updater key')
-          config.plugins.updater.pubkey = env.PUBLIC_KEY
-          config.bundle.createUpdaterArtifacts = true
-          if (env.RUNNER_OS === 'Windows') {
-            if (!env.CERTIFICATE_THUMBPRINT) throw Error('Missing certificate')
-            config.bundle.windows = {certificateThumbprint:env.CERTIFICATE_THUMBPRINT, digestAlgorithm:'sha256', timestampUrl:'http://timestamp.digicert.com'}
-          }
-          if (env.RUNNER_OS === 'macOS' && !(env.APPLE_ID && env.APPLE_SIGNING_IDENTITY)) throw Error('Missing Apple identity')
-          fs.writeFileSync(path,JSON.stringify(config))
-          JS
-      - uses: tauri-apps/tauri-action@v1
+          version=$(cargo metadata --no-deps --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | node -p 'JSON.parse(require("fs").readFileSync(0)).packages[0].version')
+          test "$GITHUB_REF_NAME" = "v$version"
+          if [[ $RUNNER_OS == macOS ]]; then export APPLE_SIGNING_IDENTITY="-"; fi
+          pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
+          bash scripts/stage-release.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.target }}
+          path: packages/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  draft:
+    needs: [verify, package]
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: packages
+      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - run: pnpm install --frozen-lockfile
+      - name: Sign updater packages
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        with:
-          tagName: v__VERSION__
-          releaseName: Notolith __VERSION__
-          releaseDraft: true
-          releaseAssetNamePattern: ${{ env.APPIMAGE_PATTERN }}
-          prerelease: false
-          uploadUpdaterJson: true
-          args: --target ${{ matrix.target }}
-      - name: Attach verified fallback archives to the draft
-        if: runner.os == 'Linux'
+        run: |
+          for package in packages/*.AppImage packages/*.exe packages/*.app.tar.gz; do
+            pnpm tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$package"
+          done
+      - run: python3 scripts/updater-manifest.py
+      - run: node scripts/client-assets.mjs clients
+      - name: Create verified draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          assets="$RUNNER_TEMP/client-assets"
-          node scripts/client-assets.mjs "$assets"
-          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
-          gh release upload "$GITHUB_REF_NAME" "$assets"/* --clobber
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Notolith ${GITHUB_REF_NAME#v}" \
+            --notes-file docs/release-notes.md packages/* clients/*

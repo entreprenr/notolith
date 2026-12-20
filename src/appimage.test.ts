@@ -74,12 +74,12 @@ linuxTest('copies only the requested version and makes it executable', ({ onTest
   const { project, build, destination, manifest, run } = appImageProject()
   onTestFinished(() => rmSync(project, { recursive: true, force: true }))
   for (const [version, expected] of [
-    ['0.1.0', '0.1'],
+    ['1.0.0', '1.0.0'],
     ['0.1.1', '0.1.1'],
     ['0.2.0-rc.1', '0.2.0-rc.1'],
   ]) {
     writeFileSync(manifest, `[package]\nversion = "${version}"\n`)
-    const filename = `Notolith-${expected}.AppImage`
+    const filename = `Notolith-${expected}-x64.AppImage`
     expect(run('name')).toBe(filename)
     expect(() => run('copy')).toThrow('Build ' + filename + ' first')
     writeFileSync(join(build, filename), version)
@@ -87,7 +87,7 @@ linuxTest('copies only the requested version and makes it executable', ({ onTest
     expect(readFileSync(join(destination, filename), 'utf8')).toBe(version)
     expect(statSync(join(destination, filename)).mode & 0o100).toBeTruthy()
   }
-  expect(readFileSync(join(destination, 'Notolith-0.1.AppImage'), 'utf8')).toBe('0.1.0')
+  expect(readFileSync(join(destination, 'Notolith-1.0.0-x64.AppImage'), 'utf8')).toBe('1.0.0')
 })
 
 linuxTest(
@@ -96,7 +96,7 @@ linuxTest(
     const { project, build, destination, run } = appImageProject()
     onTestFinished(() => rmSync(project, { recursive: true, force: true }))
     const pnpm = mockBuild(project)
-    const filename = 'Notolith-0.1.AppImage'
+    const filename = 'Notolith-0.1.0-x64.AppImage'
     writeFileSync(join(build, filename), 'stale')
     run('install')
     expect(readFileSync(join(destination, filename), 'utf8').trim()).toBe('fresh')

@@ -116,13 +116,13 @@ linuxTest.each(actions)('%s builds only the selected packages', (_name, mode) =>
     )
     const expected: string[] = []
     if (mode === 'all') expected.push('linux.AppImage')
-    if (mode !== 'macos') expected.push('nsis/Notolith_1.2.3_x64-setup.exe')
+    if (mode !== 'macos') expected.push('nsis/Notolith-1.2.3-x64-setup.exe')
     if (mode !== 'windows') {
       for (const [suffix, cpu] of [
         ['aarch64', 'aarch64'],
         ['x64', 'x86_64'],
       ]) {
-        const path = `dmg/Notolith_1.2.3_${suffix}.dmg`
+        const path = `dmg/Notolith-1.2.3-${suffix}.dmg`
         expected.push(path)
         const image = readFileSync(join(output, path))
         const data = image.subarray(0, -512)
@@ -141,7 +141,7 @@ linuxTest('an invalid disk image cannot replace a good build', ({ onTestFinished
   onTestFinished(() => rmSync(project, { recursive: true, force: true }))
   const folder = join(output, 'dmg')
   mkdirSync(folder)
-  const previous = join(folder, 'Notolith_1.2.3_aarch64.dmg')
+  const previous = join(folder, 'Notolith-1.2.3-aarch64.dmg')
   writeFileSync(previous, 'previous')
   writeFileSync(join(tools, 'dmg-packer'), '#!/bin/bash\necho damaged > "$6"\n')
   expect(() => run('macos')).toThrow()

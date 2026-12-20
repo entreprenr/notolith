@@ -166,8 +166,8 @@ fn visit(
             .into_string()
             .map_err(|_| invalid("Invalid UTF-8 filename"))?;
         let relative = format!("{prefix}{name}");
-        let metadata = entry.metadata()?;
         let path = entry.path();
+        let metadata = path.symlink_metadata()?;
         digest.update(name.as_bytes());
         digest.update(format!("{:?} {:?}", metadata.len(), metadata.modified()).as_bytes());
         if metadata.is_dir() && !metadata.is_symlink() {

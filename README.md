@@ -11,11 +11,13 @@ Notolith is a desktop Markdown editor for local folders.
 
 Choose a package from [GitHub Releases](https://github.com/entreprenr/notolith/releases). If your platform has no published package yet, [build from source](docs/development.md#build-a-desktop-package).
 
-- **Windows x64** — Run the `.exe` installer. To upgrade, close Notolith and run the newer installer under the same Windows account.
-- **macOS** — Open the `.dmg` for Apple Silicon or Intel and drag Notolith into Applications.
+- **Windows x64** — Run the unsigned `-setup.exe` installer. SmartScreen may warn about the unknown publisher.
+- **macOS** — Open the `aarch64.dmg` for Apple Silicon or `x64.dmg` for Intel and drag Notolith into Applications. These ad-hoc signed builds lack notarization. If Gatekeeper blocks a trusted download, use **System Settings → Privacy & Security → Open Anyway**.
 - **Linux x64** — Move the `.AppImage` to a permanent folder, allow execution in its file properties and launch it once to register the desktop shortcut.
 
-Open **Settings → Libraries → Add library** and choose a folder of Markdown files. Start with a copy and keep backups. This development build edits, moves and deletes real files, including in synced folders. Notolith [retries failed saves and checks for interrupted saves at startup](docs/behavior.md#autosave-and-conflicts).
+Only proceed with downloads you trust. [App updates](docs/behavior.md#settings-and-updates) are signed separately. Check manually in **Settings → General → App updates**.
+
+Open **Settings → Libraries → Add library** and choose a folder of Markdown files. Start with a copy and keep backups. Notolith edits, moves and deletes real files, including in synced folders. Notolith [retries failed saves and checks for interrupted saves at startup](docs/behavior.md#autosave-and-conflicts).
 
 ## Develop
 

@@ -124,7 +124,25 @@ test.beforeEach(async ({ page }) => {
           listeners[parameters.event] = parameters.handler
           return 1
         case 'plugin:app|version':
-          return 'test'
+          return '1.0.0'
+        case 'plugin:updater|check':
+          sessionStorage.setItem('checked', 'yes')
+          if (sessionStorage.getItem('offline')) throw Error('Offline')
+          if (!sessionStorage.getItem('available')) return null
+          return { rid: 42, currentVersion: '1.0.0', version: '1.0.1' }
+        case 'plugin:updater|download':
+          if (sessionStorage.getItem('badSignature')) throw Error('Invalid signature')
+          sessionStorage.setItem('downloads', String(Number(sessionStorage.getItem('downloads')) + 1))
+          return 43
+        case 'plugin:resources|close':
+          return
+        case 'plugin:updater|install':
+          if (parameters.updateRid !== 42 || parameters.bytesRid !== 43) throw Error('Wrong update')
+          sessionStorage.setItem('installed', 'yes')
+          return
+        case 'plugin:process|restart':
+          sessionStorage.setItem('restarted', sessionStorage.getItem('installed') ?? 'no')
+          return
         case 'plugin:window|is_maximized':
         case 'plugin:window|is_fullscreen':
           return false
@@ -1156,6 +1174,57 @@ async function expectSingleSection(group: Locator) {
     await expect(row).toHaveCSS('border-bottom-width', '0px')
   }
 }
+
+test('automatic updates download once and Later keeps installation available in Settings', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('available', 'yes')
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Later', exact: true }).click()
+  await pressShortcut(page, 'settings')
+  const updates = page.getByRole('group', { name: 'App updates' })
+  await updates.getByRole('button', { name: 'Check for updates' }).click()
+  await expect(updates.getByRole('status')).toHaveText('Update ready')
+  expect(await page.evaluate(() => sessionStorage.getItem('downloads'))).toBe('1')
+  await updates.getByRole('button', { name: 'Install and restart' }).click()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('restarted'))).toBe('yes')
+})
+
+test('manual updates work with automation off and reject failed downloads', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativeWindow', 'yes')
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.general.automatic = false
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+  })
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await pressShortcut(page, 'settings')
+  const updates = page.getByRole('group', { name: 'App updates' })
+  await expect(updates.getByRole('checkbox')).not.toBeChecked()
+  expect(await page.evaluate(() => sessionStorage.getItem('checked'))).toBeNull()
+  const check = updates.getByRole('button', { name: 'Check for updates' })
+  await page.evaluate(() => sessionStorage.setItem('offline', 'yes'))
+  await check.click()
+  await expect(updates.getByRole('status')).toHaveText('Update check failed. Retry.')
+  await page.evaluate(() => sessionStorage.removeItem('offline'))
+  await check.click()
+  await expect(updates.getByRole('status')).toHaveText('Up to date')
+  await page.evaluate(() => {
+    sessionStorage.setItem('available', 'yes')
+    sessionStorage.setItem('badSignature', 'yes')
+  })
+  await check.click()
+  await expect(updates.getByRole('status')).toHaveText('Update check failed. Retry.')
+  await expect(updates.getByRole('button', { name: 'Install and restart' })).toHaveCount(0)
+  await page.evaluate(() => sessionStorage.removeItem('badSignature'))
+  await check.click()
+  await updates.getByRole('button', { name: 'Install and restart' }).click()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('restarted'))).toBe('yes')
+})
 
 test('Settings lets readers select version numbers', async ({ page }) => {
   await page.evaluate(() => {
