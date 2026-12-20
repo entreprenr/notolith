@@ -20,11 +20,7 @@ git clone https://github.com/entreprenr/notolith.git
 cd notolith
 ```
 
-Install JavaScript dependencies **before Cargo tests or builds**. [build.rs](../src-tauri/build.rs) reads the locked `@openai/codex` package even when AI is disabled. Keep optional dependencies enabled so the platform binaries are available. The pnpm configuration includes x64 alongside the host CPU for Intel macOS builds on Apple Silicon.
-
-The first Cargo build for a target downloads the official [Vibe App Server release](https://github.com/mistralai/mistral-vibe/releases/tag/v3.2.7) from GitHub. [stage-vibe.mjs](../scripts/stage-vibe.mjs) checks its SHA-256 digest and reuses a matching `src-tauri/target/sidecars/vibe.zip`. For offline builds, prepopulate that path with the matching archive. Keep the ZIP intact, including its bundled notices, Python runtime and libraries. The packaged application needs no runtime download.
-
-[stage-ant.mjs](../scripts/stage-ant.mjs) also fetches the target-specific [Anthropic CLI 2.22.0](https://github.com/anthropics/anthropic-cli/releases/tag/v2.22.0). For offline builds, save the matching release archive as `src-tauri/target/sidecars/ant.tar.gz` on Linux or `ant.zip` on macOS and Windows. [stage-archive.mjs](../scripts/stage-archive.mjs) checks the digest before extraction. Native builds use the system `tar` (BSD tar for ZIP files). Cross-compiling a ZIP target on Linux requires `unzip`.
+Ordinary builds and offline tests do not fetch cloud clients. The desktop downloads each client on first connection. Keep the platform URLs and digests in [clients.json](../src-tauri/clients.json) in sync with the official npm Codex platform packages and the GitHub releases for [Vibe](https://github.com/mistralai/mistral-vibe/releases) and [ant](https://github.com/anthropics/anthropic-cli/releases).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -78,7 +74,7 @@ pnpm tauri build --debug --no-bundle
 | `pnpm test` | Vitest tests under `src/` for note, path, link and replacement logic, settings, library tools, module names and packaging. The Linux installer fixtures use Python 3.11 or newer. |
 | `pnpm e2e` | Playwright drives Chromium with a simulated Tauri IPC bridge, two default in-memory libraries, sample attachments and mock assistant responses. Session storage simulates native JSON files across reloads. |
 | `pnpm build` | TypeScript checks source, tests and root configuration with strict and unused-symbol checks. Vite then builds `dist/`. |
-| `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, bundled Codex, Vibe startup, a loopback Mistral API, Anthropic CLI sign-in, loopback Claude and Ollama APIs and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
+| `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, client installation and fallback, loopback provider APIs and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
 | `pnpm tauri build --debug --no-bundle` | Compiles an unbundled desktop executable under `src-tauri/target/debug/` with built frontend assets |
 
 Run a narrower set while iterating. The following examples use test name or file filters.
@@ -105,11 +101,19 @@ Playwright simulates the native boundary. Check these flows in a desktop build o
 
 ### Test assistant integrations
 
-Test each cloud provider with a disposable account and keyring. Select Mistral as default and override one library with Codex. Verify sign-in, cancellation, restart, source links, current-note scope and sign-out. Switch providers during a pending request. Check that the draft survives and previous exchanges stay with their original provider. For Mistral, check that a fresh cache extracts Vibe, the browser opens `auth.mistral.ai`, and a real chat can read a disposable note. Vibe sign-in and sign-out can affect an existing CLI login.
+For the optional native client tests, fetch the matching verified archives once. The second command runs with those local archives and disposable profiles. The final command separately exercises live HTTPS downloads into a temporary cache.
+
+```sh
+node scripts/client-assets.mjs src-tauri/target/client-assets native
+cargo test --locked --manifest-path src-tauri/Cargo.toml assistant:: -- --ignored --skip upstream_downloads
+cargo test --locked --manifest-path src-tauri/Cargo.toml upstream_downloads -- --ignored
+```
+
+Check first connection, cancellation and retry, then restart and upgrade with the same cache. Verify that a healthy client works without contacting its download host. Simulate a missing upstream asset and check the release fallback. Test each cloud provider with a disposable account and keyring. Select Mistral as default and override one library with Codex. Verify sign-in, cancellation, restart, source links, current-note scope and sign-out. Switch providers during a pending request. Check that the draft survives and previous exchanges stay with their original provider. For Mistral, check that a fresh cache extracts Vibe, the browser opens `auth.mistral.ai`, and a real chat can read a disposable note. Vibe sign-in and sign-out can affect an existing CLI login.
 
 Open AI integration with all three accounts and a local Ollama server connected. Verify that each model list loads once and that the selections survive a restart. The native Mistral tests use a local server to check the workspace headers on model discovery and the selected ID on every chat request. Cover retired models, text-only results and separate billing and permission failures without spending credits.
 
-The [Claude tests](../src-tauri/src/assistant/claude/tests.rs) run the bundled `ant` against local OAuth and Messages endpoints. They cover a wrong callback state, cancellation, renewal, restart, sign-out, model pagination, mixed tool results and billing errors. For a manual check, use a disposable Claude Console workspace. Verify that the browser opens `platform.claude.com`, sign-in survives a restart and signing out leaves a separately installed CLI untouched. Live chat can incur charges.
+The [Claude tests](../src-tauri/src/assistant/claude/tests.rs) run the downloaded `ant` against local OAuth and Messages endpoints. They cover a wrong callback state, cancellation, renewal, restart, sign-out, model pagination, mixed tool results and billing errors. For a manual check, use a disposable Claude Console workspace. Verify that the browser opens `platform.claude.com`, sign-in survives a restart and signing out leaves a separately installed CLI untouched. Live chat can incur charges.
 
 The [Ollama tests](../src-tauri/src/assistant/ollama/tests.rs) use a loopback server and need no model installation. For a manual check, leave the suggested address in **AI integration** and choose **Connect to Ollama**. Refresh the list after a download. Try a model with tools and one without. Check that changing the port, stopping the server or removing a model never causes a cloud request. Test a note with unsaved edits and verify current-note isolation.
 
@@ -139,8 +143,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 | Blank library picker in a browser | Launch `pnpm tauri dev` for native IPC. Use the Playwright fixture for simulated libraries. |
 | Vite or Playwright cannot start | Free port 1420. Vite uses a strict port and Playwright owns its test server. |
 | Cargo cannot stage ant | Check GitHub release access and the pinned target checksum. Verify that the system archive tool can extract the matching release. |
-| Cargo cannot stage Vibe | Check GitHub release access and the target digest in `scripts/stage-vibe.mjs`. Keep `target/sidecars/vibe.zip` relative to the resource directory in unbundled builds. |
-| Cargo cannot stage Codex | Rerun the frozen pnpm install with optional packages. Check the target CPU and both `codex` and `codex-code-mode-host` in `src-tauri/target/sidecars/`. Unbundled builds need both executables beside Notolith. |
+| AI client download fails | Check the target URL and digest in `src-tauri/clients.json` and the matching archive on the Notolith version tag. Local builds may not have a published fallback. Check available space and executable permissions under the cache directory. |
 | pnpm warns about `core-js` | Only `esbuild` is allowed to run install scripts. The project ignores the `core-js` funding script. For a stale warning after an upgrade, move `node_modules` aside and repeat the frozen install. |
 | Settings fail to load or save | Read the reported pathname. Close all instances, back up [local data](architecture.md#local-storage) and check JSON validity, permissions and concurrent edits. Retry after fixing the cause. |
 | A note is missing or autosave pauses | Check the registered root, extension, hidden ancestors, symlinks, UTF-8, YAML and file permissions. Compare disk contents with the saved base and draft before [resolving a conflict](behavior.md#autosave-and-conflicts). |
@@ -167,13 +170,13 @@ On x64 Linux, use IntelliJ IDEA’s Shell Script configurations or run [installe
 | **Build macOS Installer** | `./scripts/installers.sh macos` | Apple Silicon `dmg/Notolith_0.1.0_aarch64.dmg` and Intel `dmg/Notolith_0.1.0_x64.dmg` |
 | **Build all** | `./scripts/installers.sh all` | Both rows above plus `appimage/Notolith-0.1.AppImage` |
 
-Start with the [checkout prerequisites](#set-up-a-checkout), Rust managed by rustup, Python 3.11+ and `unzip`. For Windows add MinGW-w64 and NSIS 3. For macOS add Clang, LLVM, LLD, curl, zstd and Go 1.25+ (or install [dmg-packer](https://pkg.go.dev/github.com/jetbrains/go-dmg-packer) v0.1.0 on PATH). For example, on Ubuntu 26.04 install the extra tools for both builds with
+Start with the [checkout prerequisites](#set-up-a-checkout), Rust managed by rustup, Python 3.11+. For Windows add MinGW-w64 and NSIS 3. For macOS add Clang, LLVM, LLD, curl, zstd and Go 1.25+ (or install [dmg-packer](https://pkg.go.dev/github.com/jetbrains/go-dmg-packer) v0.1.0 on PATH). For example, on Ubuntu 26.04 install the extra tools for both builds with
 
 ```sh
-sudo apt-get install gcc-mingw-w64-x86-64 nsis unzip python3 clang llvm lld curl zstd golang-go
+sudo apt-get install gcc-mingw-w64-x86-64 nsis python3 clang llvm lld curl zstd golang-go
 ```
 
-The first run adds the selected Rust targets, installs locked platform dependencies with pnpm and downloads the corresponding assistant clients. Allow several GB of free space. The [macOS setup script](../scripts/macos/setup.sh) caches the generated [apple-sdk-gen](https://github.com/apple-cross-toolchain/apple-sdk-gen) linker definitions, Zig Darwin C headers and packaging tools under `.build-tools/macos/`. It verifies the downloaded archives. Set `SDKROOT` to an absolute path to use an existing compatible macOS sysroot. The local DMGs target macOS 12 or later to support the bundled Anthropic CLI.
+The first run adds the selected Rust targets and installs locked dependencies with pnpm. Allow several GB of free space. The [macOS setup script](../scripts/macos/setup.sh) caches the generated [apple-sdk-gen](https://github.com/apple-cross-toolchain/apple-sdk-gen) linker definitions, Zig Darwin C headers and packaging tools under `.build-tools/macos/`. It verifies the downloaded archives. Set `SDKROOT` to an absolute path to use an existing compatible macOS sysroot. The local DMGs target macOS 12 or later to support the Anthropic CLI.
 
 Windows uses a per-user NSIS installer. Close the app, run a newer installer from the same account and follow the upgrade prompts. The installer detects the installed version and reuses its folder. Keep the product name, publisher, identifier and [install mode](../src-tauri/tauri.windows.conf.json) stable across versions. Test a real upgrade on Windows with a disposable library, including a custom install path, settings and shortcut checks.
 
@@ -192,7 +195,7 @@ Use **Install AppImage** in IntelliJ IDEA or [scripts/appimage.sh](../scripts/ap
 
 The script checks dependencies and runs Cargo with incremental release compilation. TypeScript uses an incremental cache. Input and output fingerprints allow reuse of the frontend and image. Identical installations skip copying. Move `src-tauri/target/appimage-cache/` aside to force frontend and packaging work. When adding build inputs, review both fingerprint lists. The [Debian package lookup helper](../scripts/appimage-tools/dpkg-query) caches library ownership queries and delegates other requests to the system tool.
 
-The script verifies the packaged Codex binaries, Anthropic CLI and Vibe archive against the staged copies in `target/sidecars/`. When changing packaging, check all three executables under `Notolith.AppDir/usr/share/notolith/` and exercise a real library read with the bundled helper and no system Codex on `PATH`.
+Check that the AppImage contains no provider binaries or Vibe archive. Use an isolated cache and exercise a real library read with the downloaded Code Mode host and no system Codex on `PATH`.
 
 Launch the installed file once. For example, version `0.1.0` installs as `~/Applications/Notolith/Notolith-0.1.AppImage`. Check these two files under `XDG_DATA_HOME` (default `~/.local/share`).
 
@@ -208,8 +211,8 @@ Edit only `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml). Build on
 The [Desktop workflow](../.github/workflows/desktop.yml) is configured for pull requests, pushes to `main` or `master`, `v*` tags and manual dispatch. The project records it as paused. Check **Actions → Desktop** for the live state. **Enable workflow** resumes automation if disabled. Choose **Run workflow** on a branch for verification alone. Both jobs use `actions/checkout@v7` for this repository’s SHA-256 Git object format and 64-character commit IDs.
 
 1. **Verify** runs the checks above on Ubuntu 24.04, Windows and macOS. A version tag can start **draft** only after verification succeeds. A manual run targeting a tag can also enter that job.
-2. **Draft** uses the `release` environment and [tauri-action](https://github.com/tauri-apps/tauri-action). Protect that environment. The job checks the exact tag and public key, injects the updater configuration and builds Linux x64, Windows x64, macOS Apple Silicon and macOS Intel sequentially.
-3. Before publishing the draft, test the AppImage, signed NSIS installer and notarized DMGs on their target systems. Inspect `latest.json` for the matching version, platform and architecture entries, version-specific HTTPS URLs and signatures against the uploaded packages.
+2. **Draft** uses the `release` environment and [tauri-action](https://github.com/tauri-apps/tauri-action). Protect that environment. The job checks the exact tag and public key, injects the updater configuration and builds Linux x64, Windows x64, macOS Apple Silicon and macOS Intel sequentially. Tagged verification also runs the local client tests. The Linux draft step runs [client-assets.mjs](../scripts/client-assets.mjs) for all supported platforms and attaches the verified original archives separately. If an upstream link fails, the script tries the most recent published Notolith release with the same filename and pinned checksum.
+3. Before publishing the draft, test the AppImage, signed NSIS installer and notarized DMGs on their target systems. Check that each client filename matches the last segment of its URL in `clients.json` and retain the assets for older versions. Inspect `latest.json` for the matching version, platform and architecture entries, version-specific HTTPS URLs and signatures against the uploaded packages.
 4. Test an upgrade from the preceding stable build with a disposable library. Cover offline checks, invalid signatures, automatic checks disabled, deferral, pending edits and restored state after relaunch. Publishing the draft is a separate step.
 
 | Purpose | Release environment configuration |

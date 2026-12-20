@@ -66,6 +66,7 @@ type State = {
   ready: boolean
   finishRecovery?: () => void
   assistantAction: string
+  clientDownload?: { provider: Provider; megabytes: number }
   accounts: Record<Provider, string>
   accountIssues: Partial<Record<Provider, string>>
 }

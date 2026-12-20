@@ -3,7 +3,7 @@ mod messages;
 #[cfg(test)]
 mod tests;
 
-use super::{bundled_binary, ChatTools};
+use super::ChatTools;
 use crate::{storage, Result};
 use auth::Profile;
 use reqwest::{redirect::Policy, RequestBuilder, StatusCode, Url};
@@ -37,8 +37,8 @@ struct Model {
 }
 
 impl Client {
-    pub(super) fn bundled(app: &AppHandle) -> Result<Self> {
-        let profile = Profile::new(bundled_binary(app, "ant")?, storage(app)?.join("claude"))?;
+    pub(super) fn installed(app: &AppHandle, binary: std::path::PathBuf) -> Result<Self> {
+        let profile = Profile::new(binary, storage(app)?.join("claude"))?;
         Self::new(profile, "https://api.anthropic.com/v1/")
     }
 

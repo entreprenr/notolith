@@ -262,6 +262,9 @@ test.beforeEach(async ({ page }) => {
           return sessionStorage.getItem('revokeWarning')
         case 'connect_mcp':
         case 'provider':
+          if (action === 'login' && sessionStorage.getItem('download')) {
+            await parameters.tools.onmessage({ kind: 'clientDownload', megabytes: 42 })
+          }
           if (sessionStorage.getItem('pause') === (command === 'connect_mcp' ? 'connect' : action))
             return new Promise((resolve, reject) => {
               cancel = () => {
@@ -3529,6 +3532,23 @@ test('Codex can read an image in a library without Markdown files', async ({ pag
   await message.press('Enter')
   await expect(page.locator('.reply')).toContainText('Attachments/Sketch.png')
   expect(await page.evaluate(() => sessionStorage.getItem('image'))).toContain('data:image/png;base64,')
+})
+
+test('shows and cancels the selected client download before browser sign-in', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('pause', 'login')
+    sessionStorage.setItem('download', 'yes')
+  })
+  await page.locator('#settings').click()
+  await page.getByRole('tab', { name: 'AI integration' }).click()
+  const mistral = page.getByRole('group', { name: 'Mistral', exact: true })
+  const login = mistral.getByRole('button', { name: 'Sign in to Mistral' })
+  await login.click()
+  await expect(mistral.getByRole('status')).toContainText('Downloading AI client… 42 MB')
+  await expect(page.getByText('Complete sign-in in your browser.')).toHaveCount(0)
+  await mistral.getByRole('button', { name: 'Cancel' }).click()
+  await expect(login).toBeEnabled()
+  await expect(page.getByText('Downloading AI client…')).toHaveCount(0)
 })
 
 test('cancels browser sign-in and a pending question without losing the draft', async ({ page }) => {

@@ -233,7 +233,13 @@ In packaged builds, automatic checks default to on at startup and every 24 hours
 
 ## Ask your library
 
-Desktop packages include the clients for Codex, Mistral Cloud and Claude Console. These services need internet access, a browser and an unlocked system credential store. For local chat, run [Ollama](https://ollama.com/download) on this computer and download a chat model. The [local Ollama API](https://docs.ollama.com/api/authentication) needs no account or API key.
+The first time you sign in to Codex, Mistral Cloud or Claude Console, Notolith downloads only that provider’s client. You can follow the download in **Settings → AI integration** and cancel before the browser opens. Cloud services need internet access, a browser and an unlocked system credential store.
+
+Notolith checks the download against a built-in checksum. If the original download fails, it tries the same file from the matching Notolith release. If both fail, try signing in again or use **Retry** for a saved account. Notes and other providers stay available.
+
+Signing out and updating Notolith keep the cached clients. A new client version, damaged files or clearing the cache can trigger another download when Notolith restores a saved connection or next needs that client. When upgrading from an installer with built-in clients, saved accounts can trigger a first download at startup.
+
+For local chat, run [Ollama](https://ollama.com/download) on this computer and download a chat model. The [local Ollama API](https://docs.ollama.com/api/authentication) needs no account or API key.
 
 1. Open **Settings → AI integration**. Choose **Connect to Ollama** for local chat. For a cloud provider, choose **Sign in to ChatGPT**, **Sign in to Mistral** or **Sign in to Claude** and finish in your browser. All four providers can stay connected.
 2. Choose a **Default provider** for all libraries. Codex is the initial default. Each library can follow **Default** or select **Codex**, **Mistral**, **Claude** or **Ollama** explicitly. Turn on **Enable AI** for each library you want to use. Notolith never switches to a different provider when the selected one is unavailable.

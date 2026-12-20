@@ -93,9 +93,18 @@ async function request<T = string>(
   const token = generation
   const root = scoped ? state().root : ''
   const current = () => token === generation && eligible() && root === state().root
+  let pending = true
   const tools = new Channel<
-    ToolCall | { kind: 'mcpUnavailable'; url: string; message: string; reconnect: boolean }
+    | ToolCall
+    | { kind: 'clientDownload'; megabytes: number | null }
+    | { kind: 'mcpUnavailable'; url: string; message: string; reconnect: boolean }
   >(async (call) => {
+    if (!pending) return
+    if ('kind' in call && call.kind === 'clientDownload') {
+      const megabytes = call.megabytes
+      patch({ clientDownload: megabytes === null ? undefined : { provider, megabytes } })
+      return
+    }
     if (!library || !current()) return
     if ('kind' in call) {
       const server = state().prefs.servers.find((item) => item.url === call.url)
@@ -121,7 +130,8 @@ async function request<T = string>(
     }
     throw error
   } finally {
-    patch({ assistantAction: '' })
+    pending = false
+    patch({ assistantAction: '', clientDownload: undefined })
   }
 }
 export function startAssistant() {
@@ -160,7 +170,7 @@ async function restoreAccount(provider: Provider) {
     const account = await request(provider, 'account')
     updateAccount(provider, account)
   } catch (error) {
-    if (provider !== 'Codex') updateAccount(provider, '', String(error))
+    updateAccount(provider, '', String(error))
     notice(error)
   }
 }
@@ -391,7 +401,9 @@ function OllamaConnection() {
 }
 
 function Account({ provider }: { provider: Exclude<Provider, 'Ollama'> }) {
-  const { assistantAction, accounts, accountIssues } = useDesk()
+  const { assistantAction, accounts, accountIssues, clientDownload } = useDesk()
+  const downloading = clientDownload?.provider === provider
+  const canCancel = downloading || assistantAction === 'login:' + provider
   const { signIn, reconnect, billing } = providerSettings[provider]
   const connected = accounts[provider]
   const issue = accountIssues[provider]
@@ -417,18 +429,24 @@ function Account({ provider }: { provider: Exclude<Provider, 'Ollama'> }) {
             {provider}
           </strong>
           {connected && <div className="badge">{connected}</div>}
-          {signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>}
+          {downloading ? (
+            <p role="status">
+              {t('Downloading AI client…')} {clientDownload.megabytes} MB
+            </p>
+          ) : (
+            signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>
+          )}
         </div>
         <button
           className={connected ? 'secondary' : 'primary'}
-          disabled={!!assistantAction && !signingIn}
-          onClick={() => (signingIn ? permission() : void connect())}
+          disabled={!!assistantAction && !canCancel}
+          onClick={() => (canCancel ? permission() : void connect())}
         >
-          {t(signingIn ? 'Cancel' : connected ? 'Sign out' : signIn)}
+          {t(canCancel ? 'Cancel' : connected ? 'Sign out' : signIn)}
         </button>
       </div>
       {error && <div role="alert">{error}</div>}
-      {!error && issue && !signingIn && (
+      {!error && issue && !canCancel && (
         <div role="alert">
           {t(issue)}{' '}
           {issue !== reconnect && (
@@ -499,6 +517,9 @@ export function Integration() {
           ))}
         </Dropdown>
       </label>
+      <p className="subtext">
+        {t('First sign-in downloads the selected cloud client. Notolith keeps it across updates.')}
+      </p>
       {providers.map((provider) =>
         provider === 'Ollama' ? (
           <OllamaConnection key={provider} />

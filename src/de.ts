@@ -257,8 +257,7 @@ export const german: Record<string, string> = {
   'Sign in with Claude Console. Claude Free does not include API credits. API usage may incur charges.':
     'Melde dich über die Claude Console an. Claude Free enthält kein API-Guthaben. Die API-Nutzung kann Kosten verursachen.',
   'Asking Claude…': 'Claude wird gefragt…',
-  'Could not start the bundled Anthropic client':
-    'Der mitgelieferte Anthropic-Client konnte nicht gestartet werden',
+  'Could not start the Anthropic client': 'Der Anthropic-Client konnte nicht gestartet werden',
   'Could not access the Claude sign-in profile': 'Kein Zugriff auf das Claude-Anmeldeprofil',
   'Claude sign-in failed': 'Anmeldung bei Claude fehlgeschlagen',
   'Could not reach Claude Console. Check your connection and try again.':
@@ -291,7 +290,7 @@ export const german: Record<string, string> = {
   'Mistral timed out': 'Zeitüberschreitung bei Mistral',
   'Mistral request failed': 'Anfrage an Mistral fehlgeschlagen',
   'Mistral reached the tool call limit': 'Mistral hat das Limit für Werkzeugaufrufe erreicht',
-  'Could not start bundled Mistral Vibe': 'Das mitgelieferte Mistral Vibe konnte nicht gestartet werden',
+  'Could not start Mistral Vibe': 'Mistral Vibe konnte nicht gestartet werden',
   'Could not access Mistral. Check your connection and try again.':
     'Kein Zugriff auf Mistral. Prüfe deine Verbindung und versuche es erneut.',
   'Invalid response from Mistral': 'Ungültige Antwort von Mistral',
@@ -320,11 +319,22 @@ export const german: Record<string, string> = {
   'Sign-in required': 'Anmeldung erforderlich',
   'Invalid sign-in URL': 'Ungültige Anmelde-URL',
   'Sign in to ChatGPT': 'Bei ChatGPT anmelden',
+  'First sign-in downloads the selected cloud client. Notolith keeps it across updates.':
+    'Bei der ersten Anmeldung lädt Notolith den gewählten Cloud-Client herunter. Er bleibt bei Updates erhalten.',
+  'Downloading AI client…': 'KI-Client wird heruntergeladen…',
+  'This AI client is unavailable on this platform.':
+    'Dieser KI-Client ist auf dieser Plattform nicht verfügbar.',
+  'Could not download the AI client. Check your connection and try again.':
+    'Der KI-Client konnte nicht heruntergeladen werden. Prüfe deine Verbindung und versuche es erneut.',
+  'The AI client failed verification. Try again or update Notolith.':
+    'Die Überprüfung des KI-Clients ist fehlgeschlagen. Versuche es erneut oder aktualisiere Notolith.',
+  'Could not install the AI client. Check free disk space and try again.':
+    'Der KI-Client konnte nicht installiert werden. Prüfe den freien Speicherplatz und versuche es erneut.',
   'Complete sign-in in your browser.': 'Schließe die Anmeldung im Browser ab.',
   'Entire library': 'Gesamte Bibliothek',
   'Codex returned no answer': 'Codex hat keine Antwort geliefert',
-  'Codex could not start its library tools. Please reinstall Notolith.':
-    'Codex konnte die Bibliothekswerkzeuge nicht starten. Bitte installiere Notolith erneut.',
+  'Codex could not start its library tools. Please try again.':
+    'Codex konnte die Bibliothekswerkzeuge nicht starten. Bitte versuche es erneut.',
   'Codex timed out': 'Zeitüberschreitung bei Codex',
   'Codex stopped': 'Codex wurde beendet',
   'Sign-in failed': 'Anmeldung fehlgeschlagen',

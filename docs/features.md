@@ -50,7 +50,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Optional assistant
 
-- [Sign in to ChatGPT, Mistral or Claude Console](behavior.md#ask-your-library) in your browser. Desktop packages include all three clients.
+- [Sign in to ChatGPT, Mistral or Claude Console](behavior.md#ask-your-library) in your browser. Each cloud client downloads on first sign-in and stays cached across updates.
 - Connect to a running [local Ollama server](behavior.md#ask-your-library) without signing in. Refresh the model list after a download and choose an installed chat model.
 - Choose a default provider, override it per library and enable AI separately for each library.
 - Pick a model from each connected account and set the reasoning effort for Codex. Mistral and Claude chat require API access.

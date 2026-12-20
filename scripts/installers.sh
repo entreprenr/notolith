@@ -10,13 +10,11 @@ macos_minimum=12.0
 
 prepare_build() {
     local mode=$1
-    local platforms=(--os=linux --cpu=x64) targets=()
+    local targets=()
     if [[ $mode != macos ]]; then
-        platforms+=(--os=win32)
         targets+=("$windows_target")
     fi
     if [[ $mode != windows ]]; then
-        platforms+=(--os=darwin --cpu=arm64)
         targets+=("${macos_targets[@]}")
         export PATH="$PWD/.build-tools/macos/bin:$PATH"
         bash scripts/macos/setup.sh
@@ -24,9 +22,8 @@ prepare_build() {
     pnpm exec rustup target add "${targets[@]}"
     if [[ $mode == all ]]; then
         bash scripts/appimage.sh build
-    fi
-    pnpm install --frozen-lockfile "${platforms[@]}"
-    if [[ $mode != all ]]; then
+    else
+        pnpm install --frozen-lockfile
         pnpm build
     fi
 }
@@ -34,20 +31,18 @@ prepare_build() {
 build_target() {
     local target=$1 format=$2
     shift 2
-    local archive="target/sidecars/$target"
     local config
     config=$(cat <<JSON
 {
     "build": { "beforeBuildCommand": "" },
     "bundle": {
         "targets": ["$format"],
-        "macOS": { "minimumSystemVersion": "$macos_minimum" },
-        "resources": { "licenses": "licenses", "$archive/vibe.zip": "target/sidecars/vibe.zip" }
+        "macOS": { "minimumSystemVersion": "$macos_minimum" }
     }
 }
 JSON
 )
-    NOTOLITH_ARCHIVE_DIR="$archive" pnpm tauri build --target "$target" "$@" --config "$config" -- --locked
+    pnpm tauri build --target "$target" "$@" --config "$config" -- --locked
 }
 
 build_windows() {

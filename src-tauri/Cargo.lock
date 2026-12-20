@@ -2513,6 +2513,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "blake3",
+ "flate2",
  "futures-util",
  "keyring",
  "libc",
@@ -2525,6 +2526,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -2535,6 +2537,7 @@ dependencies = [
  "time",
  "tokio",
  "tokio-util",
+ "walkdir",
  "winapi-util",
  "zip",
 ]

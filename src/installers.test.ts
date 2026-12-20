@@ -22,6 +22,8 @@ const actions = [
 it('keeps the per-user Windows upgrade identity and shared build actions', () => {
   const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'))
   const windows = JSON.parse(readFileSync('src-tauri/tauri.windows.conf.json', 'utf8'))
+  expect(config.bundle.externalBin).toBeUndefined()
+  expect(config.bundle.resources).toEqual(['licenses/codex/*', 'licenses/ant/*'])
   expect(config.identifier).toBe('com.entreprenr.notolith')
   expect(config.productName).toBe('Notolith')
   expect(windows.bundle.windows.nsis.installMode).toBe('currentUser')
@@ -60,8 +62,7 @@ function installerProject() {
 set -eu
 if [[ $1 != tauri ]]; then exit 0; fi
 target=$4
-test "$NOTOLITH_ARCHIVE_DIR" = "target/sidecars/$target"
-[[ "$*" == *"$NOTOLITH_ARCHIVE_DIR/vibe.zip"* && "$*" == *--locked* ]]
+[[ "$*" != *sidecars* && "$*" == *--locked* ]]
 release="src-tauri/target/$target/release"
 if [[ $target == *windows* ]]; then
   [[ "$*" == *nsis* && "$*" != *--no-bundle* ]]
@@ -69,10 +70,8 @@ if [[ $target == *windows* ]]; then
   echo "$target" > "$release/bundle/nsis/Notolith_1.2.3_x64-setup.exe"
 else
   [[ "$*" == *--no-bundle* ]]
-  mkdir -p "$release/target/sidecars"
-  for file in notolith ant codex codex-code-mode-host target/sidecars/vibe.zip; do
-    echo "$target" > "$release/$file"
-  done
+  mkdir -p "$release"
+  echo "$target" > "$release/notolith"
 fi
 `,
     { mode: 0o755 },
@@ -86,10 +85,10 @@ contents = Path(sys.argv[sys.argv.index("-app") + 1]) / "Contents"
 info = plistlib.loads((contents / "Info.plist").read_bytes())
 assert info["CFBundleIdentifier"] == "com.entreprenr.notolith"
 assert info["CFBundleVersion"] == "1.2.3"
-data = (contents / "Resources/target/sidecars/vibe.zip").read_bytes()
-for name in [info["CFBundleExecutable"], "ant", "codex", "codex-code-mode-host"]:
-    binary = contents / "MacOS" / name
-    assert binary.read_bytes() == data and binary.stat().st_mode & 0o111
+assert not (contents / "Resources/target").exists()
+binary = contents / "MacOS" / info["CFBundleExecutable"]
+assert list(binary.parent.iterdir()) == [binary] and binary.stat().st_mode & 0o111
+data = binary.read_bytes()
 footer = bytearray(512)
 footer[:4] = b"koly"
 struct.pack_into(">Q", footer, 32, len(data))
@@ -147,4 +146,25 @@ linuxTest('an invalid disk image cannot replace a good build', ({ onTestFinished
   writeFileSync(join(tools, 'dmg-packer'), '#!/bin/bash\necho damaged > "$6"\n')
   expect(() => run('macos')).toThrow()
   expect(readFileSync(previous, 'utf8')).toBe('previous')
+})
+
+it('pins a unique release fallback for every client and platform', () => {
+  const clients = JSON.parse(readFileSync('src-tauri/clients.json', 'utf8'))
+  const archives = new Set<string>()
+  for (const platform of ['linux', 'windows', 'macos']) {
+    for (const architecture of ['x86_64', 'aarch64']) {
+      const packages = clients[platform + '-' + architecture]
+      for (const provider of ['Codex', 'Mistral', 'Claude']) {
+        const { url, digest } = packages[provider]
+        const source = new URL(url)
+        expect(source.protocol).toBe('https:')
+        expect(source.hostname).toBe(provider === 'Codex' ? 'registry.npmjs.org' : 'github.com')
+        expect(digest).toMatch(provider === 'Codex' ? /^[a-f0-9]{128}$/ : /^[a-f0-9]{64}$/)
+        const filename = source.pathname.split('/').pop()!
+        expect(filename).toMatch(/^[a-zA-Z0-9_.-]+$/)
+        expect(archives.has(filename)).toBe(false)
+        archives.add(filename)
+      }
+    }
+  }
 })

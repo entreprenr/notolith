@@ -22,16 +22,11 @@ def assemble(app, release, version, minimum):
     resources = contents / "Resources"
     binaries.mkdir(parents=True)
     resources.mkdir()
-    helpers = [Path(path).name for path in config["bundle"]["externalBin"]]
-    for binary in ["notolith", *helpers]:
-        destination = binaries / binary
-        shutil.copyfile(release / binary, destination)
-        destination.chmod(0o755)
+    executable = binaries / "notolith"
+    shutil.copyfile(release / "notolith", executable)
+    executable.chmod(0o755)
     shutil.copy2(project / "icons/icon.icns", resources)
     shutil.copytree(project / "licenses", resources / "licenses")
-    archive = Path("target/sidecars/vibe.zip")
-    (resources / archive.parent).mkdir(parents=True)
-    shutil.copy2(release / archive, resources / archive)
     metadata = {
         "CFBundleDisplayName": name,
         "CFBundleName": name,

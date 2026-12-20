@@ -1,0 +1,86 @@
+{
+  "linux-x86_64": {
+    "Codex": {
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-linux-x64.tgz",
+      "digest": "e3edec707b872f22e4c2f7ae20489f4ef05e349abe3fae98d52fdefdbe83849d3b7a0a1bb34ca37cba83b7878b82b287a868e364e6463c2ec3e84c6519604ca8"
+    },
+    "Mistral": {
+      "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-app-server-linux-x86_64-3.2.7.zip",
+      "digest": "cfc5def63f9c29ac0835f213f1cc9bcfc6d280049d91845a3608043f680d8811"
+    },
+    "Claude": {
+      "url": "https://github.com/anthropics/anthropic-cli/releases/download/v2.22.0/ant_2.22.0_linux_amd64.tar.gz",
+      "digest": "7a00bcb6e93889183791327e43d07fa81f8590ab738adfa15b2ee825d2289c1c"
+    }
+  },
+  "linux-aarch64": {
+    "Codex": {
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-linux-arm64.tgz",
+      "digest": "942f2bbbbf41aac338e4c812e460fba1160ab9c469ecaacaad23e493d58c79c3993c9d8cf4741cfd10079fb92e8ef7af4b9503406d5df9e04013102f2fd8d3ce"
+    },
+    "Mistral": {
+      "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-app-server-linux-aarch64-3.2.7.zip",
+      "digest": "1d50577725e996fcc426f6a0c6a8b2d3e2701a394801ede52bf0a98905148cb9"
+    },
+    "Claude": {
+      "url": "https://github.com/anthropics/anthropic-cli/releases/download/v2.22.0/ant_2.22.0_linux_arm64.tar.gz",
+      "digest": "ab6065318c9ac7f85aa33521952191637dc595cca9bad250a5067478623eeb0c"
+    }
+  },
+  "macos-x86_64": {
+    "Codex": {
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-darwin-x64.tgz",
+      "digest": "93451c379f9835c383eccb1148ff2686129189df36feb46bb08460126c51bf6ae6ea97a4eeb3905457bbbb05b208ba503d0b7e1f6c69282faed686121da35291"
+    },
+    "Mistral": {
+      "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-app-server-darwin-x86_64-3.2.7.zip",
+      "digest": "8a7b094ef618561071f0d1b2b43204f98541fc904b6425bf46447eb2f82380d2"
+    },
+    "Claude": {
+      "url": "https://github.com/anthropics/anthropic-cli/releases/download/v2.22.0/ant_2.22.0_macos_amd64.zip",
+      "digest": "530c93aedac6cf7dbfe2c33b006b1f961da351cc704d840aaa392946a934a33f"
+    }
+  },
+  "macos-aarch64": {
+    "Codex": {
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-darwin-arm64.tgz",
+      "digest": "24eccc6bfb92c02d471f8aa7c8db5617d32be5cc23175644c82f8995a8488dad77681c3c2b5ac429d48985849475d1b66a9ad4c256883c702d8ecf104908e732"
+    },
+    "Mistral": {
+      "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-app-server-darwin-aarch64-3.2.7.zip",
+      "digest": "df10f37c32832ec110e5f847746255107977b87f4a32ce62255c7378f4683f7d"
+    },
+    "Claude": {
+      "url": "https://github.com/anthropics/anthropic-cli/releases/download/v2.22.0/ant_2.22.0_macos_arm64.zip",
+      "digest": "d0598da4803043b6e12e3fbfb39cf6eef3fab8c68d8c4ada68f86d61d59cc9a6"
+    }
+  },
+  "windows-x86_64": {
+    "Codex": {
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-win32-x64.tgz",
+      "digest": "fb93d6a12cdcccfe29ab9222053492c9099ed246e9601458a8a6e967c971907dc89c46bddd694785810027fc967a6d73136fd86e81de178860a120bc023fa676"
+    },
+    "Mistral": {
+      "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-app-server-windows-x86_64-3.2.7.zip",
+      "digest": "ea9021931c27c484e9a59d4697d4ff4ea589ed98358eaceefee6e161306f21ae"
+    },
+    "Claude": {
+      "url": "https://github.com/anthropics/anthropic-cli/releases/download/v2.22.0/ant_2.22.0_windows_amd64.zip",
+      "digest": "4d729b79dc409859f4e72a3dfbdf8bd0a78a176e8ef5d764ce91979f6d2b5084"
+    }
+  },
+  "windows-aarch64": {
+    "Codex": {
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-win32-arm64.tgz",
+      "digest": "a83d67a2e92aa29997406ecf5f3b4b90418540655919c93e02c479c0e832cc72f79e6487cd3903e7c204875785c0708eba3e1f61c4dd2c39e8ea5a9cd5de7585"
+    },
+    "Mistral": {
+      "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-app-server-windows-aarch64-3.2.7.zip",
+      "digest": "0be1744361078f81fdf764a35eda5ef21ac3e73dbb475ad9f21f3574602a4edd"
+    },
+    "Claude": {
+      "url": "https://github.com/anthropics/anthropic-cli/releases/download/v2.22.0/ant_2.22.0_windows_arm64.zip",
+      "digest": "7fe84c1a4ff1548e0f66bcdafb04bc862fda50ff2cdd78a65bae31dce83a3435"
+    }
+  }
+}

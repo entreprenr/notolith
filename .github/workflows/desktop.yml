@@ -38,6 +38,11 @@ jobs:
       - run: pnpm build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: pnpm tauri build --debug --no-bundle
+      - name: Exercise the pinned clients before releasing
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          node scripts/client-assets.mjs src-tauri/target/client-assets native
+          cargo test --locked --manifest-path src-tauri/Cargo.toml assistant:: -- --ignored --skip upstream_downloads
 
   draft:
     needs: verify
@@ -132,3 +137,12 @@ jobs:
           prerelease: false
           uploadUpdaterJson: true
           args: --target ${{ matrix.target }}
+      - name: Attach verified fallback archives to the draft
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets="$RUNNER_TEMP/client-assets"
+          node scripts/client-assets.mjs "$assets"
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+          gh release upload "$GITHUB_REF_NAME" "$assets"/* --clobber

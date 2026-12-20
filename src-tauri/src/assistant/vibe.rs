@@ -1,60 +1,21 @@
 use super::{mistral, Session};
-use crate::{cache, message, storage, Result};
+use crate::{message, Result};
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::{
     fs,
-    io::Cursor,
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Manager};
-
-const DIGEST: &str = env!("VIBE_SHA256");
-const START_ERROR: &str = "Could not start bundled Mistral Vibe";
+const START_ERROR: &str = "Could not start Mistral Vibe";
 const AUTH_ERROR: &str = "Could not access Mistral. Check your connection and try again.";
 pub(super) const RECONNECT: &str =
     "Your Mistral session is no longer valid. Sign in again in AI integration.";
 const STORE_ERROR: &str = "Could not access the system credential store";
 const TIMEOUT: &str = "Mistral timed out";
 
-fn unpack(archive: &Path, cache: &Path) -> Result<PathBuf> {
-    let directory = cache.join(format!("vibe-{DIGEST}"));
-    let binary = directory.join(format!("vibe-app-server{}", std::env::consts::EXE_SUFFIX));
-    if binary.is_file() {
-        return Ok(binary);
-    }
-
-    let bytes = fs::read(archive).map_err(message)?;
-    if format!("{:x}", Sha256::digest(&bytes)) != DIGEST {
-        return Err(START_ERROR.into());
-    }
-    let staging = tempfile::tempdir_in(cache).map_err(message)?;
-    zip::ZipArchive::new(Cursor::new(bytes))
-        .map_err(message)?
-        .extract(staging.path())
-        .map_err(message)?;
-    if let Err(error) = fs::rename(staging.path(), &directory) {
-        if !binary.is_file() {
-            return Err(message(error));
-        }
-    }
-    Ok(binary)
-}
-
-pub(super) fn bundled_command(app: &AppHandle) -> Result<Command> {
-    let archive = app
-        .path()
-        .resource_dir()
-        .map_err(message)?
-        .join("target/sidecars/vibe.zip");
-    let binary = unpack(&archive, &cache(app)?)?;
-    command(&binary, &storage(app)?.join("vibe"))
-}
-
-fn command(binary: &Path, home: &Path) -> Result<Command> {
+pub(super) fn command(binary: &Path, home: &Path) -> Result<Command> {
     let workspace = home.join("empty");
     fs::create_dir_all(&workspace).map_err(message)?;
     let mut command = Command::new(binary);
@@ -201,14 +162,13 @@ pub(super) fn account(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assistant::{AppServer, Assistant};
+    use crate::assistant::{clients, AppServer, Assistant, Provider};
 
     #[test]
-    fn bundled_server_handles_oidc_without_system_vibe_or_python() {
+    #[ignore = "requires verified client assets"]
+    fn downloaded_server_handles_oidc_without_system_vibe_or_python() {
         let directory = tempfile::tempdir().unwrap();
-        let archive = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/sidecars/vibe.zip");
-        let binary = unpack(&archive, directory.path()).unwrap();
-        assert_eq!(unpack(&archive, directory.path()).unwrap(), binary);
+        let binary = clients::test_binary(Provider::Mistral, directory.path());
         let mut command = command(&binary, &directory.path().join("profile")).unwrap();
         command
             .env("PATH", directory.path())
@@ -224,6 +184,11 @@ mod tests {
         assert_eq!(account(&mut session, "logout", |_| panic!()).unwrap(), "");
         assistant.interrupt();
         assert!(assistant.child.lock().unwrap().is_none());
+        let token = tokio_util::sync::CancellationToken::new();
+        let restored = clients::resolve(directory.path(), Provider::Mistral, &token, |progress| {
+            assert!(progress.is_none(), "Starting Vibe invalidated its cache");
+        });
+        assert_eq!(restored.unwrap(), binary);
     }
 
     #[cfg(unix)]

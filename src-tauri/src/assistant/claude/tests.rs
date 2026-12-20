@@ -1,5 +1,5 @@
 use super::*;
-use crate::assistant::{tests::test_binary, thread_options};
+use crate::assistant::{clients::test_binary, thread_options, Provider};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
@@ -7,7 +7,11 @@ use std::{
 };
 
 fn client(home: &Path, base: &str) -> Client {
-    let profile = Profile::new(test_binary("ant"), home.join("Claude profile")).unwrap();
+    let profile = Profile::new(
+        test_binary(Provider::Claude, home),
+        home.join("Claude profile"),
+    )
+    .unwrap();
     Client::new(profile, base).unwrap()
 }
 
@@ -185,7 +189,8 @@ fn serve_workspace(listener: TcpListener) {
 }
 
 #[test]
-fn bundled_cli_renews_restores_and_revokes_a_workspace_and_chat_uses_its_model() {
+#[ignore = "requires verified client assets"]
+fn downloaded_cli_renews_restores_and_revokes_a_workspace_and_chat_uses_its_model() {
     let home = tempfile::tempdir().unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}/v1/", listener.local_addr().unwrap());
@@ -239,6 +244,7 @@ fn bundled_cli_renews_restores_and_revokes_a_workspace_and_chat_uses_its_model()
 }
 
 #[test]
+#[ignore = "requires verified client assets"]
 fn expired_credentials_distinguish_a_temporary_outage_from_rejected_renewal() {
     let home = tempfile::tempdir().unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -279,6 +285,7 @@ fn expired_credentials_distinguish_a_temporary_outage_from_rejected_renewal() {
 }
 
 #[test]
+#[ignore = "requires verified client assets"]
 fn callback_mismatch_and_cancel_leave_no_session() {
     let home = tempfile::tempdir().unwrap();
     let client = client(home.path(), "http://127.0.0.1:1/v1/");

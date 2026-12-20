@@ -43,7 +43,7 @@ build_frontend() {
 
 bundle_inputs() {
     local file
-    local inputs=(src-tauri/target/sidecars/{ant,codex,codex-code-mode-host,vibe.zip} src-tauri/licenses src-tauri/tauri*.conf.json src-tauri/icons src-tauri/Cargo.toml package.json pnpm-lock.yaml scripts/appimage*)
+    local inputs=(src-tauri/licenses src-tauri/tauri*.conf.json src-tauri/icons src-tauri/Cargo.toml package.json pnpm-lock.yaml scripts/appimage*)
     for file in /var/lib/dpkg/status /etc/ld.so.cache; do
         if [[ -f "$file" ]]; then inputs+=("$file"); fi
     done
@@ -82,17 +82,6 @@ build_appimage() {
         fi
     fi
     bundle_appimage
-    local runtime="$output/Notolith.AppDir/usr/share/notolith" executable
-    for executable in ant codex codex-code-mode-host; do
-        if [[ ! -x "$runtime/$executable" ]] || ! cmp -s "src-tauri/target/sidecars/$executable" "$runtime/$executable"; then
-            echo "The packaged $executable is missing or modified" >&2
-            exit 1
-        fi
-    done
-    if ! cmp -s src-tauri/target/sidecars/vibe.zip "$output/Notolith.AppDir/usr/lib/Notolith/target/sidecars/vibe.zip"; then
-        echo "The packaged Vibe archive is missing or modified" >&2
-        exit 1
-    fi
     local bundles=("$output/Notolith_${version}_"*.AppImage)
     if (( ${#bundles[@]} != 1 )); then
         echo "Expected one AppImage for $version in $output" >&2

@@ -1,4 +1,5 @@
 mod claude;
+mod clients;
 mod external;
 mod mistral;
 mod models;
@@ -12,7 +13,7 @@ use external::External;
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
-    path::{Path, PathBuf},
+    path::Path,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{mpsc, Mutex},
     time::Duration,
@@ -33,17 +34,6 @@ pub enum Provider {
 enum AppServer {
     Codex,
     Vibe,
-}
-
-fn bundled_binary(_app: &AppHandle, name: &str) -> Result<PathBuf> {
-    let executable = std::env::current_exe().map_err(message)?;
-    #[cfg(target_os = "linux")]
-    if let Some(directory) = _app.env().appdir {
-        if executable.starts_with(&directory) {
-            return Ok(Path::new(&directory).join("usr/share/notolith").join(name));
-        }
-    }
-    Ok(executable.with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
 }
 
 #[derive(Default)]
@@ -146,12 +136,6 @@ struct Session<'a> {
     sequence: u64,
 }
 impl<'a> Session<'a> {
-    fn bundled_command(app: &AppHandle) -> Result<Command> {
-        let home = storage(app)?.join("codex");
-        let binary = bundled_binary(app, "codex")?;
-        Self::command(&binary, &home)
-    }
-
     fn command(binary: &Path, home: &Path) -> Result<Command> {
         let workspace = home.join("empty");
         std::fs::create_dir_all(&workspace).map_err(message)?;
@@ -201,8 +185,8 @@ impl<'a> Session<'a> {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|error| match server {
-                AppServer::Codex => format!("Could not start bundled Codex: {error}"),
-                AppServer::Vibe => "Could not start bundled Mistral Vibe".into(),
+                AppServer::Codex => format!("Could not start Codex: {error}"),
+                AppServer::Vibe => "Could not start Mistral Vibe".into(),
             })?;
         let input = child.stdin.take().unwrap();
         let reader = BufReader::new(child.stdout.take().unwrap());
@@ -252,9 +236,7 @@ impl<'a> Session<'a> {
                     .as_str()
                     .is_some_and(|message| message.starts_with("Code Mode is unavailable"))
             {
-                return Err(
-                    "Codex could not start its library tools. Please reinstall Notolith.".into(),
-                );
+                return Err("Codex could not start its library tools. Please try again.".into());
             }
             if value.get("id").is_some() && value.get("method").is_some() {
                 if let Some(tools) = tools
@@ -576,6 +558,17 @@ fn run(
     let cancellation = permission.cancellation.child_token();
     let _guard = cancellation.clone().drop_guard();
     drop(permission);
+    let client_events = tools.clone();
+    let client_binary = || {
+        clients::resolve(
+            &crate::cache(&app)?.join("clients"),
+            provider,
+            &cancellation,
+            |megabytes| {
+                let _ = client_events.send(json!({"kind":"clientDownload","megabytes":megabytes}));
+            },
+        )
+    };
     let prepare = |question: Question| -> Result<_> {
         let servers = External::load(
             &storage(&app)?,
@@ -621,14 +614,20 @@ fn run(
                 return client.ask(prompt, tools, &model);
             }
             Provider::Claude => {
-                let client = claude::Client::bundled(&app)?;
+                let client = claude::Client::installed(&app, client_binary()?)?;
                 return match question.map(prepare).transpose()? {
                     Some((prompt, tools, selection)) => client.ask(prompt, tools, &selection.model),
                     None => client.account(&action, &cancellation, open),
                 };
             }
-            Provider::Codex => (Session::bundled_command(&app)?, AppServer::Codex),
-            Provider::Mistral => (vibe::bundled_command(&app)?, AppServer::Vibe),
+            Provider::Codex => (
+                Session::command(&client_binary()?, &storage(&app)?.join("codex"))?,
+                AppServer::Codex,
+            ),
+            Provider::Mistral => (
+                vibe::command(&client_binary()?, &storage(&app)?.join("vibe"))?,
+                AppServer::Vibe,
+            ),
         };
         let chat = question.map(prepare).transpose()?;
         let permission = assistant.enabled.lock().map_err(message)?;
@@ -699,22 +698,12 @@ mod tests {
         assert!(question.validate(&access, Provider::Mistral).is_err());
     }
 
-    pub(super) fn test_binary(name: &str) -> PathBuf {
-        let executable = std::env::current_exe().unwrap();
-        let relative = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-        executable
-            .ancestors()
-            .skip(1)
-            .map(|directory| directory.join(&relative))
-            .find(|path| path.is_file())
-            .expect("Tauri should copy the sidecar to the build directory")
-    }
-
     #[test]
-    fn bundled_codex_accepts_library_tools_without_a_cli_on_path() {
+    #[ignore = "requires verified client assets"]
+    fn downloaded_codex_accepts_library_tools_without_a_cli_on_path() {
         let profile = tempfile::tempdir().unwrap();
         let assistant = Assistant::default();
-        let binary = test_binary("codex");
+        let binary = clients::test_binary(Provider::Codex, profile.path());
         let host = binary.with_file_name(format!(
             "codex-code-mode-host{}",
             std::env::consts::EXE_SUFFIX
@@ -726,7 +715,7 @@ mod tests {
             .unwrap();
         assert!(
             status.status.success(),
-            "Bundled Code Mode host must run without a separate installation"
+            "Code Mode host must run without a separate installation"
         );
         let mut command = Session::command(&binary, profile.path()).unwrap();
         command.env("PATH", profile.path());

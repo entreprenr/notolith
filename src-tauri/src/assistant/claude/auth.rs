@@ -12,7 +12,7 @@ use tauri::async_runtime::block_on;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio_util::sync::CancellationToken;
 
-const START_ERROR: &str = "Could not start the bundled Anthropic client";
+const START_ERROR: &str = "Could not start the Anthropic client";
 const STORE_ERROR: &str = "Could not access the Claude sign-in profile";
 const SIGN_IN_ERROR: &str = "Claude sign-in failed";
 const AUTHORIZE: &str = "https://platform.claude.com/oauth/authorize?";

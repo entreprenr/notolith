@@ -15,23 +15,18 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 ## Local installer builds on Linux
 
 - From x64 Linux use **Build Windows Installer**, **Build macOS Installer** or **Build all**. The corresponding commands are `scripts/installers.sh windows`, `macos` and `all`. Check prerequisites in [development.md](../../../docs/development.md#cross-build-from-linux). Outputs are in `src-tauri/target/release/bundle/{nsis,dmg,appimage}`. Keep the combined build on `scripts/appimage.sh build` to avoid installing anything.
-- Use the locked cross-platform pnpm install and separate `target/sidecars/<target>/` caches for Vibe and ant. Check the actual Vibe ZIP digest inside each installer. Its destination stays `target/sidecars/vibe.zip`. Compare each packaged helper with the matching staged executable.
-- Local Windows builds use MinGW and the x64 MSVC Codex distribution. Check `WebView2Loader.dll` beside `notolith.exe`. Preserve the NSIS product, publisher and current-user scope across the local and native MSVC builds. Test upgrading from an earlier version in a custom install folder and verify the library and settings survive.
-- Local DMGs use generated framework declarations, Zig Darwin headers, ad-hoc signing and dmg-packer. Keep the SDK inputs and supplemental imports in `scripts/macos/` in sync with Rust dependencies. Recheck the data fork checksum correction when updating the packer. Test both images with 7-Zip and verify the Applications link, executable modes, architecture, Info.plist and original helper signatures. On each Mac, mount with hdiutil and test the installed app. Use native signing and notarization for release.
+- Inspect each installer. The installers keep license notices and omit Codex, the Code Mode host, ant and the Vibe archive.
+- Local Windows builds use MinGW. Check `WebView2Loader.dll` beside `notolith.exe`. Preserve the NSIS product, publisher and current-user scope across the local and native MSVC builds. Test upgrading from an earlier version in a custom install folder and verify the library and settings survive.
+- Local DMGs use generated framework declarations, Zig Darwin headers, ad-hoc signing and dmg-packer. Keep the SDK inputs and supplemental imports in `scripts/macos/` in sync with Rust dependencies. Recheck the data fork checksum correction when updating the packer. Test both images with 7-Zip and verify the Applications link, executable modes, architecture and Info.plist. On each Mac, mount with hdiutil and test the installed app. Use native signing and notarization for release.
 
-## Bundled Codex
+## On-demand cloud clients
 
-- Install the locked pnpm dependencies including optional platform packages before Cargo tests. Keep Intel macOS support on Apple Silicon build hosts. When upgrading Codex, verify the bundled notices and test the App Server login and dynamic tool protocol.
-- Verify sign-in on a machine without Codex on PATH. Keep `codex-code-mode-host` beside `codex` on every platform. Exercise library search and read through Code Mode with a disposable note. Direct tool calls alone can miss a broken helper. On Linux, keep both binaries under `usr/share/notolith` using `tauri.linux.conf.json`. linuxdeploy rewrites ELF files under `usr/bin` and `usr/lib` and can break these binaries. Compare both AppDir copies against `src-tauri/target/sidecars/` and check executable permissions.
-
-## Bundled Mistral Vibe
-
-- Pin the official Vibe App Server release and target archive digests in `scripts/stage-vibe.mjs`. Keep the ZIP intact with its licenses and Python runtime. Check `target/sidecars/vibe.zip` under the Tauri resource directory against the staged archive. In the Linux AppDir it lives under `usr/lib/Notolith/`.
+- Maintain the versioned platform URLs and digests in `src-tauri/clients.json`. Verify Codex npm SHA-512 values and GitHub release SHA-256 values for Vibe and ant. Keep licenses current. Run the optional client checks in [development.md](../../../docs/development.md#automated-checks) with disposable profiles.
+- Test a fresh download, cancellation, a broken upstream URL, a bad checksum and a retry. Verify each valid client under `cache()/clients/<digest>` survives a Notolith upgrade without a download. Changing one client pin must leave the others alone.
+- The Linux draft job runs `scripts/client-assets.mjs`. Check that the draft includes every original archive with the filename from its pinned URL. Keep published fallback assets available for each release. Verify the fallback over HTTPS after publication.
+- Verify sign-in without Codex on PATH. Keep `codex-code-mode-host` beside `codex` on every platform. Exercise library search and read through Code Mode with a disposable note. Direct tool calls alone can miss a broken helper.
 - Check startup without system Vibe or Python on PATH. Test extraction with a clean cache and browser sign-in, cancellation, account restoration and sign-out with an isolated OS credential store. Vibe may share credentials with another installation. Verify the OAuth protocol and a disposable library read when upgrading the client.
 
-## Bundled Anthropic CLI
-
-- Keep the official release and platform digests in `scripts/stage-ant.mjs` in sync with the notices in `src-tauri/licenses/ant/`. Verify archive layout for each target. On Linux, check that the executable `usr/share/notolith/ant` in the AppDir matches the staged binary byte for byte.
 - Test Claude sign-in with a temporary profile and no system `ant` on PATH. Check that the packaged app opens the Claude Console authorization page and cancels cleanly. A mock browser can check the URL prefix without recording OAuth parameters. Use a disposable local issuer for callback, renewal and sign-out checks. Keep the user's other CLI profiles untouched.
 
 ## Linux AppImage and GNOME

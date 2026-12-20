@@ -32,6 +32,9 @@ tokio-util = "0.7"
 futures-util = "0.3"
 keyring = "4.2"
 async-trait = "0.1"
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+walkdir = "2"
 sha2 = "0.10"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
