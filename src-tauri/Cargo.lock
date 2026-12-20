@@ -2516,6 +2516,7 @@ dependencies = [
  "dirs",
  "flate2",
  "futures-util",
+ "gio",
  "keyring",
  "libc",
  "notify",

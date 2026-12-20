@@ -80,6 +80,8 @@ Moves use platform-specific no-replace operations. Same-depth folder renames pro
 - [Dialogs.tsx](../src/Dialogs.tsx) shows PDF options and generation status in one dialog. The options persist under `general.pdf` in `settings.json`. Cancel and Escape abort the current export.
 - [pdfLayout.ts](../src/pdfLayout.ts) measures the rendered lines on a temporary sheet and chooses page breaks. [export.ts](../src/export.ts) writes text with jsPDF and uses html2canvas for images and decorations. After pagination, the exporter can center page numbers in the bottom margin and link contents entries to the page and vertical position of each heading. Characters missing from the bundled font use the system font with PDF `ActualText` for readers that support it.
 - [commands.ts](../src/commands.ts) sends the PDF bytes to Rust after preparation completes. [main.rs](../src-tauri/src/main.rs) relies on the native Save dialog to confirm replacement of the selected file. It checks for a separate collision if it changes the extension, then opens the saved PDF in the default viewer or reveals it in the file manager if launch fails.
+- A successful PDF save returns its parent folder for `general.pdfDirectory`, independently of viewer launch. The next Save dialog reuses the folder if it still exists.
+- Each export includes a fit-width opening action and a named `FitWidth` destination on page one. On Linux, [desktop.rs](../src-tauri/src/desktop.rs) uses GIO to identify Papers or Evince as the default PDF viewer and launch it with `--named-dest=FitWidth`. Other viewers and launch failures use the usual system opener.
 
 ## Local storage
 

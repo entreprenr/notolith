@@ -9,6 +9,28 @@ const APPLICATION_ID: &str = "com.entreprenr.notolith";
 const ICON: &[u8] = include_bytes!("../icons/128x128.png");
 const VERSION_KEY: &str = "X-Notolith-Version=";
 
+fn fit_width_command(desktop_id: &str) -> Option<&'static str> {
+    match desktop_id {
+        "org.gnome.Papers.desktop" => Some("papers --named-dest=FitWidth"),
+        "org.gnome.Evince.desktop" | "evince.desktop" => Some("evince --named-dest=FitWidth"),
+        _ => None,
+    }
+}
+
+pub fn open_pdf_at_fit_width(path: &Path) -> bool {
+    use gio::{prelude::AppInfoExt, AppInfo, AppInfoCreateFlags};
+
+    let Some(command) = AppInfo::default_for_type("application/pdf", false)
+        .and_then(|viewer| viewer.id())
+        .and_then(|id| fit_width_command(&id))
+    else {
+        return false;
+    };
+    AppInfo::create_from_commandline(command, None, AppInfoCreateFlags::NONE)
+        .and_then(|viewer| viewer.launch(&[gio::File::for_path(path)], gio::AppLaunchContext::NONE))
+        .is_ok()
+}
+
 pub fn launch_environment(version: &Version) -> tauri::Env {
     let mut environment = tauri::Env::default();
     let (Some(image), Some(directory)) = (&mut environment.appimage, &environment.appdir) else {
@@ -140,6 +162,19 @@ StartupWMClass=Notolith
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn fit_width_is_only_requested_from_supported_default_viewers() {
+        assert_eq!(
+            fit_width_command("org.gnome.Papers.desktop"),
+            Some("papers --named-dest=FitWidth")
+        );
+        assert_eq!(
+            fit_width_command("org.gnome.Evince.desktop"),
+            Some("evince --named-dest=FitWidth")
+        );
+        assert_eq!(fit_width_command("another-viewer.desktop"), None);
+    }
 
     #[test]
     fn updated_image_and_launcher_follow_the_embedded_version_across_restarts() {

@@ -12,3 +12,9 @@
 - [x] Lay out optional sections and center page numbers in the margin of multipage documents.
 - [x] Link each contents entry to its rendered heading by page and vertical position.
 - [x] Verify saved preferences, section order, page numbers and cancellation in tests and a native export.
+
+## Save location and viewer zoom
+
+- [x] Persist the folder after a successful save and ignore stale directories, cancellations and failed writes.
+- [x] Add a first-page FitWidth destination for Linux viewers that support named destinations.
+- [x] Test with two native saves in the same folder and GNOME Papers configured for a small fixed zoom.

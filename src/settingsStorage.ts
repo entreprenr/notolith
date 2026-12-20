@@ -14,6 +14,7 @@ export type PdfOptions = typeof defaultPdfOptions
 
 export type General = {
   pdf: PdfOptions
+  pdfDirectory: string
   language: string
   automatic: boolean
   bindings: Record<string, string>
@@ -43,6 +44,7 @@ function defaultSettings(): Settings {
   return {
     general: {
       pdf: { ...defaultPdfOptions },
+      pdfDirectory: '',
       language: 'system',
       automatic: true,
       bindings: {},
@@ -94,6 +96,7 @@ function validateSettings(value: Settings) {
   value.general.pdf = { ...defaultPdfOptions, ...pdf }
   if (
     typeof language !== 'string' ||
+    typeof value.general.pdfDirectory !== 'string' ||
     typeof automatic !== 'boolean' ||
     !isRecord(bindings) ||
     Object.values(bindings).some((binding) => typeof binding !== 'string') ||

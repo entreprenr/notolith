@@ -49,9 +49,23 @@ function preserveSymbols(sheet: HTMLElement, pdf: jsPDF) {
   }
 }
 
+function pdfStream(pdf: jsPDF) {
+  return pdf.internal as typeof pdf.internal & { write(command: string): void }
+}
+
+function fitWidthOnOpen(pdf: jsPDF) {
+  pdf.setDisplayMode('fullwidth')
+  // Papers and Evince can open at a named destination even when they ignore the PDF's OpenAction.
+  pdf.internal.events.subscribe('putCatalog', () => {
+    const firstPage = pdf.getPageInfo(1).objId
+    const top = pdf.getVerticalCoordinateString(0)
+    pdfStream(pdf).write(`/Dests << /FitWidth [${firstPage} 0 R /FitH ${top}] >>`)
+  })
+}
+
 function drawSymbol(pdf: jsPDF, line: PdfText, x: number, y: number) {
   // ActualText lets readers copy the original Unicode for symbols painted by the system font.
-  const stream = pdf.internal as typeof pdf.internal & { write(command: string): void }
+  const stream = pdfStream(pdf)
   const unicode = line.text
     .split('')
     .map((unit) => unit.charCodeAt(0).toString(16).padStart(4, '0'))
@@ -229,6 +243,7 @@ export async function preparePdf(
   const [{ jsPDF }, { default: canvas }] = await Promise.all([import('jspdf'), import('html2canvas')])
   signal.throwIfAborted()
   const pdf = new jsPDF({ unit: 'px', hotfixes: ['px_scaling'], compress: true, putOnlyUsedFonts: true })
+  fitWidthOnOpen(pdf)
   const margin = 68
   const width = Math.floor(pdf.internal.pageSize.width - 2 * margin)
   const height = Math.floor(pdf.internal.pageSize.height - 2 * margin)

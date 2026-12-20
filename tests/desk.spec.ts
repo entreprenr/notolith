@@ -155,14 +155,19 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem('openedUrl', parameters.url)
           return
         case 'export_pdf':
+          sessionStorage.setItem('pdfInitialDirectory', parameters.directory)
           sessionStorage.setItem(
             'pdfSaveRequests',
             String(Number(sessionStorage.getItem('pdfSaveRequests')) + 1),
           )
           if (sessionStorage.getItem('failExport')) throw Error('Disk full')
+          if (sessionStorage.getItem('cancelPdfSave')) return null
           Object.assign(window, { exportedPdfBytes: parameters.bytes })
           sessionStorage.setItem('exportedPdf', parameters.name)
-          return
+          return {
+            directory: sessionStorage.getItem('pdfDestination') ?? '/Documents',
+            opened: !sessionStorage.getItem('failPdfViewer'),
+          }
         case 'load_document':
           return JSON.parse(sessionStorage.getItem(document) ?? 'null')
         case 'save_document': {
@@ -1673,6 +1678,46 @@ async function readExportedPdf(page: Page) {
   return getDocument({ data: Uint8Array.from(bytes), useSystemFonts: true }).promise
 }
 
+test('PDF export remembers the last successful folder across restarts and cancelled saves', async ({
+  page,
+}) => {
+  async function exportNote(count: number, initialDirectory: string) {
+    await page.keyboard.press('ControlOrMeta+p')
+    await page.getByRole('button', { name: 'Export to PDF', exact: true }).click()
+    await expect
+      .poll(() => page.evaluate(() => sessionStorage.getItem('pdfSaveRequests')))
+      .toBe(String(count))
+    expect(await page.evaluate(() => sessionStorage.getItem('pdfInitialDirectory'))).toBe(
+      initialDirectory,
+    )
+  }
+  const savedDirectory = () =>
+    page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.general.pdfDirectory)
+  await page.evaluate(() => sessionStorage.setItem('pdfDestination', '/Saved PDFs'))
+  await exportNote(1, '')
+  await expect.poll(savedDirectory).toBe('/Saved PDFs')
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.evaluate(() => {
+    sessionStorage.setItem('pdfDestination', '/Other')
+    sessionStorage.setItem('cancelPdfSave', 'yes')
+  })
+  await exportNote(2, '/Saved PDFs')
+  await page.evaluate(() => {
+    sessionStorage.removeItem('cancelPdfSave')
+    sessionStorage.setItem('failExport', 'yes')
+  })
+  await exportNote(3, '/Saved PDFs')
+  await expect(page.locator('#notice')).toContainText('Disk full')
+  await page.evaluate(() => {
+    sessionStorage.removeItem('failExport')
+    sessionStorage.setItem('failPdfViewer', 'yes')
+  })
+  await exportNote(4, '/Saved PDFs')
+  await expect(page.locator('#notice')).toContainText('PDF saved, but the viewer')
+  await expect.poll(savedDirectory).toBe('/Other')
+})
+
 test('PDF settings persist across restarts and headingless notes leave the contents preference intact', async ({
   page,
 }) => {
@@ -1872,6 +1917,12 @@ test('exported PDFs have selectable text, spaced blocks and complete lines acros
   const pdf = await readExportedPdf(page)
   try {
     expect(pdf.numPages).toBeGreaterThan(3)
+    const action = await pdf.getOpenAction()
+    expect(action.dest[1].name).toBe('FitH')
+    const fitWidth = await pdf.getDestination('FitWidth')
+    expect(fitWidth?.[1].name).toBe('FitH')
+    expect(await pdf.getPageIndex(fitWidth![0])).toBe(0)
+    expect(fitWidth?.[2]).toBeCloseTo((await pdf.getPage(1)).view[3])
     const pages: string[] = []
     const positions = new Map<string, number>()
     for (let number = 1; number <= pdf.numPages; number++) {

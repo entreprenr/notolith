@@ -211,7 +211,19 @@ export async function exportPdf(request: PdfRequest, options: PdfOptions) {
       else patch({ dialogs: dialogs.filter((item) => item.pdf !== request) })
     }
   }
-  await invoke('export_pdf', { name: title(note.path) + '.pdf', bytes }).catch(notice)
+  try {
+    const saved = await invoke<{ directory: string | null; opened: boolean } | null>('export_pdf', {
+      name: title(note.path) + '.pdf',
+      bytes,
+      directory: state().general.pdfDirectory,
+    })
+    if (!saved) return
+    if (saved.directory && saved.directory !== state().general.pdfDirectory)
+      general({ pdfDirectory: saved.directory })
+    if (!saved.opened) notice('PDF saved, but the viewer and file manager could not be opened.')
+  } catch (error) {
+    notice(error)
+  }
 }
 export function run(id: string, options: Partial<Dialog> = {}) {
   const { root, roots, prefs, active, files, section } = state()

@@ -20,6 +20,7 @@ it('fills missing PDF options while keeping saved choices', async () => {
     .mockResolvedValueOnce({ value, revision: '1' })
     .mockResolvedValueOnce({ value: {}, revision: '1' })
   await loadSettings()
+  expect(settings.value.general.pdfDirectory).toBe('')
   expect(settings.value.general.pdf).toEqual({
     title: false,
     folderAndTags: true,
@@ -27,6 +28,13 @@ it('fills missing PDF options while keeping saved choices', async () => {
     properties: false,
     pageNumbers: true,
   })
+})
+
+it('rejects a malformed PDF directory without overwriting settings', async () => {
+  const value = { ...settings.value, general: { pdfDirectory: 123 } }
+  vi.mocked(invoke).mockResolvedValueOnce({ value, revision: '1' })
+  await expect(loadSettings()).rejects.toThrow('Invalid settings.json')
+  expect(invoke).toHaveBeenCalledTimes(1)
 })
 
 it.each([null, [], { pageNumbers: 'false' }])(
