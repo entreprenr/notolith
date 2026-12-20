@@ -287,14 +287,22 @@ fn save_and_open_pdf(
     open: impl FnOnce(&Path) -> Result<()>,
     reveal: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<()> {
-    let path = destination.with_extension("pdf");
+    let path = if destination
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
+    {
+        destination.to_owned()
+    } else {
+        destination.with_extension("pdf")
+    };
+    let replacing = path.exists();
+    if replacing && path != destination && !confirm_replace(&path) {
+        return Ok(());
+    }
     let mut temporary =
         tempfile::NamedTempFile::new_in(path.parent().ok_or("Invalid path")?).map_err(message)?;
     std::io::Write::write_all(&mut temporary, bytes).map_err(message)?;
-    if path.exists() {
-        if !confirm_replace(&path) {
-            return Ok(());
-        }
+    if replacing {
         temporary.persist(&path).map_err(message)?;
     } else {
         temporary.persist_noclobber(&path).map_err(message)?;
@@ -376,6 +384,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn replacing_the_pdf_selected_in_the_save_dialog_does_not_ask_again() {
+        let folder = tempfile::tempdir().unwrap();
+        for name in ["Existing.pdf", "Uppercase.PDF"] {
+            let destination = folder.path().join(name);
+            fs::write(&destination, "original").unwrap();
+            save_and_open_pdf(
+                &destination,
+                b"replacement",
+                |_| panic!("the save dialog already confirmed this replacement"),
+                |path| {
+                    assert_eq!(path, destination);
+                    Ok(())
+                },
+                |_| panic!("the viewer already opened the file"),
+            )
+            .unwrap();
+            assert_eq!(fs::read(&destination).unwrap(), b"replacement");
+        }
+    }
+
+    #[test]
     fn pdf_viewer_receives_the_final_file_after_save_and_replacement() {
         let folder = tempfile::tempdir().unwrap();
         let destination = folder.path().join("Meeting notes.txt");
@@ -404,15 +433,18 @@ mod tests {
     }
 
     #[test]
-    fn declined_or_failed_pdf_saves_do_not_launch_the_viewer() {
+    fn declined_replacement_after_adding_pdf_or_failed_save_does_not_launch_the_viewer() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("Existing.pdf");
         fs::write(&path, "original").unwrap();
         let unexpected_open = |_: &Path| -> Result<()> { panic!("unexpected viewer launch") };
         save_and_open_pdf(
-            &path,
+            &folder.path().join("Existing"),
             b"replacement",
-            |_| false,
+            |target| {
+                assert_eq!(target, path);
+                false
+            },
             unexpected_open,
             unexpected_open,
         )

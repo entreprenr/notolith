@@ -255,7 +255,7 @@ Place files under the library’s top-level `Attachments` folder using the files
 - Click **Export to PDF** or press **Enter** with the export button focused. A spinner appears beside the buttons while the PDF is generated. Click **Cancel** or press **Escape** to stop. With reduced motion enabled, the spinner stays still. Once the PDF is ready, choose a destination or cancel in the system Save dialog.
 - After saving, Notolith opens the PDF in your default viewer so you can print it. If the system cannot launch a viewer, Notolith shows the file in the file manager or opens its folder. Cancelling the save or declining a replacement opens nothing.
 - Exported PDFs use A4 pages with 18 mm margins. You can select, copy and search the text. Lines that do not fit move to the next page. Headings stay with the following line when space permits. Pictures remain images. Some viewers cannot copy symbols outside the embedded font’s character set.
-- Notolith uses a `.pdf` extension and asks before replacing an existing PDF.
+- The system Save dialog confirms replacement of an existing PDF. Notolith only asks for confirmation if adding or changing the extension to `.pdf` would replace a different file.
 
 ## Settings and updates
 
