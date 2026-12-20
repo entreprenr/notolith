@@ -380,7 +380,7 @@ function Keys({ help = false }: { help?: boolean }) {
 export function Help() {
   return (
     <>
-      <div className="line">
+      <div className="line" data-tauri-drag-region="deep">
         <h2>{t('Keyboard shortcuts')}</h2>
         <button aria-label={t('Close')} onClick={dismiss}>
           <X />
@@ -403,7 +403,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
   return (
     <>
       <div id="prefMenu">
-        <h2>{t('Settings')}</h2>
+        <h2 data-tauri-drag-region>{t('Settings')}</h2>
         <div
           id="prefTabs"
           role="tablist"
@@ -438,7 +438,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
         </div>
       </div>
       <div id="prefBody">
-        <div id="prefBar">
+        <div id="prefBar" data-tauri-drag-region="deep">
           <h2>{t(tab)}</h2>
           <button id="prefClose" aria-label={t('Close settings')} onClick={dismiss}>
             <X />

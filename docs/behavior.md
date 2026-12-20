@@ -33,6 +33,8 @@ Scans read files without editing them. A note that cannot be decoded or changes 
 
 ### Layout and controls
 
+Drag the title area of an open dialog or the dimmed background behind it to move the entire window. Popup menus still close when you click outside them.
+
 Notolith remembers the window size and whether it was maximized when you quit. After a maximized restart, **Restore** returns to the previous normal size. Minimized and fullscreen views are temporary.
 
 On Windows, macOS and Linux with X11 or XWayland, Notolith requests the saved position. It fits the window within one monitor’s work area to keep the title bar controls reachable. If the saved window no longer overlaps any monitor, it opens centered on the primary display.

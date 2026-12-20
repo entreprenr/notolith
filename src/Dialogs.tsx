@@ -62,7 +62,7 @@ import { label as noteLabel, retargetWikilink } from './links'
 
 export function Heading({ text }: { text: string }) {
   return (
-    <div className="line">
+    <div className="line" data-tauri-drag-region="deep">
       <h2>{text}</h2>
       <button type="button" aria-label={t('Close')} onClick={dismiss}>
         <X />
@@ -903,6 +903,7 @@ function Modal({ item }: { item: Dialog }) {
   }, [])
   return (
     <dialog
+      data-tauri-drag-region={menu ? undefined : true}
       aria-label={titles[kind] ? t(titles[kind]) : label(kind)}
       role={kind === 'unsaved' ? 'alertdialog' : undefined}
       aria-describedby={kind === 'unsaved' ? 'saveWarning' : undefined}

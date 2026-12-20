@@ -383,6 +383,31 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('A')
 })
 
+test('dialog titles and backdrops are window drag regions while popup menus dismiss outside', async ({
+  page,
+}) => {
+  await pressShortcut(page, 'search')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toHaveAttribute('data-tauri-drag-region', 'true')
+  await expect(dialog.locator('.line')).toHaveAttribute('data-tauri-drag-region', 'deep')
+  expect(await dialog.evaluate((element) => document.elementFromPoint(20, 20) === element)).toBe(true)
+  await page.mouse.click(20, 20)
+  await dialog.getByRole('searchbox').fill('Agenda')
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await pressShortcut(page, 'settings')
+  await expect(page.locator('#prefMenu h2')).toHaveAttribute('data-tauri-drag-region', 'true')
+  await expect(page.locator('#prefBar')).toHaveAttribute('data-tauri-drag-region', 'deep')
+  await page.keyboard.press('Escape')
+
+  await page.locator('nav [data-tag="Strategy"]').click({ button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(dialog).not.toHaveAttribute('data-tauri-drag-region')
+  await page.mouse.click(20, 20)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+})
+
 test('interrupted saves are reviewed before replaying drafts, including after restart', async ({
   page,
 }) => {

@@ -242,7 +242,7 @@ export function Replace({ path }: { path: string }) {
           }
         }}
       >
-        <h2>
+        <h2 data-tauri-drag-region>
           {t('Replace')} · {total(review.rows)} {t('matches')} · {review.rows.length} {t('files')}
         </h2>
         <p>{t(review.all ? 'Includes unchecked files.' : 'Checked files only.')}</p>

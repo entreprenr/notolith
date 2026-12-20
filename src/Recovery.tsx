@@ -62,6 +62,7 @@ export function Recovery({ finish }: { finish: () => void }) {
 
   return (
     <dialog
+      data-tauri-drag-region
       id="interruptedSaves"
       aria-labelledby="recoveryHeading"
       ref={dialog}
@@ -70,7 +71,7 @@ export function Recovery({ finish }: { finish: () => void }) {
         if (!busy) finish()
       }}
     >
-      <div className="line">
+      <div className="line" data-tauri-drag-region="deep">
         <h2 id="recoveryHeading">{t('Interrupted saves')}</h2>
         <button disabled={busy} onClick={finish}>
           {t('Later')}

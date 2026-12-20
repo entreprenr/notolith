@@ -279,7 +279,7 @@ export function Viewer({ item }: { item: Dialog }) {
   }, [page, pdf])
   return (
     <>
-      <div id="fileHead">
+      <div id="fileHead" data-tauri-drag-region="deep">
         <h2>{name(path)}</h2>
         {full && (
           <button {...hint('fullscreen', t('Exit fullscreen'))} onClick={() => void fullscreen()}>
