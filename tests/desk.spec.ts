@@ -1121,7 +1121,6 @@ test('note titles and text stay compact in tall and wide windows in both themes'
       const divider = page.locator('.readingTitle > h1')
       await expect(divider).toHaveCSS('border-bottom-width', '1px')
       await expect(divider).toHaveCSS('padding-bottom', '20px')
-      await expect(page.locator('.reading')).toHaveCSS('padding-top', '20px')
       await expect(page.locator('.reading > .prose')).toHaveCSS('margin-top', '0px')
       const title = (await divider.boundingBox())!
       const heading = (await page.locator('.cm-content h2').boundingBox())!
@@ -4897,9 +4896,7 @@ test('heading sizes and vertical positions match the preview while editing in bo
   }
 })
 
-test('Markdown rules match the title separator and open for editing above and below the line', async ({
-  page,
-}) => {
+test('Markdown rules match the title separator in both themes', async ({ page }) => {
   await replaceNoteBody(page, ['Before', '', '---', '', 'After'])
   const rule = page.locator('.cm-content hr')
   for (const theme of ['modern', 'medieval']) {
@@ -4916,18 +4913,66 @@ test('Markdown rules match the title separator and open for editing above and be
       )
     }
   }
-  for (const offset of [-12, 12]) {
-    const { width, height } = (await rule.boundingBox())!
-    await rule.click({ position: { x: width / 2, y: height / 2 + offset } })
-    await expect(page.locator('.cm-content')).toBeFocused()
-    const source = page.locator('.cm-line').filter({ hasText: '---' })
-    await expect(source).toHaveText('---')
-    await page.keyboard.press('End')
-    await page.keyboard.type('-')
-    await expect(source).toHaveText('----')
-    await page.keyboard.press('Backspace')
-    await page.keyboard.press('Tab')
-    await expect(rule).toBeVisible()
+})
+
+test('Medieval ornaments appear on page dividers and rendered Markdown rules', async ({ page }) => {
+  await replaceNoteBody(page, ['## Before', '', '---', '', 'After'])
+  const ornaments = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((elements) =>
+        elements.map((element) =>
+          getComputedStyle(element, '::after').maskImage.includes('divider.svg'),
+        ),
+      )
+  const dividers = '.readingTitle > h1, .reading hr, .outline, .backlinks, .fields'
+  await selectTheme(page, 'Modern')
+  expect(await ornaments(dividers)).toEqual([false, false, false, false, false])
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    expect(await ornaments(dividers)).toEqual([true, true, true, true, true])
+    expect(await ornaments('.tagGroup')).toEqual([false])
+    await page.screenshot({ path: 'test-results/dividers-' + mode + '.png' })
+  }
+  await page.setViewportSize({ width: 600, height: 800 })
+  await expect(page.locator('.reading .tagGroup')).toBeVisible()
+  expect(await ornaments('.reading .detailGroup')).toEqual([true, true, true])
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.locator('.noteTitle').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Clip to the side/ }).click()
+  await page.locator('#next').click()
+  await expect(page.locator('.clipText hr')).toBeVisible()
+  expect(await ornaments('.clipText > h1, .clipText hr')).toEqual([true, true])
+})
+
+test('editing a Markdown rule keeps the following text in place', async ({ page }) => {
+  await replaceNoteBody(page, ['Before', '', '---', '', 'After'])
+  const rule = page.locator('.cm-content hr')
+  const following = page.locator('.cm-content p').filter({ hasText: 'After' })
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
+    for (const offset of [-12, 12]) {
+      const { width, height } = (await rule.boundingBox())!
+      const before = await textPosition(following, 'After')
+      await rule.click({ position: { x: width / 2, y: height / 2 + offset } })
+      await expect(page.locator('.cm-content')).toBeFocused()
+      const source = page.locator('.cm-line').filter({ hasText: '---' })
+      await expect(source).toHaveText('---')
+      expect((await source.boundingBox())!.height).toBe(height)
+      expect(await textPosition(following, 'After')).toEqual(before)
+      await page.keyboard.press('End')
+      await page.keyboard.type('-')
+      await expect(source).toHaveText('----')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await expect(page.locator('.cm-line.sourceRule')).toHaveCount(0)
+      await page.keyboard.type('-')
+      expect(await textPosition(following, 'After')).toEqual(before)
+      await page.keyboard.press('Tab')
+      await expect(rule).toBeVisible()
+      expect(await textPosition(following, 'After')).toEqual(before)
+    }
   }
 })
 

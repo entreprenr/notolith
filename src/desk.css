@@ -2601,6 +2601,7 @@ h1 [role='alert']:not(:empty) {
     --gilt: #cc9c5f;
     --titleInk: #662118;
     --ornament: #9c6128;
+    --divider-overhang: 8px;
   }
   html[data-theme='medieval'][data-mode='dark'] {
     --desk: #160f0c;
@@ -4102,7 +4103,7 @@ article .paper.readingTitle {
   display: grid;
   flex: none;
   max-height: 50%;
-  padding-bottom: 0;
+  padding-bottom: var(--divider-overhang, 0px);
 }
 article .paper.readingTitle > h1 {
   display: grid;
@@ -4115,7 +4116,7 @@ article .paper.readingTitle > h1 {
   scrollbar-width: thin;
 }
 article .paper.reading {
-  padding-top: 20px;
+  padding-top: calc(20px - var(--divider-overhang, 0px));
 }
 .sideSheet .paper.clipText > h1 {
   margin-bottom: 20px;
@@ -4166,6 +4167,34 @@ article .paper.reading {
   border-top: 1px solid var(--rule, var(--line, #e1dfd3));
   padding-top: clamp(14px, 2.5vh, 28px);
   margin-top: clamp(17px, 3vh, 32px);
+}
+html[data-theme='medieval'] :is(.readingTitle, .clipText) > h1,
+html[data-theme='medieval'] .paper .rendered hr,
+html[data-theme='medieval'] .reading .detailGroup,
+html[data-theme='medieval'] .detailGroup + .detailGroup {
+  position: relative;
+}
+html[data-theme='medieval'] :is(.readingTitle, .clipText) > h1::after,
+html[data-theme='medieval'] .paper .rendered hr::after,
+html[data-theme='medieval'] .reading .detailGroup::after,
+html[data-theme='medieval'] .detailGroup + .detailGroup::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  width: min(80px, 80%);
+  height: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: -8px;
+  background: var(--ornament);
+  mask: url('/divider.svg') center / contain no-repeat;
+}
+html[data-theme='medieval'] :is(.readingTitle, .clipText) > h1::after {
+  top: auto;
+  bottom: -8px;
+}
+html[data-theme='medieval'] .paper .rendered hr::after {
+  top: calc(50% - 7.5px);
 }
 .detailLabel {
   display: flex;

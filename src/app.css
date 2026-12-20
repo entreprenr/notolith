@@ -506,9 +506,19 @@ footer .ask {
 .rendered :is(p, ul, ol, pre) {
   margin: 0.4em 0;
 }
+.rendered hr,
+.cm-line.sourceRule {
+  --rule-height: 29px;
+}
+.cm-line.sourceRule {
+  line-height: var(--rule-height);
+}
 .rendered hr {
+  display: grid;
+  align-items: center;
+  height: var(--rule-height);
   margin: 0;
-  padding: 14px 0;
+  padding: 0;
   border: 0;
 }
 .rendered hr::before {

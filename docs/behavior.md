@@ -55,6 +55,8 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 When editing a heading, you can add or remove leading hashes to change its level. Blank lines in the Markdown control the spacing above and below headings in both themes. The note title separator provides the gap before the first line.
 
+A Markdown divider such as `---` on its own line after a blank line keeps the same height while you edit it. In the Medieval theme, a gold ornament marks the center of each rendered divider, including those below note titles and between sections.
+
 Fenced code uses the same background, font and spacing in both modes. The preview reserves space for the hidden fences so the code stays in place.
 
 Start a line with three backticks, optionally followed by a language name, and press **Enter**. Notolith adds a matching closing fence if needed and places the caret on a blank line inside. Starting a new block above existing blocks keeps them separate, even when they have no language names. To continue writing below the block, press **Enter** at the end of the closing fence. You can erase the block from the bottom up with **Backspace** without the closing fence reappearing.

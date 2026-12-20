@@ -451,6 +451,8 @@ function editsActiveLine(transaction: Transaction) {
   transaction.changes.iterChangedRanges((from, to) => {
     if (from < before.from || to > before.to) inside = false
   })
+  const rule = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
+  if (rule.test(before.text) !== rule.test(after.text)) return false
   const marker = /^\s*(?:#{1,6}(?=\s|$)|[-+*>]|\d+[.)]|`+|~+|=+)/
   return inside && before.text.match(marker)?.[0] === after.text.match(marker)?.[0]
 }
@@ -484,7 +486,9 @@ function previews(path: string) {
           ? offset
           : start + token.raw.replace(/\n+$/, '').length
       if (!focused || firstLine.from > end || lastLine.to < start) preview(start, end)
-      else if (token.type === 'heading') {
+      else if (token.type === 'hr') {
+        decorations.push(Decoration.line({ class: 'sourceRule' }).range(start))
+      } else if (token.type === 'heading') {
         const heading = Decoration.line({ class: 'source-h' + token.depth })
         for (let position = start; position <= end; position = state.doc.lineAt(position).to + 1)
           decorations.push(heading.range(position))
