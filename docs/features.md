@@ -61,7 +61,9 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Common default shortcuts
 
-On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+Tab. **F1** opens a scrollable list of current bindings. Start typing to filter it. [commands.ts](../src/commands.ts) defines the defaults.
+Press **F1** to see current shortcuts grouped under **Reading desk**, **Note editor** and **Search**. Type to filter the list. **Escape** closes it even when a filter is active.
+
+On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+Tab. [commands.ts](../src/commands.ts) defines the defaults.
 
 | Action | Shortcut |
 | --- | --- |

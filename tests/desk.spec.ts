@@ -1606,6 +1606,49 @@ test('note shortcuts pin, tag, edit properties, move and export the displayed no
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
 })
 
+test('F1 and shortcut settings group note editing commands together', async ({ page }) => {
+  const expected = [
+    'Toggle note editing',
+    'Bold',
+    'Italic',
+    'Strikethrough',
+    'Insert checkbox list',
+    'Insert inline code',
+    'Insert code block',
+  ]
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Keyboard shortcuts' }).click()
+  const settings = page.locator('#preferences')
+  const openHelp = settings.getByRole('button', { name: 'Keyboard shortcuts' })
+  const help = page.locator('#shortcutHelp')
+  async function checkEditorGroup(dialog: Locator) {
+    const group = dialog.getByRole('group', { name: 'Note editor' })
+    await expect(group.locator('.keyRow span')).toHaveText(expected)
+    const allNames = await dialog.locator('.keyRow span').allTextContents()
+    for (const name of expected) expect(allNames.filter((label) => label === name)).toHaveLength(1)
+  }
+  await checkEditorGroup(settings)
+  await openHelp.click()
+  await checkEditorGroup(help)
+  await help.getByRole('searchbox').fill('Bold')
+  await expect(help.getByRole('heading', { level: 3 })).toHaveText('Note editor')
+  await expect(help.locator('.keyRow span')).toHaveText('Bold')
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await expect(openHelp).toBeFocused()
+})
+
+test('Escape closes filtered F1 shortcut help and returns focus to the editor', async ({ page }) => {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('F1')
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await help.getByRole('searchbox').fill('checkbox')
+  await expect(help.locator('.keyRow span')).toHaveText('Insert checkbox list')
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await expect(page.locator('.cm-content')).toBeFocused()
+})
+
 test('F1 focuses the filter and lets the shortcut list scroll under the header', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 480 })
   await page.keyboard.press('F1')
@@ -5557,6 +5600,7 @@ test('German shortcut help shows the Insert commands and macOS uses Cmd+Shift+L'
   await page.keyboard.press('Escape')
   await page.keyboard.press('F1')
   const rows = page.locator('.keyRow')
+  await expect(page.getByRole('heading', { name: 'Notizeditor' })).toBeVisible()
   await expect(rows.filter({ hasText: 'Checkliste einfügen' }).locator('kbd')).toHaveText('Cmd+Shift+L')
   await expect(rows.filter({ hasText: 'Inline-Code einfügen' })).toHaveCount(1)
   await expect(rows.filter({ hasText: 'Codeblock einfügen' })).toHaveCount(1)

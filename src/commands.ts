@@ -75,6 +75,11 @@ export const commands: Record<string, [string, string]> = {
   mode1: ['Filenames', 'Alt+2'],
   mode2: ['Contents', 'Alt+3'],
 }
+export function shortcutGroup(id: string) {
+  if (id.startsWith('mode')) return 'Search'
+  if (id === 'editor' || isFormattingCommand(id)) return 'Note editor'
+  return 'Reading desk'
+}
 export const binding = (id: string) => state().general.bindings[id] ?? commands[id]?.[1] ?? ''
 const readingArrows: Record<string, string> = { previous: '←', next: '→' }
 export function boundCommand(key: string) {

@@ -29,7 +29,7 @@ import {
   t,
   useDesk,
 } from './store'
-import { chord, commands, eligible, label, shortcut, binding } from './commands'
+import { chord, commands, eligible, label, shortcut, shortcutGroup, binding } from './commands'
 import { key, name, reordered, webAddress } from './model'
 import { Updates } from './Updates'
 import { Integration, Servers } from './assistant'
@@ -322,6 +322,11 @@ function Keys({ help = false }: { help?: boolean }) {
       className={help ? 'shortcutList' : undefined}
       tabIndex={help ? 0 : undefined}
       onKeyDown={(event) => {
+        if (help && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          event.stopPropagation()
+          return dismiss()
+        }
         if (!recording) return
         event.preventDefault()
         if (event.key === 'Escape') return record('')
@@ -352,12 +357,13 @@ function Keys({ help = false }: { help?: boolean }) {
       <span role="status" className="screenReader">
         {ids.length}
       </span>
-      {['Reading desk', 'Search'].map((group, index) => (
-        <div key={group}>
-          <h3>{t(group)}</h3>
-          {ids
-            .filter((id) => id.startsWith('mode') === !!index)
-            .map((id) => (
+      {['Reading desk', 'Note editor', 'Search'].map((group) => {
+        const members = ids.filter((id) => shortcutGroup(id) === group)
+        if (!members.length) return null
+        return (
+          <div key={group} role="group" aria-label={t(group)}>
+            <h3>{t(group)}</h3>
+            {members.map((id) => (
               <div className="keyRow" key={id}>
                 <span>{label(id)}</span>
                 {help ? (
@@ -372,8 +378,9 @@ function Keys({ help = false }: { help?: boolean }) {
                 )}
               </div>
             ))}
-        </div>
-      ))}
+          </div>
+        )
+      })}
     </div>
   )
 }

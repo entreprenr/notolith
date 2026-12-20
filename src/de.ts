@@ -202,6 +202,7 @@ export const german: Record<string, string> = {
   'Not checked yet': 'Noch nicht geprüft',
   note: 'Notiz',
   Note: 'Notiz',
+  'Note editor': 'Notizeditor',
   'Note changed on disk': 'Datei wurde extern geändert',
   notes: 'Notizen',
   'Notes in subfolders stay where they are.': 'Notizen in Unterordnern bleiben an ihrem Ort.',

@@ -252,7 +252,9 @@ Place files under the library’s top-level `Attachments` folder using the files
 
 ## Settings and updates
 
-Language, shortcut overrides, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings apply across libraries. System language uses German for a German locale and English otherwise. Shortcut collisions are checked separately for desk commands and search modes.
+Language, shortcut overrides, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings apply across libraries. System language uses German for a German locale and English otherwise.
+
+In **Settings → Keyboard shortcuts**, the **Note editor** group contains the editing toggle and Markdown formatting and insertion commands. Notolith checks for shortcut conflicts across **Reading desk** and **Note editor** together. It checks **Search** modes separately.
 
 Themes, appearance, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts are library-specific and stored on this device. New libraries start in Modern light mode with AI disabled. Changing the library selector in a settings panel lets you edit another library’s preferences without switching the desk.
 
