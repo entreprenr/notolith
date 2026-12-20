@@ -4725,6 +4725,34 @@ test('trailing whitespace on the last task does not add a row before a divider',
   expect(await divider.boundingBox()).toEqual(preview)
 })
 
+test('checklist preview aligns wrapped and continued lines with the first word', async ({ page }) => {
+  await replaceNoteBody(page, [
+    '- [ ] Something important',
+    '',
+    '1. [x] Finished',
+    '   yesterday',
+    '',
+    '   Details',
+  ])
+  await page.addStyleTag({ content: '.cm-content .rendered li { width: 9em }' })
+  const items = page.locator('.cm-content li')
+  await expect(items).toHaveCount(2)
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    await page.evaluate(() => document.fonts.ready)
+    const first = await textPosition(items.first(), 'Something')
+    const wrapped = await textPosition(items.first(), 'important')
+    expect(wrapped.y).toBeGreaterThan(first.y)
+    expect(wrapped.x).toBeCloseTo(first.x, 0)
+    const checked = await textPosition(items.last(), 'Finished')
+    for (const word of ['yesterday', 'Details']) {
+      const continued = await textPosition(items.last(), word)
+      expect(continued.y).toBeGreaterThan(checked.y)
+      expect(continued.x).toBeCloseTo(checked.x, 0)
+    }
+  }
+})
+
 test('editing a checklist keeps the following paragraph in place', async ({ page }) => {
   const tasks = ['- [ ] First', '- [x] Second', '- [ ] Third']
   await replaceNoteBody(page, ['Before', '', ...tasks, '', 'After'])

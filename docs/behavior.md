@@ -75,7 +75,7 @@ The editor highlights the full line at the moving end of the selection. In the M
 
 Checking a task in the main preview changes its Markdown marker. Use the **×** after a checked task to remove the entire item, including any nested list. The button disappears while you edit the list source. Clipped and embedded content is read-only.
 
-Trailing spaces on the last list item stay editable without adding a blank line in preview. Checkboxes fit within the text line. Long items can still wrap differently while editing.
+Trailing spaces on the last list item stay editable without adding a blank line in preview. In the preview, wrapped lines and additional paragraphs in a task align with its first word. Long items can still wrap differently while editing.
 
 **Home** and **End** move to the start and end of the current Markdown line, even when it wraps across several rows. In a list, **Home** first moves to the text after the bullet, number or checkbox. Press **Home** again to reach the start of the line. **Shift+Home** selects all the way to the start, including indentation and list markers. **Shift+End** selects to the end.
 

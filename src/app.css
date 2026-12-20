@@ -679,9 +679,18 @@ footer .ask {
 .rendered li:has(> input, > p > input) {
   list-style: none;
 }
-.cm-content .rendered li input[type='checkbox'] {
-  margin-right: 0.25em;
-  vertical-align: middle;
+.paper .rendered li:has(> input[type='checkbox'], > p > input[type='checkbox']) {
+  position: relative;
+  padding-inline-start: 1.5em;
+  min-block-size: 1lh;
+}
+.paper .rendered li input[type='checkbox'] {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0.5lh;
+  translate: 0 -50%;
+  font: inherit;
+  margin: 0;
 }
 .rendered li:has(> input[type='checkbox']:checked, > p > input[type='checkbox']:checked) {
   text-decoration: line-through;
