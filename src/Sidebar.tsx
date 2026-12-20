@@ -37,7 +37,7 @@ export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabl
 }
 
 export function Sidebar() {
-  const { closed, root, roots, active, section, prefs, files, branches } = useDeskLayout()
+  const { closed, root, roots, active, section, prefs, files, branches, snapshot } = useDeskLayout()
   const [hover, setHover] = useState('')
   const [revealedTags, setRevealedTags] = useState<string[]>([])
   const timeout = useRef(0)
@@ -267,6 +267,7 @@ export function Sidebar() {
             >
               <Paperclip />
               {label('files')}
+              <span className="count">{Object.keys(snapshot.attachments).length}</span>
             </button>
             {prefs.links.map(({ name, url }, index) => (
               <button

@@ -162,7 +162,10 @@ test.beforeEach(async ({ page }) => {
               Object.entries(notes).map(([path, text]) => [path, { ...info, text }]),
             ),
             folders,
-            attachments: { [sessionStorage.getItem('testFile') ?? 'Attachments/Example.txt']: info },
+            attachments:
+              root === '/Other'
+                ? {}
+                : { [sessionStorage.getItem('testFile') ?? 'Attachments/Example.txt']: info },
             errors: [],
           }
         case 'change':
@@ -1535,6 +1538,20 @@ test('one Escape dismisses a populated search and restores focus without opening
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('#search')).toBeFocused()
   await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+test('the sidebar counts all attachments in the active library regardless of the filter', async ({
+  page,
+}) => {
+  const count = page.locator('#attachmentToggle .count')
+  await expect(count).toHaveText('1')
+  await page.locator('#attachmentToggle').click()
+  await page.locator('#fileFilter').fill('no matches')
+  await expect(page.locator('#fileTable th').first()).toHaveText('0')
+  await expect(count).toHaveText('1')
+  await page.locator('#backToNotes').click()
+  await pressShortcut(page, 'nextLibrary')
+  await expect(count).toHaveText('0')
 })
 
 async function openAttachment(page: Page, filename: string, data: string) {
