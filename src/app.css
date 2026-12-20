@@ -427,7 +427,7 @@ footer .ask {
   resize: vertical;
   margin: 0;
 }
-.reading > :is(.tags, [role='alert']) + .prose {
+.reading > [role='alert'] + .prose {
   margin-top: 20px;
 }
 .cm-editor {

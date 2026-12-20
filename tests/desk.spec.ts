@@ -1066,13 +1066,49 @@ async function selectTheme(page: Page, theme: string, mode = 'Light') {
   await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase())
 }
 
+test('the title stays visible and single-page tags follow the note body', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('largeLibrary', 'yes'))
+  await page.reload()
+  const divider = page.locator('.readingTitle > h1')
+  const reading = page.locator('.reading')
+  const tags = page.locator('.tags')
+  for (const width of [1280, 720, 800]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(page.locator('article')).toHaveCount(width > 800 ? 2 : 1)
+    await reading.evaluate((element) => element.scrollTo(0, 0))
+    if (width <= 800) {
+      await expect(tags).not.toBeInViewport()
+      await expect(reading.locator('.prose + .tagGroup + .backlinks + .fields')).toHaveCount(1)
+      await expect(reading.locator('.detailLabel')).toHaveText(['Tags', 'Backlinks', 'Properties'])
+    }
+    await expect(divider).toHaveCSS('border-bottom-width', '1px')
+    const initial = await divider.boundingBox()
+    await reading.evaluate((element) => element.scrollTo(0, 400))
+    await expect(reading).toHaveJSProperty('scrollTop', 400)
+    if (width <= 800) await tags.scrollIntoViewIfNeeded()
+    await expect(tags).toBeInViewport()
+    expect(await divider.boundingBox()).toEqual(initial)
+  }
+})
+
+test('a long wrapped title leaves the divider and editor visible', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 500 })
+  const title = 'A long note title '.repeat(12).trim()
+  await page.locator('.noteTitle').click()
+  await page.locator('.titleField').fill(title)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.noteTitle')).toHaveText(title)
+  await expect(page.locator('.readingTitle > h1')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.cm-content h2')).toBeInViewport()
+})
+
 test('note titles and text stay compact in tall and wide windows in both themes', async ({ page }) => {
   const paragraph = page.locator('.rendered p').first()
   for (const theme of ['Modern', 'Medieval']) {
     await selectTheme(page, theme)
     await page.setViewportSize({ width: 1280, height: 1440 })
     await expect(page.locator('article')).toHaveCount(1)
-    await expect(page.locator('.reading > .prose')).toHaveCSS('margin-top', '20px')
+    await expect(page.locator('.reading > .prose')).toHaveCSS('margin-top', '0px')
     const size = await paragraph.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
     expect(size).toBeGreaterThanOrEqual(14)
     expect(size).toBeLessThan(15)
@@ -1082,15 +1118,15 @@ test('note titles and text stay compact in tall and wide windows in both themes'
       await expect(paragraph).toHaveCSS('line-height', '22.5px')
       await expect(page.locator('.cm-content')).toHaveCSS('font-size', '15px')
       await expect(page.locator('.noteTitle')).toHaveCSS('font-size', '28px')
-      const divider = page.locator('.reading > h1')
+      const divider = page.locator('.readingTitle > h1')
       await expect(divider).toHaveCSS('border-bottom-width', '1px')
       await expect(divider).toHaveCSS('padding-bottom', '20px')
-      await expect(divider).toHaveCSS('margin-bottom', '20px')
+      await expect(page.locator('.reading')).toHaveCSS('padding-top', '20px')
       await expect(page.locator('.reading > .prose')).toHaveCSS('margin-top', '0px')
       const title = (await divider.boundingBox())!
       const heading = (await page.locator('.cm-content h2').boundingBox())!
       expect(heading.y - title.y - title.height).toBe(20)
-      await expect(page.locator('.reading')).toHaveCSS(
+      await expect(page.locator('.readingTitle')).toHaveCSS(
         'padding-top',
         theme === 'Modern' ? '28px' : '16px',
       )
@@ -4873,7 +4909,7 @@ test('Markdown rules match the title separator and open for editing above and be
         { theme, mode },
       )
       const separator = await page
-        .locator('.reading > h1')
+        .locator('.readingTitle > h1')
         .evaluate((title) => getComputedStyle(title).borderBottom)
       expect(await rule.evaluate((element) => getComputedStyle(element, '::before').borderTop)).toBe(
         separator,

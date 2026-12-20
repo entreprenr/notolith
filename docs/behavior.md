@@ -33,7 +33,7 @@ Scans read files without editing them. A note that cannot be decoded or changes 
 
 ### Layout and controls
 
-Landscape shows the current note on the left and its details on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. Portrait and square windows show tags above the editor and properties and backlinks below. Chat overlays the page there and closes when opening a note. Narrow windows collapse the sidebar when a note opens.
+The note title and its divider stay visible as you scroll. Landscape shows the current note on the left and its details on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. In portrait and square windows, Tags, Backlinks and Properties appear below the note body and scroll with it. Chat overlays the page there and closes when opening a note. Narrow windows collapse the sidebar when a note opens.
 
 Page zoom starts at 100% and changes in ten-point steps. It scales both pages independently of the surrounding controls. The attachment viewer has separate zoom controls. The reading page restores its saved scroll position for each library and path.
 

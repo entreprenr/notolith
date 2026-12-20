@@ -10,11 +10,11 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 - Browse a combined folder and tag tree with nested branches, note counts, direct matches and empty folders.
 - Page through all notes, one branch, recent notes or bookmarks. Use page controls, keyboard shortcuts or horizontal swipes. See the current section and position.
 - Revisit the ten most recent notes, forget an entry or clear the list. Bookmark notes, drag them into reading order and pin one as the library’s home.
-- Save each note’s scroll position. Add and reorder named web links in the sidebar.
+- Keep the title visible while scrolling and save each note’s scroll position. Add and reorder named web links in the sidebar.
 
 ## Reading and editing
 
-- Use a single page in portrait or square windows. In landscape, use the facing page for tags, a clickable table of contents, properties and backlinks. Clip a read-only note there for reference while editing another.
+- In portrait or square windows, scroll past the note body to see tags, backlinks and properties on the same page. In landscape, use the facing page for tags, a clickable table of contents, properties and backlinks. Clip a read-only note there for reference while editing another.
 - Collapse the sidebar, enter fullscreen and zoom the pages from 60% to 200%.
 - Edit Markdown in place with line wrapping, undo and redo. Preview headings, emphasis, strikethrough, horizontal rules, quotations, code, tables and nested lists. Check off tasks in the preview.
 - Create notes with an optional folder and tags, rename from the title or menu, move, delete, copy a relative or absolute path and reveal the file in the system file manager.

@@ -379,9 +379,14 @@ function Properties({ note }: { note: Note }) {
     </div>
   )
 }
-function Details({ note }: { note: Note }) {
+function Details({ note, showOutline }: { note: Note; showOutline?: boolean }) {
   return (
     <>
+      <div className="detailGroup tagGroup">
+        <div className="detailLabel">{t('Tags')}</div>
+        <Tags note={note} />
+      </div>
+      {showOutline && <Outline note={note} />}
       <Backlinks path={note.path} title={t('Backlinks')} />
       <Properties note={note} />
     </>
@@ -558,6 +563,9 @@ export function Book() {
     home = prefs.home === active
   const content = (
     <>
+      <div className="paper readingTitle">
+        <Title path={active} />
+      </div>
       <div
         ref={paper}
         className="paper reading"
@@ -567,7 +575,6 @@ export function Book() {
             preference({ positions: { ...state().prefs.positions, [active]: position } })
         }}
       >
-        <Title path={active} />
         {note.invalid && <div role="alert">{t('Invalid YAML')}</div>}
         {paused[active] === 'conflict' && (
           <div role="alert">
@@ -575,7 +582,6 @@ export function Book() {
             <button onClick={() => dialog('conflict', { path: active })}>{t('Resolve')}</button>
           </div>
         )}
-        {!wide && <Tags note={note} />}
         <Editor note={note} />
         {!wide && <Details note={note} />}
       </div>
@@ -627,12 +633,7 @@ export function Book() {
       {wide && (
         <article className={'details ' + (clip ? 'covered' : '')} data-path={active} style={pageStyle}>
           <div key={active} className="paper" inert={!!clip}>
-            <div className="detailGroup">
-              <div className="detailLabel">{t('Tags')}</div>
-              <Tags note={note} />
-            </div>
-            <Outline note={note} />
-            <Details note={note} />
+            <Details note={note} showOutline />
           </div>
           <div className="number">&nbsp;</div>
           {clip && <Sheet key={clip} note={current(clip)} />}

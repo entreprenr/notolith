@@ -197,12 +197,6 @@ h2,
 p {
   margin: 0.5em 0 1em;
 }
-.tags {
-  font: 13px system-ui;
-  color: var(--secondary, #59745f);
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line, #e1dfd3);
-}
 blockquote {
   margin: 1.3em 0;
   padding-left: 17px;
@@ -817,9 +811,6 @@ header button,
   }
   .number {
     padding: 10px;
-  }
-  .tags {
-    padding-bottom: 15px;
   }
   blockquote {
     margin-inline: 0;
@@ -2059,7 +2050,8 @@ html[data-fullscreen] #fileViewer {
   align-items: start;
   gap: 6px;
   position: relative;
-  padding-bottom: 17px;
+  font: 13px system-ui;
+  color: var(--secondary, #59745f);
 }
 .tagItems {
   display: flex;
@@ -2139,7 +2131,7 @@ html[data-fullscreen] #fileViewer {
   position: absolute;
   z-index: 3;
   left: 0;
-  top: calc(100% - 12px);
+  top: calc(100% + 4px);
   width: min(100%, 330px);
   max-height: min(230px, 34dvh);
 }
@@ -3209,25 +3201,6 @@ h1 [role='alert']:not(:empty) {
     border-color: var(--quoteLine);
     font-style: italic;
   }
-  html[data-theme='medieval'] .tags {
-    position: relative;
-    border-color: var(--rule);
-    padding-bottom: 14px;
-  }
-  html[data-theme='medieval'] .tags:after {
-    position: absolute;
-    pointer-events: none;
-    bottom: -3px;
-    left: calc(50% - 3px);
-    content: '';
-    width: 6px;
-    height: 6px;
-    background: var(--ornament);
-    transform: rotate(45deg);
-    box-shadow:
-      5px -5px 0 -1.5px var(--ornament),
-      -5px 5px 0 -1.5px var(--ornament);
-  }
   html[data-theme='medieval'] .tagChip {
     background: #73430e12;
     color: var(--labelInk);
@@ -4125,13 +4098,31 @@ footer:has(#ai[hidden]) #position {
   }
 }
 /* The facing leaf belongs to the same note. */
-.reading h1 {
-  padding-right: clamp(22px, 3vw, 44px);
+article .paper.readingTitle {
+  display: grid;
+  flex: none;
+  max-height: 50%;
+  padding-bottom: 0;
 }
-article:has(+ .details) .reading > h1,
+article .paper.readingTitle > h1 {
+  display: grid;
+  min-height: 0;
+  padding-right: clamp(22px, 3vw, 44px);
+  margin-bottom: 0;
+}
+.readingTitle .noteTitle {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+article .paper.reading {
+  padding-top: 20px;
+}
+.sideSheet .paper.clipText > h1 {
+  margin-bottom: 20px;
+}
+.readingTitle > h1,
 .sideSheet .paper.clipText > h1 {
   padding-bottom: 20px;
-  margin-bottom: 20px;
   border-bottom: 1px solid var(--rule, var(--line, #e1dfd3));
 }
 .prose :is(h2, h3, h4, h5, h6):focus {
@@ -4191,13 +4182,6 @@ html[data-theme='medieval'] .detailLabel {
   font: 700 16px/1.3 var(--folio);
   letter-spacing: 0.075em;
   color: var(--labelInk);
-}
-.details .paper .tags {
-  padding: 0;
-  border: 0;
-}
-.details .paper .tags:after {
-  display: none;
 }
 .details .paper {
   padding-bottom: clamp(24px, 4vw, 60px);
@@ -4325,12 +4309,9 @@ html[data-theme='medieval'] .backlinks button {
   }
 }
 
-.details .detailGroup:first-child {
+.tagGroup {
   position: relative;
   z-index: 2;
-}
-.details .tags #tagChoices {
-  top: calc(100% + 4px);
 }
 .prose .noteBody h1 {
   font-size: 1.5em;
