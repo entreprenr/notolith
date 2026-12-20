@@ -32,41 +32,36 @@ import { isFormattingCommand } from './formatting'
 import { pageZoom } from './settingsStorage'
 
 export const commands: Record<string, [string, string]> = {
-  sidebar: ['Toggle sidebar', 'Ctrl+\\'],
+  sidebar: ['Toggle sidebar', 'Ctrl+Tab'],
   search: ['Search', 'Ctrl+F'],
   replace: ['Replace', mac ? 'Ctrl+Alt+F' : 'Ctrl+H'],
   fullscreen: ['Toggle fullscreen', 'F11'],
   zoomIn: ['Zoom in', 'Ctrl++'],
   zoomOut: ['Zoom out', 'Ctrl+-'],
   resetZoom: ['Reset zoom', 'Ctrl+0'],
-  settings: ['Settings', 'Ctrl+,'],
+  settings: ['Settings', 'Ctrl+Alt+S'],
   theme: ['Toggle light and dark mode', 'Alt+Shift+L'],
   chat: ['Ask your library', 'Ctrl+K'],
   libraries: ['Switch library', 'Ctrl+O'],
   cycle: ['Next library', 'Ctrl+Shift+O'],
-  all: ['All notes', 'Alt+1'],
+  bookmarks: ['Bookmarks', 'Alt+1'],
   recent: ['Recent notes', 'Alt+2'],
-  bookmarks: ['Bookmarks', 'Alt+3'],
+  all: ['All notes', 'Alt+3'],
   files: ['Attachments', 'Alt+4'],
-  tags: ['Focus folders and tags', 'Alt+T'],
-  notes: ['Focus notes', 'Alt+N'],
   menu: ['Open context menu', 'Shift+F10'],
   add: ['Add note', 'Ctrl+N'],
-  convert: ['Convert to folder', 'Alt+Shift+G'],
-  tag: ['Add tag', 'Alt+Shift+T'],
-  pin: ['Pin as home', 'Alt+Shift+P'],
-  bookmark: ['Add bookmark', 'Alt+Shift+E'],
-  backlinks: ['Backlinks', 'Alt+Shift+B'],
-  property: ['Add property', 'Alt+Shift+M'],
+  tag: ['Add tag', 'Ctrl+Shift+T'],
+  pin: ['Pin as home', 'Ctrl+Shift+H'],
+  bookmark: ['Add bookmark', 'Ctrl+Shift+B'],
+  property: ['Add property', 'Ctrl+Shift+P'],
   rename: ['Rename…', 'F2'],
-  move: ['Move note…', 'Alt+Shift+V'],
-  export: ['Export to PDF…', 'Alt+Shift+X'],
+  move: ['Move note…', 'Ctrl+Shift+M'],
+  export: ['Export to PDF…', 'Ctrl+P'],
   copy: ['Copy file path', 'Alt+Shift+C'],
   show: ['Show in system explorer', 'Alt+Shift+F'],
   delete: ['Delete note…', 'Alt+Shift+D'],
   previous: ['Previous', 'Alt+←'],
   next: ['Next', 'Alt+→'],
-  ribbon: ['Toggle bookmark', 'Alt+Shift+←'],
   help: ['Keyboard shortcuts', 'F1'],
   bold: ['Bold', 'Ctrl+B'],
   italic: ['Italic', 'Ctrl+I'],
@@ -83,7 +78,10 @@ export function boundCommand(key: string) {
   return Object.keys(commands).find((id) => !id.startsWith('mode') && binding(id) === key)
 }
 export function shortcut(id: string, includeAlternates = true) {
-  const primary = mac ? binding(id).replace('Ctrl', 'Cmd').replace('Alt', 'Option') : binding(id)
+  if (!commands[id]) return ''
+  const keys = binding(id)
+  const primary =
+    mac && keys !== 'Ctrl+Tab' ? keys.replace('Ctrl', 'Cmd').replace('Alt', 'Option') : keys
   const arrow = readingArrows[id]
   if (!includeAlternates || !arrow || boundCommand(arrow)) return primary
   return primary + ' / ' + arrow
@@ -171,6 +169,12 @@ export async function renameNote(path: string, value: string) {
     throw Error(t('Invalid name'))
   await moveNote(path, join(parent(path), value.trim() + path.slice(-3)))
 }
+async function focusSection(section: string) {
+  if (state().full) await fullscreen()
+  patch({ closed: false })
+  select(section)
+  focus(`nav [data-section="${section}"]`)
+}
 export function run(id: string, options: Partial<Dialog> = {}) {
   const { root, roots, prefs, active, files, section } = state()
   const path = options.path || (!files ? active : '')
@@ -205,19 +209,8 @@ export function run(id: string, options: Partial<Dialog> = {}) {
   if (!root) return
   if (id === 'search') return dialog(id)
   if (id === 'chat' && eligible() && !files) return patch({ clip: 'chat' })
-  if (['all', 'bookmarks', 'recent'].includes(id)) return select(id)
+  if (['bookmarks', 'recent', 'all'].includes(id)) return focusSection(id)
   if (id === 'files') return patch({ files: true })
-  if (id === 'notes' || id === 'tags') {
-    if (state().full) void fullscreen()
-    patch({ closed: false })
-    if (id === 'tags' && ((!section.startsWith('#') && section !== 'all') || files)) select('all')
-    return requestAnimationFrame(() => {
-      const target =
-        document.querySelector<HTMLElement>(id === 'tags' ? 'nav [data-tag]' : 'nav [data-path]') ??
-        document.querySelector<HTMLElement>('nav button.on')
-      target?.focus()
-    })
-  }
   if (id === 'clear') return membership('recent', [])
   if (id === 'forget')
     return membership(
@@ -254,22 +247,15 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       return dialog(id === 'rename' ? 'branch' : id, { tag, directory })
     }
   }
-  if (id === 'ribbon' && active && !files) return bookmark(active)
   if (!path || !current(path)) return
   if (id === 'pin' || id === 'bookmark') return bookmark(path, id === 'pin')
   if (id === 'clip' && state().wide) return patch({ clip: path })
-  if (['property', 'backlinks', 'tag'].includes(id)) {
+  if (id === 'property' || id === 'tag') {
     if (files) return
     if (active !== path) openNote(path)
     patch({ clip: '' })
     if (id === 'tag')
       return requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.addTag')?.click())
-    if (id === 'backlinks')
-      return requestAnimationFrame(() => {
-        const first = document.querySelector<HTMLButtonElement>('.backlinks button')
-        if (first) first.focus()
-        else notice('No notes link to this note.')
-      })
   }
   if (id === 'show') return invoke('show_file', { root, path, open: false })
   if (id === 'export') {
@@ -289,7 +275,9 @@ export function chord(event: KeyboardEvent) {
     if (event.key === '-' || event.key === '0') return 'Ctrl+' + event.key
   }
   const special: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' }
-  const letter = event.code.startsWith('Key') && event.altKey ? event.code.slice(3) : event.key
+  const letter = event.altKey
+    ? (event.code.match(/^(?:Key|Digit)([A-Z0-9])$/)?.[1] ?? event.key)
+    : event.key
   const key = special[letter] ?? (letter.length === 1 ? letter.toUpperCase() : letter)
   return [
     event.ctrlKey || event.metaKey ? 'Ctrl' : '',

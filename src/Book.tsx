@@ -590,10 +590,10 @@ export function Book() {
         className={'bookmark ' + (home ? 'home' : bookmarked ? 'yes' : '')}
         aria-pressed={bookmarked}
         {...hint(
-          'ribbon',
+          'bookmark',
           t(home ? 'Remove bookmark and unpin' : bookmarked ? 'Remove bookmark' : 'Add bookmark'),
         )}
-        onClick={() => run('ribbon')}
+        onClick={() => run('bookmark')}
       >
         {home && <Pin />}
       </button>

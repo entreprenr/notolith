@@ -61,7 +61,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Common default shortcuts
 
-Use Cmd for Ctrl and Option for Alt on macOS. **F1** opens a scrollable list of current bindings. Start typing to filter it. [commands.ts](../src/commands.ts) defines the defaults.
+On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+Tab. **F1** opens a scrollable list of current bindings. Start typing to filter it. [commands.ts](../src/commands.ts) defines the defaults.
 
 | Action | Shortcut |
 | --- | --- |
@@ -70,12 +70,11 @@ Use Cmd for Ctrl and Option for Alt on macOS. **F1** opens a scrollable list of 
 | Inline code, fenced code block | Ctrl+E, Ctrl+Shift+C |
 | Replace | Ctrl+H or Cmd+Option+F on macOS |
 | Switch library, cycle to next | Ctrl+O, Ctrl+Shift+O |
-| All notes, recent notes, bookmarks, attachments | Alt+1 through Alt+4 |
-| Focus folders and tags, focus notes | Alt+T, Alt+N |
+| Bookmarks, recent notes, all notes, attachments | Alt+1 through Alt+4 |
 | Previous or next note | Alt+←, Alt+→ |
 | Context menu, rename | Shift+F10, F2 |
-| Toggle bookmark, pin as home | Alt+Shift+E, Alt+Shift+P |
-| Toggle bookmark on the active note | Alt+Shift+← |
-| Backlinks | Alt+Shift+B |
-| Settings, toggle sidebar, fullscreen | Ctrl+Comma, Ctrl+Backslash, F11 |
+| Add tag, add property | Ctrl+Shift+T, Ctrl+Shift+P |
+| Pin as home, add or remove bookmark | Ctrl+Shift+H, Ctrl+Shift+B |
+| Move note, export to PDF | Ctrl+Shift+M, Ctrl+P |
+| Settings, toggle sidebar, fullscreen | Ctrl+Alt+S, Ctrl+Tab, F11 |
 | Zoom in, zoom out, reset | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |

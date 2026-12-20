@@ -12,7 +12,7 @@ async function pressShortcut(
     add: modifier + '+n',
     replace: mac ? 'Meta+Alt+f' : 'Control+h',
     search: modifier + '+f',
-    settings: modifier + '+,',
+    settings: modifier + '+Alt+s',
     nextLibrary: modifier + '+Shift+o',
   }
   await page.keyboard.press(shortcuts[command])
@@ -135,6 +135,9 @@ test.beforeEach(async ({ page }) => {
           return
         case 'plugin:opener|open_url':
           sessionStorage.setItem('openedUrl', parameters.url)
+          return
+        case 'export_pdf':
+          sessionStorage.setItem('exportedPdf', parameters.name)
           return
         case 'load_document':
           return JSON.parse(sessionStorage.getItem(document) ?? 'null')
@@ -1327,6 +1330,70 @@ test.describe('touch zoom', () => {
   })
 })
 
+test('section shortcuts reveal and focus the sidebar in reading order', async ({ page }) => {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('Control+Tab')
+  await expect(page.locator('nav')).toBeHidden()
+  await page.keyboard.press('Alt+1')
+  await expect(page.locator('[data-section="bookmarks"]')).toBeFocused()
+  await page.keyboard.press('F11')
+  await expect(page.locator('#exitFullscreen')).toBeFocused()
+  await page.keyboard.press('Alt+2')
+  await expect(page.locator('[data-section="recent"]')).toBeFocused()
+  await page.keyboard.press('Alt+4')
+  await page.keyboard.press('Alt+3')
+  await expect(page.locator('[data-section="all"]')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('nav [data-tag]').first()).toBeFocused()
+})
+
+test('the shortcut recorder accepts Ctrl+Tab while reserving plain Tab', async ({ page }) => {
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Keyboard shortcuts' }).click()
+  const binding = page.locator('.keyRow').filter({ hasText: 'Toggle sidebar' }).locator('.binding')
+  await binding.click()
+  await page.keyboard.press('Tab')
+  await expect(binding).toHaveText('…')
+  await page.keyboard.press('Control+Tab')
+  await expect(binding).toHaveText('Ctrl+Tab')
+})
+
+test('shortcut help follows sidebar order and omits retired commands', async ({ page }) => {
+  await page.keyboard.press('F1')
+  const rows = page.locator('.keyRow span')
+  await expect(rows.first()).toBeVisible()
+  const names = await rows.allTextContents()
+  const start = names.indexOf('Bookmarks')
+  expect(names.slice(start, start + 3)).toEqual(['Bookmarks', 'Recent notes', 'All notes'])
+  for (const name of [
+    'Focus folders and tags',
+    'Focus notes',
+    'Convert to folder',
+    'Backlinks',
+    'Toggle bookmark',
+  ])
+    expect(names).not.toContain(name)
+})
+
+test('note shortcuts pin, tag, edit properties, move and export the displayed note', async ({
+  page,
+}) => {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+Shift+h')
+  await expect(page.locator('.bookmark.home')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+Shift+t')
+  await expect(page.getByRole('textbox', { name: 'Add tag' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await expect(page.getByText('Manage properties…')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+Shift+m')
+  await expect(page.getByRole('dialog', { name: /Move note/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+p')
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
+})
+
 test('F1 focuses the filter and lets the shortcut list scroll under the header', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 480 })
   await page.keyboard.press('F1')
@@ -2196,7 +2263,7 @@ test('bookmark shortcuts and labels in English and German', async ({ page }) => 
   const ribbon = page.locator('.bookmark')
   await expect(section).toContainText('Bookmarks')
   await expect(ribbon).toHaveAccessibleName('Add bookmark')
-  await page.keyboard.press('Alt+Shift+e')
+  await page.keyboard.press('ControlOrMeta+Shift+b')
   await expect(ribbon).toHaveAccessibleName('Remove bookmark')
   await pressShortcut(page, 'settings')
   await page.getByLabel('Language').selectOption('de')
@@ -2205,7 +2272,7 @@ test('bookmark shortcuts and labels in English and German', async ({ page }) => 
   await expect(ribbon).toHaveAccessibleName('Lesezeichen entfernen')
   await ribbon.click()
   await expect(ribbon).toHaveAccessibleName('Lesezeichen setzen')
-  await page.keyboard.press('Alt+3')
+  await page.keyboard.press('Alt+1')
   await expect(section).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByText('Keine Lesezeichen').first()).toBeVisible()
 })
@@ -2630,6 +2697,16 @@ test('Add note shortcut focuses the title and Down opens Folder without changing
   await expect(options.getByRole('option').first()).toHaveCSS('padding', '8px 10px')
   await expect(folder).toHaveCSS('height', '32px')
   await expect(folder).toHaveValue('')
+})
+
+test('macOS sidebar shortcuts use Control+Tab and recognize Option with a digit', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }))
+  await page.reload()
+  await expect(page.locator('#sidebar')).toHaveAttribute('title', 'Collapse sidebar (Ctrl+Tab)')
+  await page.keyboard.press('Control+Tab')
+  await expect(page.locator('nav')).toBeHidden()
+  await page.locator('body').dispatchEvent('keydown', { altKey: true, code: 'Digit1', key: '¡' })
+  await expect(page.locator('[data-section="bookmarks"]')).toBeFocused()
 })
 
 test('macOS shows and accepts Cmd+N for Add note', async ({ page }) => {
@@ -4915,12 +4992,12 @@ test('Markdown shortcuts follow reassignment in the open editor', async ({ page 
   await page.getByRole('tab', { name: 'Keyboard shortcuts' }).click()
   const binding = page.locator('.keyRow').filter({ hasText: 'Bold' }).locator('.binding')
   await binding.click()
-  await page.keyboard.press('ControlOrMeta+Shift+b')
-  await expect(binding).toContainText('Shift+B')
+  await page.keyboard.press('ControlOrMeta+Shift+j')
+  await expect(binding).toContainText('Shift+J')
   await page.keyboard.press('Escape')
   await page.locator('.cm-content p').click()
   await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.press('ControlOrMeta+Shift+b')
+  await page.keyboard.press('ControlOrMeta+Shift+j')
   await expect(page.locator('.cm-line')).toHaveText('**Word**')
 })
 

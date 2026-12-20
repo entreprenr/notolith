@@ -325,7 +325,8 @@ function Keys({ help = false }: { help?: boolean }) {
         if (!recording) return
         event.preventDefault()
         if (event.key === 'Escape') return record('')
-        if (!['Meta', 'Control', 'Shift', 'Alt', 'Tab'].includes(event.key))
+        if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey) return
+        if (!['Meta', 'Control', 'Shift', 'Alt'].includes(event.key))
           assign(recording, chord(event.nativeEvent))
       }}
     >
