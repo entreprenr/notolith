@@ -130,6 +130,13 @@ export function renderAnswer(markdown: string) {
   return container
 }
 
+const codeHighlights = new WeakMap<HTMLElement, Promise<void>>()
+
+export function waitForCodeHighlights(container: HTMLElement) {
+  const blocks = container.querySelectorAll<HTMLElement>('pre > code')
+  return Promise.all(Array.from(blocks, (block) => codeHighlights.get(block)))
+}
+
 function sanitizedMarkdown(html: string, highlight = false) {
   const container = document.createElement('div')
   container.className = 'rendered'
@@ -169,7 +176,8 @@ function sanitizedMarkdown(html: string, highlight = false) {
   for (const code of container.querySelectorAll<HTMLElement>('code[class]')) {
     const language = /^language-(\S+)$/.exec(code.className)?.[1]
     code.removeAttribute('class')
-    if (language && code.parentElement?.matches('pre')) void highlightPreview(code, language)
+    if (language && code.parentElement?.matches('pre'))
+      codeHighlights.set(code, highlightPreview(code, language))
   }
   for (const anchor of container.querySelectorAll('a')) {
     const url = anchor.getAttribute('href') || ''

@@ -652,19 +652,19 @@ footer .ask {
 [data-theme='medieval'] .noteBody .rendered pre code {
   background: transparent;
 }
-.paper .codeKeyword {
+:is(.paper, .printNote) .codeKeyword {
   color: var(--codeKeyword, #633a9a);
 }
-.paper .codeString {
+:is(.paper, .printNote) .codeString {
   color: var(--codeString, #18633d);
 }
-.paper .codeValue {
+:is(.paper, .printNote) .codeValue {
   color: var(--codeValue, #97421d);
 }
-.paper .codeName {
+:is(.paper, .printNote) .codeName {
   color: var(--codeName, #075485);
 }
-.paper .codeComment {
+:is(.paper, .printNote) .codeComment {
   color: var(--codeComment, #556357);
 }
 .rendered ul {
@@ -768,6 +768,11 @@ footer .ask {
   --ink: #26342b;
   --link: #355d42;
   --soft: #f1f4f1;
+  --codeKeyword: initial;
+  --codeString: initial;
+  --codeValue: initial;
+  --codeName: initial;
+  --codeComment: initial;
   --edge: #cbd3c9;
   --rule: #cbd3c9;
   --secondary: #495a4d;

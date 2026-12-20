@@ -1873,6 +1873,71 @@ test('PDF export can hide metadata and page numbers and link repeated headings a
   }
 })
 
+test('PDF export waits for syntax highlighting and keeps code selectable on a light page', async ({
+  page,
+}) => {
+  await selectTheme(page, 'Medieval', 'Dark')
+  let loadLanguage!: () => void
+  const paused = new Promise<void>((resolve) => {
+    loadLanguage = resolve
+  })
+  await page.route('**/lua-*.js*', async (route) => {
+    await paused
+    await route.continue()
+  })
+  await replaceNoteBody(page, [
+    '~~~lua',
+    'local count = 42',
+    '~~~',
+    '',
+    '~~~JS',
+    'const label = "<img> [[Plan]]"; // literal',
+    'console.log(label);',
+    '~~~',
+    '',
+    '~~~unknown-language',
+    'const plain = 42;',
+    '~~~',
+    '',
+    '~~~',
+    'local plain = 42',
+    '~~~',
+  ])
+  await page.keyboard.press('ControlOrMeta+p')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.printNote pre code')).toHaveCount(4)
+  loadLanguage()
+  const pdf = await readExportedPdf(page)
+  try {
+    const { OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const first = await pdf.getPage(1)
+    const { fnArray, argsArray } = await first.getOperatorList()
+    const colors = new Map<string, string>()
+    let color = ''
+    for (const [index, operation] of fnArray.entries()) {
+      const [value] = argsArray[index] ?? []
+      if (operation === OPS.setFillRGBColor) color = value
+      if (operation === OPS.showText) {
+        const text = value.map((glyph: { unicode: string }) => glyph.unicode).join('')
+        colors.set(text, color)
+      }
+    }
+    expect(colors.get('local')).toBe('#633a9a')
+    expect(colors.get('42')).toBe('#97421d')
+    expect(colors.get('const')).toBe('#633a9a')
+    expect(colors.get('"<img> [[Plan]]"')).toBe('#18633d')
+    expect(colors.get('// literal')).toBe('#556357')
+    expect(colors.get('log')).toBe('#075485')
+    expect(colors.get('const plain = 42;')).toBe('#26342b')
+    expect(colors.get('local plain = 42')).toBe('#26342b')
+    const { items } = await first.getTextContent()
+    const text = items.flatMap((item) => ('str' in item ? [item.str] : [])).join('')
+    expect(text).toContain('const label = "<img> [[Plan]]"; // literal')
+  } finally {
+    await pdf.destroy()
+  }
+})
+
 test('exported PDFs have selectable text, spaced blocks and complete lines across pages', async ({
   page,
 }) => {
@@ -1903,7 +1968,7 @@ test('exported PDFs have selectable text, spaced blocks and complete lines acros
     '',
     ...paragraphs,
     '',
-    '~~~',
+    '~~~python',
     ...code,
     '~~~',
     '',

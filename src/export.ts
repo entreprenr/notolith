@@ -1,4 +1,4 @@
-import { renderMarkdown } from './markdown'
+import { renderMarkdown, waitForCodeHighlights } from './markdown'
 import { orderedProperties, title, type Note } from './model'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -253,6 +253,7 @@ export async function preparePdf(
   signal.addEventListener('abort', removeSheet)
   try {
     await Promise.all([
+      waitForCodeHighlights(sheet),
       ...Array.from(sheet.querySelectorAll('img'), (image) => waitForImage(image, signal)),
       loadFont(pdf, 'normal', signal),
       loadFont(pdf, 'italic', signal),
