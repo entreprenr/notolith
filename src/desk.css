@@ -2334,8 +2334,7 @@ h1 [role='alert']:not(:empty) {
   max-width: 90vw;
   box-shadow: 0 4px 24px #23342a25;
 }
-.folderPreview,
-.printNote {
+.folderPreview {
   background: white;
   border: 1px solid #d9ded6;
   border-radius: 8px;
@@ -2361,24 +2360,27 @@ h1 [role='alert']:not(:empty) {
 }
 .printNote {
   font:
-    16px/1.6 Georgia,
+    15px/1.65 Lora,
     serif;
-  padding: 24px;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+  background: white;
   color: #26342b;
 }
-.printNote h1 {
-  font-size: 1.9em;
-  margin-bottom: 10px;
-}
-.printNote h2 {
-  font: normal 1.24em Georgia;
-  margin: 1.3em 0 0.5em;
-  break-after: avoid;
+.printNote > h1 {
+  font-size: 2em;
+  line-height: 1.25;
+  margin: 0;
 }
 .printNote .printTags {
   display: flex;
   flex-wrap: wrap;
   gap: 5px 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #cbd3c9;
+}
+.printNote .printTags:not(:empty) {
+  margin-top: 10px;
 }
 .printTags > span {
   display: inline-flex;
@@ -2388,16 +2390,18 @@ h1 [role='alert']:not(:empty) {
 }
 .printNote .printTags,
 .printNote dl {
-  font: 13px/1.6 system-ui;
+  font:
+    13px/1.6 Lora,
+    serif;
   color: #53634f;
-  border-bottom: 1px solid #d9ded6;
-  padding-bottom: 14px;
+}
+.printNote dl:empty {
+  display: none;
 }
 .printNote dl {
-  border: 0;
   border-top: 1px solid #d9ded6;
   margin: 24px 0 0;
-  padding: 12px 0 0;
+  padding-top: 14px;
 }
 .printNote dt {
   font-weight: 600;

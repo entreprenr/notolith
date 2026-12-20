@@ -160,6 +160,7 @@ test.beforeEach(async ({ page }) => {
             String(Number(sessionStorage.getItem('pdfSaveRequests')) + 1),
           )
           if (sessionStorage.getItem('failExport')) throw Error('Disk full')
+          Object.assign(window, { exportedPdfBytes: parameters.bytes })
           sessionStorage.setItem('exportedPdf', parameters.name)
           return
         case 'load_document':
@@ -1655,6 +1656,81 @@ test('Escape cancels PDF loading and a new Ctrl+P export restores editor focus',
   await expect(page.locator('.cm-activeLine')).toHaveText('## Decisions!')
 })
 
+test('exported PDFs have selectable text, spaced blocks and complete lines across pages', async ({
+  page,
+}) => {
+  const paragraphs = Array.from(
+    { length: 40 },
+    (_, index) =>
+      'Paragraph ' +
+      index +
+      ' contains a sentence long enough to wrap onto a second line in the exported document.',
+  )
+  const code = Array.from({ length: 65 }, (_, index) => 'print("Row ' + index + '")')
+  await replaceNoteBody(page, [
+    '## Überblick',
+    '',
+    'Grüße aus Zürich.',
+    '',
+    '- First list',
+    '',
+    '- Another list',
+    '',
+    '~~~',
+    'first block',
+    '~~~',
+    '',
+    '~~~',
+    'second block',
+    '~~~',
+    '',
+    ...paragraphs,
+    '',
+    '~~~',
+    ...code,
+    '~~~',
+    '',
+    'That is all.',
+  ])
+  await page.keyboard.press('ControlOrMeta+p')
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('exportedPdf'))).toBe('A.pdf')
+  const bytes = await page.evaluate(() => (window as any).exportedPdfBytes as number[])
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const pdf = await getDocument({ data: Uint8Array.from(bytes), useSystemFonts: true }).promise
+  try {
+    expect(pdf.numPages).toBeGreaterThan(3)
+    const pages: string[] = []
+    const positions = new Map<string, number>()
+    for (let number = 1; number <= pdf.numPages; number++) {
+      const pdfPage = await pdf.getPage(number)
+      const { items } = await pdfPage.getTextContent()
+      const lines: string[] = []
+      for (const item of items) {
+        if (!('str' in item)) continue
+        lines.push(item.str)
+        if (item.hasEOL) lines.push(' ')
+        if (!item.str.trim()) continue
+        const baseline = item.transform[5]
+        expect(baseline).toBeGreaterThan(48)
+        expect(baseline + item.height).toBeLessThan(pdfPage.view[3] - 45)
+        if (number === 1) positions.set(item.str.trim().replace(/^•\s*/, ''), baseline)
+      }
+      pages.push(lines.join('').replace(/\s+/g, ' '))
+    }
+    expect(pages[0]).toContain('A Strategy Überblick Grüße aus Zürich.')
+    expect(positions.get('Strategy')! - positions.get('Überblick')!).toBeGreaterThan(35)
+    expect(positions.get('First list')! - positions.get('Another list')!).toBeGreaterThan(26)
+    expect(positions.get('first')! - positions.get('second')!).toBeGreaterThan(36)
+    const text = pages.join(' ').replace(/\s+/g, ' ')
+    expect(text).toContain(paragraphs.join(' '))
+    expect(text).toContain(code.join(' '))
+    expect(text).toContain('That is all.')
+    expect(text).toContain('Author Maya')
+  } finally {
+    await pdf.destroy()
+  }
+})
+
 test('Cancel stops a multipage PDF export before the Save dialog', async ({ page }) => {
   await replaceNoteBody(
     page,
@@ -1664,7 +1740,21 @@ test('Cancel stops a multipage PDF export before the Save dialog', async ({ page
   await page.keyboard.press('ControlOrMeta+p')
   await firstPage
   const sheet = page.locator('.printNote.export')
-  expect(await sheet.evaluate((element) => element.scrollHeight)).toBeGreaterThan(1080)
+  const layout = await sheet.evaluate((element) => {
+    const divider = element.querySelector('.printTags')!.getBoundingClientRect()
+    const firstParagraph = element.querySelector('.rendered > p')!.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    return {
+      height: element.scrollHeight,
+      spacing: firstParagraph.top - divider.bottom,
+      border: style.borderTopWidth,
+      radius: style.borderRadius,
+    }
+  })
+  expect(layout.height).toBeGreaterThan(1080)
+  expect(layout.spacing).toBeGreaterThanOrEqual(16)
+  expect(layout.border).toBe('0px')
+  expect(layout.radius).toBe('0px')
   const dialog = page.getByRole('dialog', { name: 'Exporting PDF…' })
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()

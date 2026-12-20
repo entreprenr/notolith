@@ -249,7 +249,9 @@ Place files under the library’s top-level `Attachments` folder using the files
 - PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. The page counter shows the current page and total and cannot be selected. An out-of-range integer page is clamped to the document.
 - Other files open with the system’s default application. Open only files you trust.
 - Choose **Export to PDF** or press **Ctrl+P**. While the **Exporting PDF…** spinner is visible, click **Cancel** or press **Escape** to stop without saving a file. With reduced motion enabled, the spinner stays still. Once the PDF is ready, choose a destination or cancel in the system Save dialog.
-- Notolith renders the note into fixed-height image slices, so text can cross a page boundary and is not exported as selectable text. It forces a `.pdf` extension and asks before replacing an existing PDF.
+- After saving, Notolith opens the PDF in your default viewer so you can print it. If the system cannot launch a viewer, Notolith shows the file in the file manager or opens its folder. Cancelling the save or declining a replacement opens nothing.
+- Exported PDFs use A4 pages with 18 mm margins. You can select, copy and search the text. Lines that do not fit move to the next page. Headings stay with the following line when space permits. Pictures remain images. Some viewers cannot copy symbols outside the embedded font’s character set.
+- Notolith uses a `.pdf` extension and asks before replacing an existing PDF.
 
 ## Settings and updates
 

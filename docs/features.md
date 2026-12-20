@@ -39,7 +39,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 - Browse the library’s `Attachments` tree, filter by path, sort by name, creation time, modification time or size, identify unreferenced files and open referring notes.
 - View plain text, images and PDFs. Zoom images and PDF pages, navigate PDFs by page and fit to width or page. Open other formats with the system application.
-- Export a note to a multipage PDF with its title, folder, tags, rendered body and properties. Click **Cancel** or press **Escape** to stop an export in progress.
+- Export a note to PDF with selectable text, its title, folder, tags, rendered body and properties. Page breaks keep text lines intact. Click **Cancel** or press **Escape** to stop an export in progress. Saved PDFs open in the default viewer for printing, with the file manager as a fallback.
 
 ## Preferences and desktop integration
 

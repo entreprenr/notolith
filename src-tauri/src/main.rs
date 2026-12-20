@@ -233,32 +233,24 @@ async fn attachment(
         Ok(tauri::ipc::Response::new(fs::read(file).map_err(message)?))
     })
 }
+fn open_file(file: &Path) -> Result<()> {
+    tauri_plugin_opener::open_path(file, None::<&str>).map_err(message)
+}
+fn reveal_file(file: &Path) -> Result<()> {
+    tauri_plugin_opener::reveal_item_in_dir(file)
+        .or_else(|_| open_file(file.parent().ok_or("Invalid path")?))
+}
 #[tauri::command]
-async fn show_file(
-    app: AppHandle,
-    desk: State<'_, Desk>,
-    root: String,
-    path: String,
-    open: bool,
-) -> Result<()> {
+async fn show_file(desk: State<'_, Desk>, root: String, path: String, open: bool) -> Result<()> {
     desk.with_library(&root, |folder| {
         let file = library::resolve(folder, &path, open).map_err(message)?;
         if !file.is_file() {
             return Err("Missing file".into());
         }
         if open {
-            return app
-                .opener()
-                .open_path(file.to_string_lossy(), None::<&str>)
-                .map_err(message);
+            return open_file(&file);
         }
-        app.opener()
-            .reveal_item_in_dir(&file)
-            .or_else(|_| {
-                app.opener()
-                    .open_path(file.parent().unwrap().to_string_lossy(), None::<&str>)
-            })
-            .map_err(message)
+        reveal_file(&file)
     })
 }
 #[tauri::command]
@@ -288,35 +280,54 @@ fn reveal_copy(app: AppHandle, name: String) -> Result<()> {
     let path = library::resolve(&recovery, &name, false).map_err(message)?;
     app.opener().reveal_item_in_dir(path).map_err(message)
 }
+fn save_and_open_pdf(
+    destination: &Path,
+    bytes: &[u8],
+    confirm_replace: impl FnOnce(&Path) -> bool,
+    open: impl FnOnce(&Path) -> Result<()>,
+    reveal: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let path = destination.with_extension("pdf");
+    let mut temporary =
+        tempfile::NamedTempFile::new_in(path.parent().ok_or("Invalid path")?).map_err(message)?;
+    std::io::Write::write_all(&mut temporary, bytes).map_err(message)?;
+    if path.exists() {
+        if !confirm_replace(&path) {
+            return Ok(());
+        }
+        temporary.persist(&path).map_err(message)?;
+    } else {
+        temporary.persist_noclobber(&path).map_err(message)?;
+    }
+    open(&path)
+        .or_else(|_| reveal(&path))
+        .map_err(|_| "PDF saved, but the viewer and file manager could not be opened.".into())
+}
 #[tauri::command]
 async fn export_pdf(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<()> {
     use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogKind};
-    if let Some(file) = app
+    let Some(file) = app
         .dialog()
         .file()
         .set_file_name(name)
         .add_filter("PDF", &["pdf"])
         .blocking_save_file()
-    {
-        let path = file.into_path().map_err(message)?.with_extension("pdf");
-        let mut temporary = tempfile::NamedTempFile::new_in(path.parent().ok_or("Invalid path")?)
-            .map_err(message)?;
-        std::io::Write::write_all(&mut temporary, &bytes).map_err(message)?;
-        if path.exists() {
-            if app
-                .dialog()
+    else {
+        return Ok(());
+    };
+    save_and_open_pdf(
+        &file.into_path().map_err(message)?,
+        &bytes,
+        |path| {
+            app.dialog()
                 .message(format!("Replace / Ersetzen? {}", path.display()))
                 .kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancel)
                 .blocking_show()
-            {
-                temporary.persist(path).map_err(message)?;
-            }
-        } else {
-            temporary.persist_noclobber(path).map_err(message)?;
-        }
-    }
-    Ok(())
+        },
+        open_file,
+        reveal_file,
+    )
 }
 fn main() {
     let mut context = tauri::generate_context!();
@@ -358,4 +369,94 @@ fn main() {
         .build(context)
         .expect("Could not start Notolith")
         .run(window::on_event);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pdf_viewer_receives_the_final_file_after_save_and_replacement() {
+        let folder = tempfile::tempdir().unwrap();
+        let destination = folder.path().join("Meeting notes.txt");
+        let pdf = folder.path().join("Meeting notes.pdf");
+        for content in ["first", "updated"] {
+            let mut opened = false;
+            save_and_open_pdf(
+                &destination,
+                content.as_bytes(),
+                |path| {
+                    assert_eq!(path, pdf);
+                    assert_eq!(fs::read_to_string(path).unwrap(), "first");
+                    true
+                },
+                |path| {
+                    assert_eq!(path, pdf);
+                    assert_eq!(fs::read_to_string(path).unwrap(), content);
+                    opened = true;
+                    Ok(())
+                },
+                |_| panic!("the viewer already opened the file"),
+            )
+            .unwrap();
+            assert!(opened);
+        }
+    }
+
+    #[test]
+    fn declined_or_failed_pdf_saves_do_not_launch_the_viewer() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("Existing.pdf");
+        fs::write(&path, "original").unwrap();
+        let unexpected_open = |_: &Path| -> Result<()> { panic!("unexpected viewer launch") };
+        save_and_open_pdf(
+            &path,
+            b"replacement",
+            |_| false,
+            unexpected_open,
+            unexpected_open,
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "original");
+        let missing = folder.path().join("missing/Note.pdf");
+        assert!(
+            save_and_open_pdf(&missing, b"new", |_| true, unexpected_open, unexpected_open)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn missing_pdf_viewer_reveals_the_saved_pdf() {
+        let folder = tempfile::tempdir().unwrap();
+        let destination = folder.path().join("Report");
+        let mut revealed = None;
+        save_and_open_pdf(
+            &destination,
+            b"saved",
+            |_| true,
+            |_| Err("No viewer".into()),
+            |path| {
+                revealed = Some(path.to_owned());
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(revealed.unwrap(), folder.path().join("Report.pdf"));
+    }
+
+    #[test]
+    fn pdf_launch_failures_preserve_the_saved_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("Note.pdf");
+        let error = save_and_open_pdf(
+            &path,
+            b"saved",
+            |_| true,
+            |_| Err("No viewer".into()),
+            |_| Err("No file manager".into()),
+        )
+        .unwrap_err();
+        assert!(error.starts_with("PDF saved"));
+        assert_eq!(fs::read(&path).unwrap(), b"saved");
+    }
 }

@@ -10,7 +10,7 @@ Notolith runs a React application in a Tauri desktop window. The library folder 
 | UI | React 19, strict TypeScript, Zustand, Lucide, CSS | Reading desk, dialogs, interaction state and preferences |
 | Editor | CodeMirror 6, Lezer, Marked, DOMPurify, `yaml` | Source editing, syntax highlighting, sanitized preview and front matter |
 | Files and search | `notify`, `tempfile`, BLAKE3, bundled SQLite via `rusqlite` | Recursive watching, staged writes, revisions and FTS5 |
-| Attachments and export | PDF.js, Canvas, html2canvas, jsPDF | PDF page rendering, image previews and rasterized export |
+| Attachments and export | PDF.js, Canvas, html2canvas, jsPDF | PDF page rendering, image previews and selectable text in PDF exports |
 | Optional integrations | On-demand Codex and Vibe App Servers, Anthropic CLI, local Ollama API, Tokio, `rmcp`, Reqwest, OAuth2, `keyring` | Chat sessions, MCP transport, authorization and credentials |
 
 [package.json](../package.json) and [Cargo.toml](../src-tauri/Cargo.toml) declare dependencies. The pnpm and Cargo lockfiles pin the resolved builds. [Vite](../vite.config.ts) serves port 1420 in development and targets ES2022 in `dist/`. [Tauri configuration](../src-tauri/tauri.conf.json) connects the dev server and production assets to the main window. Linux and Windows use custom controls. The [macOS override](../src-tauri/tauri.macos.conf.json) enables native decorations with an overlay title bar.
@@ -76,7 +76,9 @@ Moves use platform-specific no-replace operations. Same-depth folder renames pro
 - CodeMirror decorations replace inactive Markdown ranges with preview widgets. Edits confined to the active line can map existing decorations forward. [outline.worker.ts](../src/outline.worker.ts) refreshes headings after edits, and [replace.worker.ts](../src/replace.worker.ts) isolates [pattern matching](../src/matches.ts) so a slow scan can be terminated.
 - [codeHighlight.ts](../src/codeHighlight.ts) shares CodeMirror language names, aliases and extensions between fence completion and syntax highlighting. Names with spaces use hyphens in the fence. Suggestions use catalog metadata. Parsers load on demand from the local bundle. Lezer assigns the same color classes to source decorations and text spans in the sanitized preview. The parser runs separately from Markdown editing so language-specific indentation and key bindings stay inactive.
 - [links.ts](../src/links.ts) masks code, records link offsets, resolves paths and anchors, builds incoming references and rewrites affected paths. [markdown.ts](../src/markdown.ts) substitutes link markers before parsing, sanitizes Marked output with an allowlist and then builds controlled links and embeds. A visited path list limits recursion. Chat uses a separate renderer that drops raw HTML and replaces image syntax with its label.
-- [Attachments.tsx](../src/Attachments.tsx) requests bytes on demand over IPC. Images use blob URLs and PDF.js renders pages onto a canvas. [export.ts](../src/export.ts) loads html2canvas and jsPDF on demand, renders a temporary sheet, then sends PDF bytes to Rust for destination selection and replacement confirmation.
+- [Attachments.tsx](../src/Attachments.tsx) requests bytes on demand over IPC. Images use blob URLs and PDF.js renders pages onto a canvas.
+- [pdfLayout.ts](../src/pdfLayout.ts) measures the rendered lines on a temporary sheet and chooses page breaks. [export.ts](../src/export.ts) writes text with jsPDF and uses html2canvas for images and decorations. Characters missing from the bundled font use the system font with PDF `ActualText` for readers that support it.
+- [commands.ts](../src/commands.ts) sends the PDF bytes to Rust after preparation completes. [main.rs](../src-tauri/src/main.rs) handles the save dialog and replacement confirmation, then opens the saved PDF in the default viewer or reveals it in the file manager if launch fails.
 
 ## Local storage
 

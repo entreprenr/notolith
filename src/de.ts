@@ -131,6 +131,8 @@ export const german: Record<string, string> = {
   'Expand sidebar': 'Seitenleiste ausklappen',
   'Export to PDF…': 'Als PDF exportieren…',
   'Exporting PDF…': 'PDF wird exportiert…',
+  'PDF saved, but the viewer and file manager could not be opened.':
+    'PDF gespeichert, aber PDF-Betrachter und Dateimanager konnten nicht geöffnet werden.',
   file: 'Datei',
   'File changed on disk': 'Datei wurde extern geändert',
   Filenames: 'Dateinamen',
