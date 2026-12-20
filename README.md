@@ -2,7 +2,7 @@
 
 Notolith is a desktop Markdown editor for local folders.
 
-- Edit plain files offline with [formatting shortcuts](docs/features.md#common-default-shortcuts), [live preview and syntax highlighting](docs/behavior.md#editing-and-metadata). The title stays visible as you scroll in [one- or two-page view](docs/behavior.md#layout-and-controls).
+- Edit plain files offline with [formatting shortcuts](docs/features.md#common-default-shortcuts), [live preview and syntax highlighting](docs/behavior.md#editing-and-metadata). The [reading desk](docs/behavior.md#layout-and-controls) remembers its window size and adapts to one or two pages.
 - Organize notes with folders, tags, bookmarks, Wikilinks and backlinks. Type `[[` and a new title to create a note from the suggestions.
 - Search across a library and review replacements before applying them.
 - [Ask Codex, Mistral, Claude or a local Ollama model](docs/behavior.md#ask-your-library) about notes and attachments, with separate chats for each provider and library. Cloud clients download on first sign-in.

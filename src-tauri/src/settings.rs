@@ -14,7 +14,7 @@ pub fn directory(app: &AppHandle) -> Result<PathBuf> {
     Ok(directory)
 }
 
-fn read(path: &Path) -> Result<Option<String>> {
+pub(super) fn read(path: &Path) -> Result<Option<String>> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
@@ -22,11 +22,11 @@ fn read(path: &Path) -> Result<Option<String>> {
     }
 }
 
-fn parse<T: serde::de::DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
+pub(super) fn parse<T: serde::de::DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
     serde_json::from_str(text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-fn write(path: &Path, value: &impl Serialize, previous: Option<&str>) -> Result<String> {
+pub(super) fn write(path: &Path, value: &impl Serialize, previous: Option<&str>) -> Result<String> {
     let mut text = serde_json::to_string_pretty(value).map_err(message)?;
     text.push('\n');
     if Some(text.as_str()) != previous {

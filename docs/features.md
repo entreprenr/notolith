@@ -45,7 +45,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 - Choose English, German or the system language. Set Modern or Medieval styling and light or dark appearance per library. Medieval adds ornaments to page dividers and Markdown horizontal rules.
 - Find commands by name or shortcut, reassign keys, check conflicts and reset individual bindings or all shortcuts. Use context menus, keyboard navigation and touch actions.
-- Use native folder and PDF save dialogs, window controls and external URL handling. Linux AppImages register a desktop launcher and icon.
+- Restore window size, maximization and [position where supported](behavior.md#layout-and-controls). Use native folder and PDF save dialogs, window controls and external URL handling. Linux AppImages register a desktop launcher and icon.
 - View installed and last checked versions, open release notes, control automatic checks, check manually, defer installation or install and restart in updater-enabled builds.
 
 ## Optional assistant

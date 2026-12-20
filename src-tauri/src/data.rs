@@ -3,20 +3,17 @@ use std::{
     os::unix::fs::{symlink, DirBuilderExt},
     path::{Path, PathBuf},
 };
-use tauri::{App, AppHandle, Manager, WebviewWindowBuilder};
+use tauri::{App, AppHandle, Manager};
 
 pub fn directory(app: &AppHandle) -> tauri::Result<PathBuf> {
     Ok(app.path().data_dir()?.join("notolith"))
 }
 
-pub fn create_window(app: &App) -> tauri::Result<()> {
+pub fn webview_profile(app: &App) -> tauri::Result<PathBuf> {
     let profile = directory(app.handle())?;
     let cache = crate::cache(app.handle()).map_err(io::Error::other)?;
     prepare_profile(&profile, &cache)?;
-    WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-        .data_directory(profile)
-        .build()?;
-    Ok(())
+    Ok(profile)
 }
 
 fn prepare_profile(profile: &Path, cache: &Path) -> io::Result<()> {

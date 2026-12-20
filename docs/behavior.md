@@ -33,6 +33,12 @@ Scans read files without editing them. A note that cannot be decoded or changes 
 
 ### Layout and controls
 
+Notolith remembers the window size and whether it was maximized when you quit. After a maximized restart, **Restore** returns to the previous normal size. Minimized and fullscreen views are temporary.
+
+On Windows, macOS and Linux with X11 or XWayland, Notolith requests the saved position. It fits the window within one monitor’s work area to keep the title bar controls reachable. If the saved window no longer overlaps any monitor, it opens centered on the primary display.
+
+On native Wayland, GNOME and KDE choose the position. [GTK cannot read global window coordinates on Wayland](https://docs.gtk.org/gtk3/method.Window.get_position.html). Notolith limits the requested size to fit any connected display and leaves placement to the desktop. It keeps the previous X11 position for future X11 sessions.
+
 The book uses the space beside the sidebar. Two pages appear when that space is wider than it is tall and at least 520 pixels wide. A square or taller viewer shows one page. Toggling the sidebar or fullscreen also updates the layout.
 
 The note title and its divider stay visible as you scroll. In two-page view, the note is on the left and its details are on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. In single-page view, Tags, Backlinks and Properties appear below the note body. Chat overlays the page and closes when opening a note.

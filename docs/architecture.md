@@ -17,7 +17,7 @@ Notolith runs a React application in a Tauri desktop window. The library folder 
 
 ## Startup and ownership
 
-1. [main.rs](../src-tauri/src/main.rs) registers plugins, typed commands and two managed states. `Desk` owns the active canonical root and recursive watcher under a mutex. `Assistant` owns permissions, a child process and pending requests. Linux prepares its WebKit profile before creating the window.
+1. [main.rs](../src-tauri/src/main.rs) registers plugins, typed commands and native state. `Desk` owns the active canonical root and recursive watcher under a mutex. `Assistant` owns permissions, a child process and pending requests. Linux prepares its WebKit profile before creating the window. [window.rs](../src-tauri/src/window.rs) checks saved bounds against monitor work areas before showing the window. It tracks normal bounds separately from maximization and writes them atomically on exit. On Linux the active display handle determines whether positioning is available.
 2. [main.tsx](../src/main.tsx) mounts React. [store.ts](../src/store.ts) loads and validates settings and drafts, fetches the library registry, installs native event handlers and activates the saved library or the first registered root. Failed settings initialization shows a retry screen.
 3. `scan(activate: true)` checks the registry and replaces the watcher. `Desk::with_library` compares the requested root with the active path before processing library commands. This rejects stale requests after a switch.
 4. Rust returns note texts and metadata, attachment metadata, folder inventories and scan errors. The frontend overlays drafts, parses notes, sorts them and reconciles selection and reading state. Responses for a different root are discarded.
@@ -84,6 +84,7 @@ On Linux, the base directories below default to `~/.config`, `~/.local/share` an
 | Linux path | Contents |
 | --- | --- |
 | `~/.config/notolith/libraries.json` | Ordered array of canonical library paths |
+| `~/.config/notolith/window.json` | Normal window size in logical pixels, optional position in physical pixels and maximized state |
 | `~/.config/notolith/settings.json` | General settings, last library, release information, provider connections and preferences keyed by root, including chat and reading state |
 | `~/.local/share/notolith/drafts.json` | Original and edited text keyed by root and relative path |
 | `~/.local/share/notolith/recovery/` | Temporary note backups, matching save records and archived Markdown copies |

@@ -9,6 +9,7 @@ mod library;
 mod mcp;
 mod recovery;
 mod settings;
+mod window;
 
 use library::{Change, Info, Snapshot};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
@@ -318,21 +319,14 @@ async fn export_pdf(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<()> 
     Ok(())
 }
 fn main() {
-    let context = tauri::generate_context!();
-    #[cfg(target_os = "linux")]
-    let context = {
-        let mut context = context;
-        context.config_mut().app.windows[0].create = false;
-        context
-    };
+    let mut context = tauri::generate_context!();
+    context.config_mut().app.windows[0].create = false;
     tauri::Builder::default()
-        .setup(|_app| {
+        .setup(|app| {
+            window::create(app)?;
             #[cfg(target_os = "linux")]
-            {
-                data::create_window(_app)?;
-                if let Err(error) = desktop::register_appimage(_app) {
-                    eprintln!("Could not update Notolith desktop entry: {error}");
-                }
+            if let Err(error) = desktop::register_appimage(app) {
+                eprintln!("Could not update Notolith desktop entry: {error}");
             }
             Ok(())
         })
@@ -365,6 +359,7 @@ fn main() {
             reveal_copy,
             export_pdf
         ])
-        .run(context)
-        .expect("Could not start Notolith");
+        .build(context)
+        .expect("Could not start Notolith")
+        .run(window::on_event);
 }
