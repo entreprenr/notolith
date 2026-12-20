@@ -18,7 +18,8 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 - Collapse the sidebar, enter fullscreen and zoom the pages from 60% to 200%.
 - Edit Markdown in place with line wrapping, undo and redo. Preview headings, emphasis, strikethrough, horizontal rules, quotations, code, tables and nested lists. Check off tasks in the preview.
 - Create notes with an optional folder and tags, rename from the title or menu, move, delete, copy a relative or absolute path and reveal the file in the system file manager.
-- Autosave edits, restore pending drafts, pick up external changes, resolve competing edits and reveal a recovery copy of the discarded version.
+- [Autosave](behavior.md#autosave-and-conflicts) retries locked files in the background. Review unsaved notes together, retry individual files and keep local drafts when closing.
+- Pick up external changes, resolve competing edits and reveal a recovery copy of the discarded version.
 
 ## Organization and links
 

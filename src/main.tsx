@@ -11,6 +11,7 @@ import {
   Plus,
   Sparkles,
   Square,
+  TriangleAlert,
   X,
 } from 'lucide-react'
 import { Book } from './Book'
@@ -18,7 +19,19 @@ import { Sidebar } from './Sidebar'
 import { Attachments } from './Attachments'
 import { Dialogs } from './Dialogs'
 import { context, eligible, fullscreen, hint, label, run, shortcuts } from './commands'
-import { lang, listing, mac, native, patch, startup, state, t, useDesk, useDeskLayout } from './store'
+import {
+  lang,
+  listing,
+  mac,
+  native,
+  patch,
+  showUnsaved,
+  startup,
+  state,
+  t,
+  useDesk,
+  useDeskLayout,
+} from './store'
 import { scheduleUpdates, UpdatePrompt } from './Updates'
 import { startAssistant } from './assistant'
 import { pageZoom } from './settingsStorage'
@@ -131,7 +144,9 @@ function ZoomControls() {
 }
 
 function App() {
-  const { section, active, files, root, full, prefs, notice, recovery, version, ready } = useDeskLayout()
+  const { section, active, files, root, full, prefs, notice, recovery, version, ready, paused } =
+    useDeskLayout()
+  const unsaved = Object.keys(paused).length
   const list = listing(),
     index = list.indexOf(active)
   useLayoutEffect(() => {
@@ -185,6 +200,17 @@ function App() {
               Notolith {version}
             </span>
             {!files && <ZoomControls />}
+            {unsaved > 0 && (
+              <button
+                className="unsaved"
+                title={t('Unsaved notes')}
+                aria-label={t('Unsaved notes') + ' (' + unsaved + ')'}
+                onClick={() => showUnsaved()}
+              >
+                <TriangleAlert />
+                {unsaved}
+              </button>
+            )}
           </div>
           <span id="position" aria-live="polite">
             {!files && active && index + 1 + ' ' + t('of') + ' ' + list.length}

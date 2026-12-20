@@ -32,6 +32,7 @@ import {
   activeProvider,
   batch,
   change,
+  closeWindow,
   current,
   dialog,
   dismiss,
@@ -358,7 +359,7 @@ function prepareWikilinkUpdate({ source, link, offset }: NonNullable<Dialog['wik
 
 function Action({ item }: { item: Dialog }) {
   const { kind, path = '', tag = '', directory = '', wikilink } = item
-  const { snapshot, prefs, root, section, notes } = useDesk()
+  const { snapshot, prefs, root, section, notes, dialogs, paused } = useDesk()
   const [value, setValue] = useState(() => {
     if (wikilink) return title(wikilink.link.path)
     if (kind === 'rename') return title(path)
@@ -407,7 +408,10 @@ function Action({ item }: { item: Dialog }) {
   const [eligible] = useState(() => eligibleRoots(tag).map((note) => note.path))
   const [initial] = useState(current(path)?.text)
   const [revision, setRevision] = useState(snapshot.notes[path]?.text)
-  const conflict = state().paused[path] === 'conflict'
+  const conflict = paused[path] === 'conflict'
+  useEffect(() => {
+    if (kind === 'conflict' && !conflict && !busy && dialogs.at(-1) === item) dismiss()
+  }, [kind, conflict, busy, dialogs, item])
   const danger = ['clearChat', 'deleteFolder', 'delete', 'conflict', 'convert'].includes(kind)
   const mergeTitle = directory ? 'Merge folders?' : 'Merge tags?'
   const names: Record<string, string> = {
@@ -739,16 +743,6 @@ function Action({ item }: { item: Dialog }) {
           {t('Deletion removes the file or folder and all its contents and may sync to colleagues.')}
         </p>
       )}
-      {kind === 'conflict' && !conflict && (
-        <>
-          <p>
-            {path} · {state().paused[path]}
-          </p>
-          <button type="button" onClick={() => submit(() => retrySave(path))}>
-            {t('Retry')}
-          </button>
-        </>
-      )}
       {kind === 'conflict' && conflict && (
         <>
           <p>
@@ -788,6 +782,75 @@ function Action({ item }: { item: Dialog }) {
     </form>
   )
 }
+function UnsavedNotes({ item }: { item: Dialog }) {
+  const { dialogs, drafts, paused } = useDesk()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const closing = item.leaving === 'close'
+  const paths = Object.keys(item.leaving ? drafts : paused)
+  useEffect(() => {
+    if (!paths.length && dialogs.at(-1) === item) dismiss()
+  }, [paths.length, dialogs, item])
+
+  async function attempt(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+    } catch (error) {
+      setError(String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Heading text={t('Unsaved notes')} />
+      <p id="saveWarning">
+        {t('Notolith could not save these notes. Check file access and try again.')}
+      </p>
+      <ul>
+        {paths.map((path, index) => {
+          const conflict = paused[path] === 'conflict'
+          const reason = conflict ? 'File changed on disk' : paused[path]
+          return (
+            <li key={path}>
+              <div className="copyable">
+                <strong id={'unsaved-' + index}>{path}</strong>
+                {reason && <small>{t(reason.replace(path + ': ', ''))}</small>}
+              </div>
+              <button
+                disabled={busy}
+                aria-describedby={'unsaved-' + index}
+                onClick={() =>
+                  conflict ? dialog('conflict', { path }) : void attempt(() => retrySave(path))
+                }
+              >
+                {t(conflict ? 'Resolve' : 'Retry')}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {closing && (
+        <p>
+          {t('If you keep drafts on this device, Notolith will try again when you reopen this library.')}
+        </p>
+      )}
+      <div role="alert">{error}</div>
+      <div className="buttons">
+        {closing && (
+          <button disabled={busy} onClick={() => void attempt(() => closeWindow(true))}>
+            {t('Close and keep drafts')}
+          </button>
+        )}
+        <button className="ask" data-initial disabled={busy} onClick={dismiss}>
+          {t('Keep editing')}
+        </button>
+      </div>
+    </>
+  )
+}
 function anchorSearch(dialog: HTMLDialogElement) {
   const results = dialog.querySelector<HTMLElement>('#results')!
   function position() {
@@ -808,13 +871,18 @@ function Modal({ item }: { item: Dialog }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { kind } = item
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
-  const titles: Record<string, string> = { addFolder: 'Add folder', clearChat: 'Clear chat' }
+  const titles: Record<string, string> = {
+    addFolder: 'Add folder',
+    clearChat: 'Clear chat',
+    unsaved: 'Unsaved notes',
+  }
   const ids: Record<string, string> = {
     add: 'addNote',
     settings: 'preferences',
     viewer: 'fileViewer',
     replace: 'replaceDesk',
     help: 'shortcutHelp',
+    unsaved: 'unsavedNotes',
   }
   useLayoutEffect(() => {
     const element = ref.current!
@@ -830,6 +898,8 @@ function Modal({ item }: { item: Dialog }) {
   return (
     <dialog
       aria-label={titles[kind] ? t(titles[kind]) : label(kind)}
+      role={kind === 'unsaved' ? 'alertdialog' : undefined}
+      aria-describedby={kind === 'unsaved' ? 'saveWarning' : undefined}
       className={menu ? 'popup' : ''}
       id={ids[kind]}
       ref={ref}
@@ -843,6 +913,8 @@ function Modal({ item }: { item: Dialog }) {
     >
       {menu ? (
         <Menu item={item} />
+      ) : kind === 'unsaved' ? (
+        <UnsavedNotes item={item} />
       ) : kind === 'settings' ? (
         <Settings initial={item.tab} />
       ) : kind === 'help' ? (

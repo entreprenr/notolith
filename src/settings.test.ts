@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { JsonFile, loadSettings, settings } from './settingsStorage'
+import { draftsFile, JsonFile, loadSettings, settings } from './settingsStorage'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => false }))
 
@@ -155,6 +155,80 @@ it('keeps rapid bookmark moves and the home pin through a failed settings save',
   await flush()
   expect(invoke).toHaveBeenCalledTimes(2)
   expect(settings.value.preferences[root]).toMatchObject({ bookmarks: order, home: 'Z.md' })
+})
+
+async function openAutosaveLibrary() {
+  vi.useFakeTimers()
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  vi.stubGlobal('document', { activeElement: null })
+  const desk = await import('./store')
+  const disk: Record<string, string | undefined> = { '/Notes': 'Original', '/Other': 'Unrelated' }
+  const write = vi.fn(async (root: string, before: string, after: string) => {
+    if (disk[root] !== before) throw Error('File changed on disk')
+    disk[root] = after
+  })
+  vi.mocked(invoke).mockImplementation(async (command, parameters) => {
+    const { root, change } = parameters as { root: string; change: { before: string; after: string } }
+    if (command === 'save_document') return 'saved'
+    if (command === 'change') return write(root, change.before, change.after)
+    if (command !== 'scan') throw Error(command)
+    const text = disk[root]
+    return {
+      notes: text === undefined ? {} : { 'A.md': { text } },
+      folders: {},
+      attachments: {},
+      errors: text === undefined ? ['A.md: Access is denied'] : [],
+    }
+  })
+  await desk.switchLibrary('/Notes')
+  return { desk, disk, write }
+}
+
+it('retries the latest draft on schedule through a failed scan and typing during a write', async () => {
+  const { desk, disk, write } = await openAutosaveLibrary()
+  write.mockRejectedValueOnce(Error('Access is denied'))
+  desk.edit('A.md', 'First')
+  await vi.advanceTimersByTimeAsync(450)
+  disk['/Notes'] = undefined
+  desk.scheduleScan()
+  await vi.advanceTimersByTimeAsync(400)
+  expect(desk.state().notice).not.toContain('Access is denied')
+  expect(desk.state().paused).toEqual({})
+  desk.edit('A.md', 'Second')
+  await vi.advanceTimersByTimeAsync(4599)
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(draftsFile.value['/Notes']['A.md']).toEqual({ base: 'Original', text: 'Second' })
+  disk['/Notes'] = 'Original'
+  write.mockImplementationOnce(async (root, _before, after) => {
+    desk.edit('A.md', 'Third')
+    disk[root] = after
+  })
+  await vi.advanceTimersByTimeAsync(1)
+  expect(write).toHaveBeenLastCalledWith('/Notes', 'Original', 'Second')
+  expect(desk.state().drafts['A.md']).toEqual({ base: 'Second', text: 'Third' })
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(write).toHaveBeenCalledTimes(3)
+  expect(disk['/Notes']).toBe('Third')
+  expect(draftsFile.value['/Notes']).toBeUndefined()
+  expect(desk.state().dialogs).toEqual([])
+})
+
+it('cancels retries on a library switch and checks the original when the draft returns', async () => {
+  const { desk, disk, write } = await openAutosaveLibrary()
+  write.mockRejectedValueOnce(Error('Locked')).mockRejectedValueOnce(Error('Locked'))
+  desk.edit('A.md', 'Local')
+  await vi.advanceTimersByTimeAsync(450)
+  await desk.switchLibrary('/Other')
+  desk.edit('A.md', 'Other edit')
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(write).toHaveBeenCalledTimes(3)
+  expect(disk['/Other']).toBe('Other edit')
+  expect(draftsFile.value['/Notes']['A.md'].text).toBe('Local')
+  disk['/Notes'] = 'External'
+  await desk.switchLibrary('/Notes')
+  expect(desk.state().paused['A.md']).toBe('conflict')
+  expect(desk.current()?.text).toBe('Local')
+  expect(disk['/Notes']).toBe('External')
 })
 
 it('migrates bookmark order, home and shortcuts while preferring current settings', async () => {

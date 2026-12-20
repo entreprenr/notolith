@@ -158,7 +158,37 @@ dialog#addNote {
   position: fixed;
   width: min(260px, 100vw - 16px);
 }
-#noteForm .buttons {
+footer .unsaved {
+  color: var(--danger, #923f2c);
+  gap: 5px;
+}
+#unsavedNotes ul {
+  padding: 0;
+  max-height: 40dvh;
+  overflow: auto;
+}
+#unsavedNotes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--line, #d5d9cd);
+  overflow-wrap: anywhere;
+}
+#unsavedNotes small {
+  display: block;
+  margin-top: 4px;
+  color: var(--danger, #923f2c);
+}
+#unsavedNotes li button {
+  flex-shrink: 0;
+}
+#unsavedNotes .buttons {
+  flex-wrap: wrap;
+}
+#noteForm .buttons,
+#unsavedNotes .buttons {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;

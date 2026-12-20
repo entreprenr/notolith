@@ -113,10 +113,26 @@ test.beforeEach(async ({ page }) => {
     let permittedProvider: string | null = null
     let permittedServers: string[] = []
     let cancel: (() => void) | undefined
+    const locked = new Set<string>()
+    const saveAttempts: string[] = []
+    const listeners: Record<string, (event: object) => Promise<void>> = {}
     const invoke = async (command: string, parameters: any = {}) => {
       const { root, path, change, text, action, document, value, expected } = parameters
       const notes = libraries[root]
       switch (command) {
+        case 'plugin:event|listen':
+          listeners[parameters.event] = parameters.handler
+          return 1
+        case 'plugin:app|version':
+          return 'test'
+        case 'plugin:window|is_maximized':
+        case 'plugin:window|is_fullscreen':
+          return false
+        case 'plugin:window|close':
+          return listeners['tauri://close-requested']({})
+        case 'plugin:window|destroy':
+          sessionStorage.setItem('destroyed', 'yes')
+          return
         case 'plugin:opener|open_url':
           sessionStorage.setItem('openedUrl', parameters.url)
           return
@@ -150,6 +166,10 @@ test.beforeEach(async ({ page }) => {
             errors: [],
           }
         case 'change':
+          if (change.kind === 'save') {
+            saveAttempts.push(path)
+            if (locked.has(path)) throw path + ': Access is denied. (os error 5)'
+          }
           if (change.kind === 'moveDirectory') {
             const oldParts = path.split('/')
             const newParts = change.destination.split('/')
@@ -320,7 +340,14 @@ test.beforeEach(async ({ page }) => {
       }
     }
     Object.assign(window, {
-      __TAURI_INTERNALS__: { invoke, transformCallback: () => 1 },
+      isTauri: !!sessionStorage.getItem('nativeWindow'),
+      __TAURI_INTERNALS__: {
+        invoke,
+        transformCallback: (callback: unknown) => callback,
+        metadata: { currentWindow: { label: 'main' } },
+      },
+      locked,
+      saveAttempts,
       libraries,
       folders,
     })
@@ -1591,6 +1618,139 @@ test('edit preview and rename with incoming links', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(page.locator('.noteTitle')).toHaveText('New name')
   await expect(page.locator('.backlinks button')).toHaveText('Plan')
+})
+
+test('autosave lists locked notes together after ten retries and retries each file separately', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.evaluate(() => {
+    const { locked } = window as any
+    locked.add('A.md')
+    locked.add('Team Work/Plan.md')
+  })
+  await replaceNoteBody(page, ['## First draft'])
+  await page.locator('#next').click()
+  await replaceNoteBody(page, ['## Second draft'])
+  await page.locator('#next').click()
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await page.clock.fastForward(500)
+  const warning = page.getByRole('alertdialog', { name: 'Unsaved notes' })
+  const attempts = () => page.evaluate(() => (window as any).saveAttempts)
+  for (let retry = 1; retry <= 10; retry++) {
+    expect(await attempts()).toHaveLength(retry * 2)
+    await expect(warning).toHaveCount(0)
+    await page.clock.fastForward(5000)
+  }
+  await expect(warning.getByRole('listitem')).toHaveCount(2)
+  await expect(warning.getByRole('button', { name: 'Keep editing' })).toBeFocused()
+  await page.clock.fastForward(15000)
+  expect(await attempts()).toHaveLength(22)
+  await page.keyboard.press('Escape')
+  await expect(warning).toHaveCount(0)
+  await page.locator('#prev').click()
+  await expect(page.locator('.reading [role="alert"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Unsaved notes (2)' }).click()
+  const first = warning.getByRole('listitem').filter({ hasText: 'A.md' })
+  await first.getByRole('button', { name: 'Retry' }).click()
+  await expect(first).toContainText('Access is denied')
+  await page.evaluate(() => (window as any).locked.delete('A.md'))
+  await first.getByRole('button', { name: 'Retry' }).click()
+  await expect(first).toHaveCount(0)
+  await expect(warning).toContainText('Team Work/Plan.md')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['A.md'])).toContain('First draft')
+  await page.evaluate(() => (window as any).locked.clear())
+  await warning.getByRole('button', { name: 'Retry' }).click()
+  await expect(warning).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Unsaved notes/ })).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['Team Work/Plan.md'])).toContain(
+    'Second draft',
+  )
+})
+
+async function openLockedNote(page: Page) {
+  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'yes'))
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.evaluate(() => (window as any).locked.add('A.md'))
+  await replaceNoteBody(page, ['## Important changes'])
+}
+
+async function requestWindowClose(page: Page) {
+  if (await page.locator('#winClose').isVisible()) await page.locator('#winClose').click()
+  else await page.evaluate(() => (window as any).__TAURI_INTERNALS__.invoke('plugin:window|close'))
+}
+
+test('closing during retries shows unsaved notes and waits for a successful save', async ({ page }) => {
+  await openLockedNote(page)
+  await expect.poll(() => page.evaluate(() => (window as any).saveAttempts)).toEqual(['A.md'])
+  await page.locator('#next').click()
+  await requestWindowClose(page)
+  const warning = page.getByRole('alertdialog', { name: 'Unsaved notes' })
+  await expect(warning).toContainText('A.md')
+  await expect(warning.getByRole('button', { name: 'Keep editing' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  expect(await page.evaluate(() => sessionStorage.getItem('destroyed'))).toBeNull()
+  await requestWindowClose(page)
+  await page.evaluate(() => (window as any).locked.clear())
+  await warning.getByRole('button', { name: 'Retry' }).click()
+  await expect(warning).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['A.md'])).toContain(
+    'Important changes',
+  )
+  await requestWindowClose(page)
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('destroyed'))).toBe('yes')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('drafts')!).value)).toEqual({})
+})
+
+test('exit can keep local drafts only after writing them and restores them on restart', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('failWrite', 'drafts'))
+  await openLockedNote(page)
+  await requestWindowClose(page)
+  const warning = page.getByRole('alertdialog')
+  const keep = warning.getByRole('button', { name: 'Close and keep drafts' })
+  await keep.click()
+  await expect(warning.getByRole('alert')).toContainText('Disk full')
+  expect(await page.evaluate(() => sessionStorage.getItem('destroyed'))).toBeNull()
+  await page.evaluate(() => sessionStorage.removeItem('failWrite'))
+  await keep.click()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('destroyed'))).toBe('yes')
+  await page.reload()
+  await expect(page.locator('.rendered h2')).toHaveText('Important changes')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['A.md'])).toContain(
+    'Important changes',
+  )
+})
+
+test('autosave retry on exit protects missing and externally changed files', async ({ page }) => {
+  await openLockedNote(page)
+  await pressShortcut(page, 'settings')
+  await page.getByLabel('Language').selectOption('de')
+  await page.keyboard.press('Escape')
+  await requestWindowClose(page)
+  const warning = page.getByRole('alertdialog', { name: 'Ungespeicherte Notizen' })
+  await expect(warning.getByRole('button', { name: 'Weiter bearbeiten' })).toBeFocused()
+  await page.evaluate(() => {
+    const { libraries, locked } = window as any
+    locked.clear()
+    delete libraries['/Notes']['A.md']
+  })
+  const retry = warning.getByRole('button', { name: 'Erneut versuchen' })
+  await retry.click()
+  await expect(warning).toContainText('Datei fehlt')
+  await page.evaluate(() => {
+    ;(window as any).libraries['/Notes']['A.md'] = 'Changed elsewhere'
+  })
+  await retry.click()
+  await warning.getByRole('button', { name: 'Konflikt lösen' }).click()
+  await page.getByRole('button', { name: 'Dateiversion übernehmen' }).click()
+  await expect(warning).toHaveCount(0)
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(page.locator('.prose')).toHaveText('Changed elsewhere')
+  expect(await page.evaluate(() => sessionStorage.getItem('recovered'))).toContain('Important changes')
+  expect(await page.evaluate(() => sessionStorage.getItem('destroyed'))).toBeNull()
 })
 
 test('external change before autosave pauses writes and protects the discarded draft', async ({

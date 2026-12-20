@@ -2,7 +2,7 @@ import { ExternalLink } from 'lucide-react'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { create } from 'zustand'
-import { flush, general, lang, native, notice, state, t, useDesk } from './store'
+import { flush, general, lang, native, notice, showUnsaved, state, t, useDesk } from './store'
 import { settings, type Latest } from './settingsStorage'
 import { selectableButton, external } from './commands'
 
@@ -53,6 +53,7 @@ async function install() {
   set({ busy: true })
   try {
     if (!(await flush())) {
+      showUnsaved('restart')
       set({ status: 'Autosave paused' })
       return
     }

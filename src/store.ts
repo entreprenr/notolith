@@ -36,6 +36,7 @@ export type Dialog = Target & {
   wikilink?: { source: Note; link: Link; offset: number }
   tab?: string
   paths?: string[]
+  leaving?: 'close' | 'restart'
   page?: number
   origin?: HTMLElement
   restoreFocus?: () => void
@@ -224,17 +225,33 @@ function persistDrafts(drafts: State['drafts']) {
   draftsFile.changed(notice)
 }
 function dropDraft(path: string) {
-  const drafts = { ...state().drafts },
-    paused = { ...state().paused }
+  cancelSave(path)
+  const drafts = { ...state().drafts }
   delete drafts[path]
-  delete paused[path]
-  patch({ paused })
+  resume(path)
   persistDrafts(drafts)
 }
+function resume(path: string) {
+  if (!state().paused[path]) return
+  const paused = { ...state().paused }
+  delete paused[path]
+  patch({ paused })
+}
 function pause(path: string, reason: string) {
+  cancelSave(path)
   const { paused, dialogs } = state()
+  if (paused[path] === reason) return
   patch({ paused: { ...paused, [path]: reason } })
-  if (!paused[path] && !dialogs.length && reason === 'conflict') dialog('conflict', { path })
+  if (reason === 'conflict') {
+    if (!dialogs.length) dialog('conflict', { path })
+  } else showUnsaved()
+}
+export function showUnsaved(leaving?: Dialog['leaving']) {
+  const { dialogs } = state()
+  const existing = dialogs.find((item) => item.kind === 'unsaved')
+  if (!existing) dialog('unsaved', { leaving })
+  else if (leaving)
+    patch({ dialogs: dialogs.map((item) => (item === existing ? { ...item, leaving } : item)) })
 }
 let pending = Promise.resolve()
 function serial<T>(operation: () => Promise<T>): Promise<T> {
@@ -248,8 +265,28 @@ function serial<T>(operation: () => Promise<T>): Promise<T> {
 export function change(path: string, change: Record<string, unknown>) {
   return invoke<Info>('change', { root: state().root, path, change })
 }
-const timeouts = new Map<string, number>()
-export function edit(path: string, text: string, autosave = true) {
+const retryLimit = 10
+const retryInterval = 5000
+const scheduledSaves = new Map<string, { timer: number; retry: number }>()
+function cancelSave(path: string) {
+  clearTimeout(scheduledSaves.get(path)?.timer)
+  scheduledSaves.delete(path)
+}
+function scheduleSave(path: string, retry = 0) {
+  cancelSave(path)
+  const timer = window.setTimeout(
+    () => {
+      void serial(async () => {
+        if (scheduledSaves.get(path)?.timer !== timer) return
+        scheduledSaves.delete(path)
+        await save(path, retry)
+      })
+    },
+    retry ? retryInterval : 450,
+  )
+  scheduledSaves.set(path, { timer, retry })
+}
+export function edit(path: string, text: string) {
   const { drafts, notes, snapshot } = state()
   const note = current(path)
   if (!note || note.text === text) return
@@ -260,58 +297,63 @@ export function edit(path: string, text: string, autosave = true) {
   if (previousTree?.notes === notes && updated.prefix === note.prefix) previousTree.notes = next
   patch({ notes: next })
   persistDrafts({ ...drafts, [path]: { base, text } })
-  clearTimeout(timeouts.get(path))
-  if (autosave && !state().paused[path])
-    timeouts.set(
-      path,
-      window.setTimeout(() => void serial(() => save(path)), 450),
-    )
+  if (!state().paused[path] && !scheduledSaves.get(path)?.retry) scheduleSave(path)
 }
-async function save(path: string, override?: string) {
+async function writeDraft(path: string, draft: Drafts[string], before: string) {
+  if (parseNote(path, before).invalid) throw Error('Invalid YAML')
+  if (before === draft.text) {
+    await reload()
+    if (!state().snapshot.notes[path]) throw Error('Missing file')
+    return
+  }
+  const info = await change(path, { kind: 'save', before, after: draft.text })
+  const { snapshot, drafts } = state()
+  patch({
+    snapshot: { ...snapshot, notes: { ...snapshot.notes, [path]: { ...info, text: draft.text } } },
+  })
+  if (drafts[path]?.text === draft.text) dropDraft(path)
+  else if (drafts[path]) {
+    persistDrafts({ ...drafts, [path]: { ...drafts[path], base: draft.text } })
+    resume(path)
+    scheduleSave(path)
+  }
+}
+async function save(path: string, retry: number | 'manual' = 0) {
   const { drafts, paused } = state()
   const draft = drafts[path]
   if (!draft) return true
-  if (paused[path] && override === undefined) return false
-  const before = override ?? draft.base
-  if (parseNote(path, before).invalid) {
-    pause(path, t('Invalid YAML'))
-    return false
-  }
+  if (paused[path] && (retry !== 'manual' || paused[path] === 'conflict')) return false
   try {
-    if (before === draft.text) {
-      await reload()
-      return !state().drafts[path]
-    }
-    const info = await change(path, { kind: 'save', before, after: draft.text })
-    const { snapshot, drafts } = state()
-    patch({
-      snapshot: { ...snapshot, notes: { ...snapshot.notes, [path]: { ...info, text: draft.text } } },
-    })
-    if (drafts[path]?.text === draft.text) dropDraft(path)
-    else if (drafts[path]) persistDrafts({ ...drafts, [path]: { ...drafts[path], base: draft.text } })
-    return true
+    await writeDraft(path, draft, draft.base)
+    return !state().drafts[path]
   } catch (error) {
-    if (String(error).includes('changed on disk')) {
+    let reason = error instanceof Error ? error.message : String(error)
+    if (reason.endsWith('File changed on disk')) {
       try {
         await reload()
-      } catch {
-        pause(path, String(error))
+        if (!state().drafts[path]) return true
+        if (state().paused[path] === 'conflict') return false
+      } catch (scanError) {
+        reason = String(scanError)
       }
-    } else {
-      pause(path, String(error))
-      scheduleScan()
     }
+    if (reason === 'Invalid YAML' || retry === 'manual' || retry >= retryLimit) pause(path, reason)
+    else if (!scheduledSaves.get(path)?.retry) scheduleSave(path, retry + 1)
     return false
   }
 }
 export function retrySave(path: string) {
   return serial(async () => {
-    await reload()
-    const draft = state().drafts[path]
-    if (!draft) return
-    if (draft.base !== state().snapshot.notes[path]?.text) throw Error('File changed on disk')
-    if (await save(path, draft.base)) return
-    throw Error(state().paused[path])
+    if (!state().drafts[path]) return
+    try {
+      await reload()
+      const { drafts, snapshot, paused } = state()
+      if (!drafts[path] || paused[path] === 'conflict') return
+      if (!snapshot.notes[path]) return pause(path, 'Missing file')
+      await save(path, 'manual')
+    } catch (error) {
+      pause(path, String(error))
+    }
   })
 }
 export function flush() {
@@ -320,6 +362,19 @@ export function flush() {
     await Promise.all([settings.flush(), draftsFile.flush()])
     return !Object.keys(state().drafts).length
   })
+}
+export async function closeWindow(keepDrafts = false) {
+  try {
+    if (!(await flush()) && !keepDrafts) return showUnsaved('close')
+  } catch (error) {
+    if (!keepDrafts && Object.keys(state().drafts).length) {
+      showUnsaved('close')
+      throw error
+    }
+    await draftsFile.flush()
+    if (!globalThis.confirm(String(error) + '\n\n' + t('Close without saving settings?'))) return
+  }
+  await getCurrentWindow().destroy()
 }
 function reconcile(snapshot: Snapshot, initial = false) {
   const { active, section, prefs, drafts, paused, clip } = state()
@@ -331,9 +386,13 @@ function reconcile(snapshot: Snapshot, initial = false) {
       disk = snapshot.notes[path]?.text
     if (draft) {
       if (disk === draft.text || (draft.base === draft.text && disk !== undefined)) dropDraft(path)
-      else if (disk === undefined) pause(path, 'Missing file')
-      else if (disk !== draft.base) pause(path, 'conflict')
-      else if (paused[path] === 'conflict') patch({ paused: { ...state().paused, [path]: '' } })
+      else if (disk === undefined) {
+        if (paused[path] === 'conflict') pause(path, 'Missing file')
+      } else if (disk !== draft.base) pause(path, 'conflict')
+      else if (paused[path] === 'conflict') {
+        resume(path)
+        scheduleSave(path)
+      }
     }
     const text = state().drafts[path]?.text ?? disk
     const existing = previous.get(path)
@@ -365,7 +424,8 @@ function reconcile(snapshot: Snapshot, initial = false) {
     if (current(active)) keepVisible()
     else patch(readingPosition(state().section, oldIndex))
   }
-  if (snapshot.errors.length) notice(snapshot.errors.join('\n'))
+  const errors = snapshot.errors.filter((error) => !drafts[error.split(': ', 1)[0]])
+  if (errors.length) notice(errors.join('\n'))
 }
 async function reload(activate = false) {
   const { root } = state()
@@ -382,8 +442,7 @@ export function scheduleScan() {
 export async function switchLibrary(root: string) {
   await flush()
   await serial(async () => {
-    for (const timer of timeouts.values()) clearTimeout(timer)
-    timeouts.clear()
+    for (const path of scheduledSaves.keys()) cancelSave(path)
     patch({
       root,
       clip: '',
@@ -432,7 +491,7 @@ export async function resolveConflict(path: string, disk: string, keep: boolean)
     }
     const recovery = await invoke<string>('recover', { text: keep ? disk : draft.text })
     if (keep) {
-      if (!(await save(path, disk))) throw Error('File changed on disk')
+      await writeDraft(path, draft, disk)
     } else {
       await change(path, { kind: 'save', before: disk, after: disk })
       dropDraft(path)
@@ -536,18 +595,7 @@ export async function startup() {
       const window = getCurrentWindow()
       await window.onCloseRequested(async (event) => {
         event.preventDefault()
-        try {
-          await flush()
-        } catch (error) {
-          notice(error)
-          try {
-            await draftsFile.flush()
-          } catch {
-            return
-          }
-          if (!globalThis.confirm(String(error) + '\n\n' + t('Close without saving settings?'))) return
-        }
-        await window.destroy()
+        await closeWindow().catch(notice)
       })
       await listen('library-change', scheduleScan)
       patch({ version: await (await import('@tauri-apps/api/app')).getVersion() })

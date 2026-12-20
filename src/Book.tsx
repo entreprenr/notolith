@@ -569,7 +569,7 @@ export function Book() {
       >
         <Title path={active} />
         {note.invalid && <div role="alert">{t('Invalid YAML')}</div>}
-        {paused[active] && (
+        {paused[active] === 'conflict' && (
           <div role="alert">
             {t('Autosave paused')}{' '}
             <button onClick={() => dialog('conflict', { path: active })}>{t('Resolve')}</button>

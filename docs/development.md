@@ -101,6 +101,7 @@ Playwright simulates the native boundary. Check these flows in a desktop build o
 4. Move a linked note and verify incoming and outgoing references. Check a folder merge with a collision and a deletion preview containing hidden files. Compare mtimes before and after a read-only rescan.
 5. Exercise the folder picker, file reveal, external URLs, attachment opening, PDF save cancellation and overwrite confirmation. Close the app, move the disposable cache aside and reopen. Verify search rebuilds while preferences and drafts survive.
 6. In Medieval, put a checkbox list and a code block below a Markdown heading. Click inside the preview, then click several different lines while the source stays open. Check that the caret follows the pointer and that Shift+Up and Shift+Down select text at the same horizontal position. Tab away with a selection, then click the other block and verify that keyboard selection still works.
+7. Make two disposable notes read-only, edit both and switch to a third note. Restore access to one file during the retry period and verify it saves silently. After about 50 seconds, check that **Unsaved notes** lists only the other file. Test **Retry** and close the app during a new failure. Verify that **Close and keep drafts** restores the latest edit on restart.
 
 ### Test assistant integrations
 

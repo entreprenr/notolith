@@ -143,7 +143,11 @@ Backlinks count each referring note once and omit self-references. Link discover
 
 ## Autosave and conflicts
 
-Edits appear immediately and create a local draft containing both the original text and the edit. Notolith schedules a note save after 450 ms of inactivity. It watches the active folder and also schedules a scan every minute. An external rename can look like a missing file plus a new note.
+Edits appear immediately and create a local draft containing both the original text and the edit. Notolith schedules a note save after 450 ms of inactivity. If a write fails, for example while a sync client locks the file, Notolith silently retries up to ten times at five-second intervals. Each note has its own timer. You can keep typing or open another note. The next attempt uses your latest text.
+
+After the last failed attempt, **Unsaved notes** lists affected files in the active library. Restore access and choose **Retry** beside a file to rescan and check its original text before saving. Saved files leave the list. Choose **Keep editing** or press Escape to dismiss the alert. The warning button in the footer reopens it.
+
+Notolith watches the active folder and also schedules a scan every minute. An external rename can look like a missing file plus a new note.
 
 | State at rescan | Result |
 | --- | --- |
@@ -152,11 +156,13 @@ Edits appear immediately and create a local draft containing both the original t
 | Draft matches its original and the file exists | Drop the draft and use disk contents. |
 | Disk still matches the original | Keep the pending edit available to save. |
 | Both versions changed | Pause autosave for that path and offer resolution. |
-| File missing or unreadable | Keep the pending draft and pause saving. Restore access or the original file before retrying. |
+| File missing or unreadable | Keep the draft and continue pending retries. Restore access or the original file. Notolith won't recreate a missing note automatically. |
 
-Choose **Resolve** on a paused note. **Retry** rescans and checks the original before saving. For competing edits, **Use version on disk** keeps the disk file and saves the draft as a recovery copy. **Keep my version** saves a copy of the disk text before overwriting it. Notolith rechecks the reviewed version and offers **Reveal recovery copy** after resolution. There is no automatic text merge.
+Competing edits need immediate review. Choose **Resolve** in the alert or on the affected note. **Use version on disk** keeps the disk file and saves the draft as a recovery copy. **Keep my version** saves a copy of the disk text before overwriting it. Notolith rechecks the reviewed version and offers **Reveal recovery copy** after resolution. There is no automatic text merge.
 
-Switching libraries or closing attempts to save notes and flush local state. A paused draft can survive either action. If settings fail to save on close, Notolith first tries to persist drafts and can ask whether to close without saving settings. An update installation requires the active library’s drafts to be cleared.
+Closing the window attempts pending saves immediately. If any drafts remain, **Unsaved notes** appears even during the retry period. Retry the files and close again, keep editing, or choose **Close and keep drafts**. This last option requires a successful local draft save. Those changes stay on this device until Notolith can write the Markdown files. If settings fail to save, Notolith can ask whether to close without saving settings.
+
+Switching libraries attempts pending saves and stores remaining drafts locally. Retries stop for the previous library. Opening a library again checks its drafts against disk and tries to save them. **Install and restart** requires the active library’s drafts to be cleared.
 
 ## Search and replace
 

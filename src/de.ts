@@ -25,6 +25,13 @@ export const german: Record<string, string> = {
   Attachments: 'Anhänge',
   'Automatic Updates': 'Automatische Updates',
   'Autosave paused': 'Automatisches Speichern pausiert',
+  'Unsaved notes': 'Ungespeicherte Notizen',
+  'Notolith could not save these notes. Check file access and try again.':
+    'Notolith konnte diese Notizen nicht speichern. Prüfe den Dateizugriff und versuche es erneut.',
+  'If you keep drafts on this device, Notolith will try again when you reopen this library.':
+    'Wenn du die Entwürfe auf diesem Gerät behältst, versucht Notolith beim nächsten Öffnen dieser Bibliothek erneut, die Notizen zu speichern.',
+  'Close and keep drafts': 'Schließen und Entwürfe behalten',
+  'Keep editing': 'Weiter bearbeiten',
   'Back to note actions': 'Zurück zu den Notizaktionen',
   'Back to notes': 'Zurück zu den Notizen',
   Backlinks: 'Rückverweise',
