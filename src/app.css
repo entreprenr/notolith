@@ -686,6 +686,29 @@ footer .ask {
 .rendered li:has(> input[type='checkbox']:checked, > p > input[type='checkbox']:checked) {
   text-decoration: line-through;
 }
+.taskAction {
+  white-space: nowrap;
+}
+.taskAction::before {
+  /* Join the inline button to the preceding word across formatting boundaries. */
+  content: '\2060';
+}
+.removeTask {
+  margin-inline-start: 0.2em;
+  padding: 0;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: middle;
+  justify-content: center;
+  opacity: 0.55;
+}
+.removeTask::before {
+  content: '×';
+  font: 0.9em/1 system-ui;
+}
+.removeTask:is(:hover, :focus-visible) {
+  opacity: 1;
+}
 .rendered .link {
   display: inline;
   white-space: normal;

@@ -73,7 +73,7 @@ From the start of a line, **Shift+Up** and **Shift+Down** extend the selection t
 
 The editor highlights the full line at the moving end of the selection. In the Medieval theme, the page texture shows through the line highlight and code blocks in both modes.
 
-Checking a task in the main preview changes its Markdown marker. Clipped and embedded content is read-only.
+Checking a task in the main preview changes its Markdown marker. Use the **×** after a checked task to remove the entire item, including any nested list. The button disappears while you edit the list source. Clipped and embedded content is read-only.
 
 Trailing spaces on the last list item stay editable without adding a blank line in preview. Checkboxes fit within the text line. Long items can still wrap differently while editing.
 

@@ -31,6 +31,7 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
+  isolateHistory,
   selectLineEnd,
   selectLineStart,
 } from '@codemirror/commands'
@@ -391,6 +392,70 @@ function alignCodePreview(block: HTMLElement, source: string) {
   if (code.textContent !== body) code.textContent = body
 }
 
+function addRemoveTaskButton(input: HTMLInputElement, remove: () => void) {
+  const label = input.parentElement!
+  const nested = label.querySelector(':scope > :is(ul, ol, blockquote, pre, table, hr)')
+  const last = nested ? nested.previousSibling : label.lastChild
+  if (last instanceof Text) {
+    last.data = last.data.trimEnd()
+    if (!last.data) last.remove()
+  }
+
+  const wrapper = document.createElement('span')
+  wrapper.className = 'taskAction'
+  label.insertBefore(wrapper, nested)
+  const previous = wrapper.previousSibling
+  if (previous instanceof Element && previous.matches('.link')) wrapper.append(previous)
+
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'removeTask'
+  button.title = t('Remove task')
+  button.setAttribute('aria-label', button.title)
+  button.onclick = remove
+  wrapper.append(button)
+}
+
+function removeTask(view: EditorView, start: number, end: number) {
+  const { doc } = view.state
+  const first = doc.lineAt(start)
+  const last = doc.lineAt(end)
+  let from = first.from
+  let to = last.to
+  if (to < doc.length) to++
+  else if (from > 0) from--
+  view.dispatch({ changes: { from, to }, annotations: isolateHistory.of('full') })
+}
+
+function enableTasks(view: EditorView, block: HTMLElement, source: string) {
+  const inputs = Array.from(block.querySelectorAll('input')).filter(
+    (input) => input.closest('.rendered') === block,
+  )
+  if (!inputs.length) return
+  const tasks: { from: number; to: number; marker: number }[] = []
+  markdownLanguage.parser.parse(source).iterate({
+    enter(node) {
+      if (node.name !== 'ListItem') return
+      const marker = node.node.getChild('Task')?.getChild('TaskMarker')
+      if (marker) tasks.push({ from: node.from, to: node.to, marker: marker.from + 1 })
+    },
+  })
+  if (tasks.length !== inputs.length) return
+  inputs.forEach((input, index) => {
+    const task = tasks[index]
+    input.disabled = false
+    input.onchange = () => {
+      const from = view.posAtDOM(block) + task.marker
+      view.dispatch({ changes: { from, to: from + 1, insert: input.checked ? 'x' : ' ' } })
+    }
+    if (input.checked)
+      addRemoveTaskButton(input, () => {
+        const start = view.posAtDOM(block)
+        removeTask(view, start + task.from, start + task.to)
+      })
+  })
+}
+
 class Preview extends WidgetType {
   constructor(
     readonly source: string,
@@ -408,13 +473,8 @@ class Preview extends WidgetType {
   toDOM(view: EditorView) {
     const block = renderMarkdown(this.source, this.path, {
       offset: () => view.posAtDOM(block),
-      toggle: (index) => {
-        const task = [...this.source.matchAll(/^\s*[-*+] \[([ xX])\]/gm)][index]
-        if (!task) return
-        const from = view.posAtDOM(block) + task.index! + task[0].length - 2
-        view.dispatch({ changes: { from, to: from + 1, insert: task[1] === ' ' ? 'x' : ' ' } })
-      },
     })
+    enableTasks(view, block, this.source)
     alignCodePreview(block, this.source)
     preserveQuoteLines(block, this.source)
     block.tabIndex = -1

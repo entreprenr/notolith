@@ -344,6 +344,7 @@ export const german: Record<string, string> = {
   Regular: 'Normal',
   'Release notes on GitHub': 'Versionshinweise auf GitHub',
   Remove: 'Entfernen',
+  'Remove task': 'Aufgabe entfernen',
   'Remove bookmark': 'Lesezeichen entfernen',
   'Remove bookmark and unpin': 'Lesezeichen und Fixierung entfernen',
   'Remove from recent notes': 'Aus „Zuletzt geöffnet“ entfernen',

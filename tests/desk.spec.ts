@@ -4647,6 +4647,65 @@ test('unordered lists use em dashes at every level and preserve task and number 
   await expect(page.locator('.rendered ol > li')).toHaveCSS('list-style-type', 'decimal')
 })
 
+test('only checked tasks in preview can be removed, including their nested lists', async ({ page }) => {
+  const tasks = ['- [ ] Keep', '- [X] Finish', '  continued', '  - [ ] Child', '- [ ] Later']
+  await replaceNoteBody(page, ['Before', '', ...tasks, '', 'After'])
+  const list = page.locator('.cm-content .rendered > ul')
+  const remove = page.getByRole('button', { name: 'Remove task' })
+  await expect(remove).toHaveCount(1)
+  await expect(list.locator('li').filter({ hasText: 'Finish' }).getByRole('button')).toBeVisible()
+  await clickPreviewText(list, 'Finish')
+  await expect(page.locator('.cm-activeLine')).toHaveText(tasks[1])
+  await expect(remove).toHaveCount(0)
+  await page.keyboard.press('Tab')
+  await remove.click()
+  await expect(list.locator('li')).toHaveText(['Keep', 'Later'])
+  await expect(remove).toHaveCount(0)
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain('Before\n\n- [ ] Keep\n- [ ] Later\n\nAfter')
+  const later = list.getByRole('checkbox', { name: 'Later' })
+  await later.check()
+  await expect(remove).toBeVisible()
+  await later.uncheck()
+  await expect(remove).toHaveCount(0)
+})
+
+test('removing the final checked task is undoable', async ({ page }) => {
+  await replaceNoteBody(page, ['- [ ] Keep', '- [x] Done'])
+  const remove = page.getByRole('button', { name: 'Remove task' })
+  await remove.press('Enter')
+  await expect(page.locator('.cm-content li')).toHaveText(['Keep'])
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.cm-content li')).toHaveText(['Keep', 'Done'])
+  await expect(remove).toBeVisible()
+})
+
+test('the remove button wraps with the final word of a checked task', async ({ page }) => {
+  await replaceNoteBody(page, ['- [x] Send the final **report**', '- [x] Review the [[Plan]]'])
+  await page.evaluate(() => document.fonts.ready)
+  const items = page.locator('.cm-content li')
+  await expect(items).toHaveCount(2)
+  for (const item of await items.all()) {
+    const layout = await item.evaluate((item) => {
+      const word = item.querySelector('strong, .link')!
+      const button = item.querySelector('[aria-label="Remove task"]')!
+      const width = word.getBoundingClientRect().right - item.getBoundingClientRect().left
+      const firstRow = word.getBoundingClientRect().top
+      item.style.width = width + 1 + 'px'
+      const lastRow = word.getBoundingClientRect()
+      const icon = button.getBoundingClientRect()
+      return { firstRow, top: lastRow.top, bottom: lastRow.bottom, center: icon.top + icon.height / 2 }
+    })
+    expect(layout.top).toBeGreaterThan(layout.firstRow)
+    expect(layout.center).toBeGreaterThan(layout.top)
+    expect(layout.center).toBeLessThan(layout.bottom)
+  }
+})
+
 test('trailing whitespace on the last task does not add a row before a divider', async ({ page }) => {
   const tasks = ['- [x] First', '- [ ] Second', '- [ ] Last task ']
   await replaceNoteBody(page, ['## Tasks', '', ...tasks, '', '---', '', '- Next list'])

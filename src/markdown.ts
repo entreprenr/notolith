@@ -167,15 +167,14 @@ function sanitizedMarkdown(html: string, highlight = false) {
   return container
 }
 
-function configureTasks(container: HTMLElement, toggle?: (index: number) => void) {
-  container.querySelectorAll('input').forEach((input, index) => {
+function configureTasks(container: HTMLElement) {
+  container.querySelectorAll('input').forEach((input) => {
     if (input.type !== 'checkbox') {
       input.remove()
       return
     }
-    input.disabled = !toggle
+    input.disabled = true
     input.setAttribute('aria-label', input.parentElement?.textContent || t('Task'))
-    input.onchange = () => toggle?.(index)
   })
 }
 
@@ -184,11 +183,9 @@ export function renderMarkdown(
   path: string,
   {
     visited = [path],
-    toggle,
     offset = () => 0,
   }: {
     visited?: string[]
-    toggle?: (index: number) => void
     offset?: () => number
   } = {},
 ) {
@@ -219,6 +216,6 @@ export function renderMarkdown(
         ),
       )
   }
-  configureTasks(container, toggle)
+  configureTasks(container)
   return container
 }
