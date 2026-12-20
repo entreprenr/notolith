@@ -148,22 +148,20 @@ linuxTest('an invalid disk image cannot replace a good build', ({ onTestFinished
   expect(readFileSync(previous, 'utf8')).toBe('previous')
 })
 
-it('pins a unique release fallback for every client and platform', () => {
+it('pins each platform’s cloud clients to official provider downloads', () => {
   const clients = JSON.parse(readFileSync('src-tauri/clients.json', 'utf8'))
-  const archives = new Set<string>()
+  const sources = {
+    Codex: 'https://registry.npmjs.org/@openai/codex/-/',
+    Mistral: 'https://github.com/mistralai/mistral-vibe/releases/download/',
+    Claude: 'https://github.com/anthropics/anthropic-cli/releases/download/',
+  }
   for (const platform of ['linux', 'windows', 'macos']) {
     for (const architecture of ['x86_64', 'aarch64']) {
       const packages = clients[platform + '-' + architecture]
-      for (const provider of ['Codex', 'Mistral', 'Claude']) {
+      for (const [provider, source] of Object.entries(sources)) {
         const { url, digest } = packages[provider]
-        const source = new URL(url)
-        expect(source.protocol).toBe('https:')
-        expect(source.hostname).toBe(provider === 'Codex' ? 'registry.npmjs.org' : 'github.com')
+        expect(new URL(url).href.startsWith(source)).toBe(true)
         expect(digest).toMatch(provider === 'Codex' ? /^[a-f0-9]{128}$/ : /^[a-f0-9]{64}$/)
-        const filename = source.pathname.split('/').pop()!
-        expect(filename).toMatch(/^[a-zA-Z0-9_.-]+$/)
-        expect(archives.has(filename)).toBe(false)
-        archives.add(filename)
       }
     }
   }

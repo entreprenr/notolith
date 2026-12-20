@@ -40,15 +40,6 @@ for (const target of targets) {
   if (!packages) throw Error('Unsupported target ' + target)
   for (const { url, digest } of Object.values(packages)) {
     const filename = join(directory, basename(url))
-    try {
-      await download(url, digest, filename)
-    } catch (error) {
-      console.warn(error.message, 'Trying the most recent Notolith release.')
-      await download(
-        'https://github.com/entreprenr/notolith/releases/latest/download/' + basename(url),
-        digest,
-        filename,
-      )
-    }
+    await download(url, digest, filename)
   }
 }

@@ -121,10 +121,9 @@ jobs:
             pnpm tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$package"
           done
       - run: python3 scripts/updater-manifest.py
-      - run: node scripts/client-assets.mjs clients
       - name: Create verified draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Notolith ${GITHUB_REF_NAME#v}" \
-            --notes-file docs/release-notes.md packages/* clients/*
+            --notes-file docs/release-notes.md packages/*

@@ -1,8 +1,16 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { parse } from 'yaml'
+
+it('drafts releases with only the staged Notolith packages and updater files', () => {
+  const workflow = parse(readFileSync('.github/workflows/desktop.yml', 'utf8'))
+  const commands = workflow.jobs.draft.steps.map((step: { run?: string }) => step.run).join('\n')
+  expect(commands).not.toContain('client-assets.mjs')
+  expect(commands).toMatch(/gh release create[^]*--notes-file docs\/release-notes\.md packages\/\*\s*$/)
+})
 
 it.skipIf(process.platform !== 'linux')(
   'Release all stops before pushing a duplicate version',

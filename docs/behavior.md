@@ -254,7 +254,7 @@ On Linux, the first launch after an update renames a standard AppImage in its cu
 
 The first time you sign in to Codex, Mistral Cloud or Claude Console, Notolith downloads only that provider’s client. You can follow the download in **Settings → AI integration** and cancel before the browser opens. Cloud services need internet access, a browser and an unlocked system credential store.
 
-Notolith checks the download against a built-in checksum. If the original download fails, it tries the same file from the matching Notolith release. If both fail, try signing in again or use **Retry** for a saved account. Notes and other providers stay available.
+Notolith downloads clients only from their official sources and checks each file against a built-in checksum. If the download or verification fails, Notolith shows an error. Try signing in again or use **Retry** for a saved account. If the problem persists, check for a Notolith update. Notes and other providers stay available.
 
 Signing out and updating Notolith keep the cached clients. A new client version, damaged files or clearing the cache can trigger another download when Notolith restores a saved connection or next needs that client. When upgrading from an installer with built-in clients, saved accounts can trigger a first download at startup.
 

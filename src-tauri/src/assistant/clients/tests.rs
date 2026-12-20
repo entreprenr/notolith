@@ -64,27 +64,36 @@ fn moved_url_and_app_update_reuse_the_verified_pair_without_network() {
 }
 
 #[test]
-fn fallback_is_verified_and_a_failed_upgrade_preserves_the_previous_client() {
+fn failed_provider_download_returns_the_error_without_installing_partial_data() {
     let root = tempdir().unwrap();
     let token = CancellationToken::new();
-    let (package, archive) = fixture("first");
-    let mut urls = Vec::new();
-    let path = install(
+    let (package, _) = fixture("first");
+    let error = install(
         root.path(),
         Provider::Codex,
         &package,
         &token,
         |url, file| {
-            urls.push(url.to_owned());
-            if url == package.url {
-                return Err(DOWNLOAD_ERROR);
-            }
-            file.write_all(&archive).unwrap();
-            Ok(())
+            assert_eq!(url, package.url);
+            file.write_all(b"partial").unwrap();
+            Err(DOWNLOAD_ERROR)
         },
     )
+    .unwrap_err();
+    assert_eq!(error, DOWNLOAD_ERROR);
+    assert!(!root.path().join(&package.digest).exists());
+}
+
+#[test]
+fn failed_verification_preserves_the_previous_client_and_allows_retry() {
+    let root = tempdir().unwrap();
+    let token = CancellationToken::new();
+    let (package, archive) = fixture("first");
+    let path = install(root.path(), Provider::Codex, &package, &token, |_, file| {
+        file.write_all(&archive).unwrap();
+        Ok(())
+    })
     .unwrap();
-    assert_eq!(urls, [package.url.clone(), package.mirror()]);
     let (upgrade, new_archive) = fixture("second");
     let error = install(root.path(), Provider::Codex, &upgrade, &token, |_, file| {
         file.write_all(&archive).unwrap();
@@ -131,7 +140,6 @@ fn only_cloud_providers_have_pinned_clients() {
         assert!(package.url.starts_with("https://"));
         assert!(package.digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
         assert!(matches!(package.digest.len(), 64 | 128));
-        assert!(package.mirror().ends_with(package.filename()));
     }
     assert!(Package::for_provider(Provider::Ollama).is_err());
 }

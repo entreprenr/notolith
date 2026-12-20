@@ -38,18 +38,6 @@ impl Package {
             .map_err(|_| "This AI client is unavailable on this platform.".into())
     }
 
-    fn filename(&self) -> &str {
-        self.url.rsplit('/').next().unwrap()
-    }
-
-    fn mirror(&self) -> String {
-        format!(
-            "https://github.com/entreprenr/notolith/releases/download/v{}/{}",
-            env!("CARGO_PKG_VERSION"),
-            self.filename()
-        )
-    }
-
     fn verify(&self, file: &mut File) -> io::Result<bool> {
         file.rewind()?;
         let digest = if self.digest.len() == 128 {
@@ -143,7 +131,7 @@ fn install(
     provider: Provider,
     package: &Package,
     cancellation: &CancellationToken,
-    mut fetch: impl FnMut(&str, &mut File) -> std::result::Result<(), &'static str>,
+    fetch: impl FnOnce(&str, &mut File) -> std::result::Result<(), &'static str>,
 ) -> Result<PathBuf> {
     let names = executables(provider);
     let directory = root.join(&package.digest);
@@ -170,37 +158,28 @@ fn install(
         return Ok(binary);
     }
 
-    let mut failure = DOWNLOAD_ERROR;
-    for url in [&package.url, &package.mirror()] {
-        if cancellation.is_cancelled() {
-            return Err("Cancelled".into());
-        }
-        let mut archive = tempfile::tempfile_in(root).map_err(|_| INSTALL_ERROR)?;
-        match fetch(url, &mut archive) {
-            Err(DOWNLOAD_ERROR) => continue,
-            Err(error) => return Err(error.into()),
-            Ok(()) => {}
-        }
-        if cancellation.is_cancelled() {
-            return Err("Cancelled".into());
-        }
-        if !package.verify(&mut archive).map_err(|_| INSTALL_ERROR)? {
-            failure = VERIFY_ERROR;
-            continue;
-        }
-        let staging = tempfile::tempdir_in(root).map_err(|_| INSTALL_ERROR)?;
-        unpack(archive, staging.path(), provider, &names).map_err(|_| INSTALL_ERROR)?;
-        if cancellation.is_cancelled() {
-            return Err("Cancelled".into());
-        }
-        if directory.exists() {
-            let damaged = tempfile::tempdir_in(root).map_err(|_| INSTALL_ERROR)?;
-            fs::rename(&directory, damaged.path().join("damaged")).map_err(|_| INSTALL_ERROR)?;
-        }
-        fs::rename(staging.path(), &directory).map_err(|_| INSTALL_ERROR)?;
-        return Ok(binary);
+    if cancellation.is_cancelled() {
+        return Err("Cancelled".into());
     }
-    Err(failure.into())
+    let mut archive = tempfile::tempfile_in(root).map_err(|_| INSTALL_ERROR)?;
+    fetch(&package.url, &mut archive)?;
+    if cancellation.is_cancelled() {
+        return Err("Cancelled".into());
+    }
+    if !package.verify(&mut archive).map_err(|_| INSTALL_ERROR)? {
+        return Err(VERIFY_ERROR.into());
+    }
+    let staging = tempfile::tempdir_in(root).map_err(|_| INSTALL_ERROR)?;
+    unpack(archive, staging.path(), provider, &names).map_err(|_| INSTALL_ERROR)?;
+    if cancellation.is_cancelled() {
+        return Err("Cancelled".into());
+    }
+    if directory.exists() {
+        let damaged = tempfile::tempdir_in(root).map_err(|_| INSTALL_ERROR)?;
+        fs::rename(&directory, damaged.path().join("damaged")).map_err(|_| INSTALL_ERROR)?;
+    }
+    fs::rename(staging.path(), &directory).map_err(|_| INSTALL_ERROR)?;
+    Ok(binary)
 }
 
 fn unpack(
@@ -295,7 +274,7 @@ pub(super) fn test_binary(provider: Provider, root: &Path) -> PathBuf {
     let package = Package::for_provider(provider).unwrap();
     let archive = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target/client-assets")
-        .join(package.filename());
+        .join(package.url.rsplit('/').next().unwrap());
     install(
         root,
         provider,

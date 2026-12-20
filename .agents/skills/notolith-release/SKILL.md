@@ -23,7 +23,7 @@ Check the release tag against the package version in `src-tauri/Cargo.toml` and 
 
 - Maintain the versioned platform URLs and digests in `src-tauri/clients.json`. Verify Codex npm SHA-512 values and GitHub release SHA-256 values for Vibe and ant. Keep licenses current. Run the optional client checks in [development.md](../../../docs/development.md#automated-checks) with disposable profiles.
 - Test a fresh download, cancellation, a broken upstream URL, a bad checksum and a retry. Verify each valid client under `cache()/clients/<digest>` survives a Notolith upgrade without a download. Changing one client pin must leave the others alone.
-- The Linux draft job runs `scripts/client-assets.mjs`. Check that the draft includes every original archive with the filename from its pinned URL. Keep published fallback assets available for each release. Verify the fallback over HTTPS after publication.
+- On tags, `verify` runs `scripts/client-assets.mjs` for native client tests. Use only the official URLs and verify that failures surface without trying another source. Keep all client archives out of Notolith releases.
 - Verify sign-in without Codex on PATH. Keep `codex-code-mode-host` beside `codex` on every platform. Exercise library search and read through Code Mode with a disposable note. Direct tool calls alone can miss a broken helper.
 - Check startup without system Vibe or Python on PATH. Test extraction with a clean cache and browser sign-in, cancellation, account restoration and sign-out with an isolated OS credential store. Vibe may share credentials with another installation. Verify the OAuth protocol and a disposable library read when upgrading the client.
 
