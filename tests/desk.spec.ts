@@ -5425,6 +5425,66 @@ test('Home and End move and extend selections within the current source line', a
   }
 })
 
+test('Insert checkbox list starts a task with the caret after its marker', async ({ page }) => {
+  await replaceNoteBody(page, ['Shopping'])
+  await page.locator('.cm-content p').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ControlOrMeta+Shift+l')
+  expect(await page.locator('.cm-activeLine').textContent()).toBe('- [ ] ')
+  await page.keyboard.type('Milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Bread')
+  await page.keyboard.press('Escape')
+  const tasks = page.locator('.cm-content').getByRole('checkbox')
+  await expect(tasks).toHaveCount(2)
+  await expect(tasks.first()).toHaveAccessibleName('Milk')
+  await expect(tasks.last()).toHaveAccessibleName('Bread')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain('Shopping\n- [ ] Milk\n- [ ] Bread')
+})
+
+test('the shortcut list shows all three Insert commands and lets users rebind checklists', async ({
+  page,
+}) => {
+  await page.keyboard.press('F1')
+  const rows = page.locator('.keyRow')
+  for (const [name, key] of [
+    ['Insert checkbox list', 'L'],
+    ['Insert inline code', 'I'],
+    ['Insert code block', 'C'],
+  ]) {
+    await expect(rows.filter({ hasText: name }).locator('kbd')).toContainText('Shift+' + key)
+  }
+  await page.keyboard.press('Escape')
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Keyboard shortcuts' }).click()
+  await rows.filter({ hasText: 'Insert checkbox list' }).locator('.binding').click()
+  await page.keyboard.press('ControlOrMeta+Shift+j')
+  await page.keyboard.press('Escape')
+  await page.locator('.cm-content p').first().click()
+  await page.keyboard.press('ControlOrMeta+Shift+j')
+  await expect(page.locator('.cm-activeLine')).toHaveText('- [ ] A short paragraph about the library.')
+})
+
+test('German shortcut help shows the Insert commands and macOS uses Cmd+Shift+L', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }))
+  await page.reload()
+  await pressShortcut(page, 'settings')
+  await page.getByLabel('Language').selectOption('de')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('F1')
+  const rows = page.locator('.keyRow')
+  await expect(rows.filter({ hasText: 'Checkliste einfügen' }).locator('kbd')).toHaveText('Cmd+Shift+L')
+  await expect(rows.filter({ hasText: 'Inline-Code einfügen' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: 'Codeblock einfügen' })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await page.locator('.cm-content p').first().click()
+  await page.keyboard.press('Meta+Shift+l')
+  await expect(page.locator('.cm-activeLine')).toHaveText('- [ ] A short paragraph about the library.')
+})
+
 test('Markdown shortcuts toggle selected text and render in the note preview', async ({ page }) => {
   await replaceNoteBody(page, ['Word'])
   await page.locator('.cm-content p').click()

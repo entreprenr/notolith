@@ -63,3 +63,38 @@ it('keeps surrounding prose outside the fences and undoes the edit in one step',
     }),
   ).toBe(true)
 })
+
+it('starts a checklist with the caret ready for the first task', () => {
+  for (const prefix of ['', '  ', 'Before\n']) {
+    const start = editor(prefix, prefix.length)
+    const task = toggle(start, 'checkboxList')
+    expect(task.doc.toString()).toBe(prefix + '- [ ] ')
+    expect(task.selection.main.empty).toBe(true)
+    expect(task.selection.main.head).toBe(task.doc.length)
+  }
+})
+
+it('adds a checkbox to the current line without moving the caret within its text', () => {
+  const state = toggle(editor('Before\nBuy milk', 11, 11), 'checkboxList')
+  expect(state.doc.toString()).toBe('Before\n- [ ] Buy milk')
+  expect(state.sliceDoc(state.selection.main.head)).toBe('milk')
+})
+
+it('converts selected lines once, preserving indentation, bullets and completed tasks', () => {
+  const source = 'First\n  + Subtask\n\n10) Next\n- [X] Done\nAfter'
+  const original = editor(source, source.indexOf('After'), 0)
+  const tasks = toggle(original, 'checkboxList')
+  expect(tasks.doc.toString()).toBe('- [ ] First\n  + [ ] Subtask\n\n10) [ ] Next\n- [X] Done\nAfter')
+  expect(tasks.selection.main.anchor).toBe(tasks.doc.toString().indexOf('After'))
+  expect(tasks.selection.main.head).toBe(6)
+  expect(toggle(tasks, 'checkboxList').doc.eq(tasks.doc)).toBe(true)
+  expect(
+    undo({
+      state: tasks,
+      dispatch: (transaction) => {
+        expect(transaction.state.doc.eq(original.doc)).toBe(true)
+        expect(transaction.state.selection.eq(original.selection)).toBe(true)
+      },
+    }),
+  ).toBe(true)
+})

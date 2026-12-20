@@ -69,7 +69,8 @@ On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+T
 | Search, ask the library | Ctrl+F, Ctrl+K |
 | Bold, italic, strikethrough | Ctrl+B, Ctrl+I, Ctrl+Shift+X |
 | Indent, outdent list items with automatic renumbering | Tab, Shift+Tab |
-| Inline code, fenced code block | Ctrl+Shift+I, Ctrl+Shift+C |
+| Insert checkbox list | Ctrl+Shift+L |
+| Insert inline code, insert code block | Ctrl+Shift+I, Ctrl+Shift+C |
 | Replace | Ctrl+H or Cmd+Option+F on macOS |
 | Switch library, cycle to next | Ctrl+O, Ctrl+Shift+O |
 | Bookmarks, recent notes, all notes, attachments | Alt+1 through Alt+4 |

@@ -6,6 +6,7 @@ const markers = {
   bold: ['**', '__'],
   italic: ['*', '_'],
   strikethrough: ['~~'],
+  checkboxList: ['[ ] '],
   inlineCode: ['`'],
   codeBlock: ['```'],
 }
@@ -42,13 +43,40 @@ function replace(
   }
 }
 
+function selectionEnd(state: EditorState) {
+  const { from, to } = state.selection.main
+  return to > from && state.doc.lineAt(to).from === to ? to - 1 : to
+}
+
+function checkboxList(state: EditorState): TransactionSpec {
+  const { doc, selection } = state
+  const first = doc.lineAt(selection.main.from)
+  const last = doc.lineAt(selectionEnd(state))
+  const changes = []
+  for (let number = first.number; number <= last.number; number++) {
+    const line = doc.line(number)
+    const text = line.text.trimStart()
+    if (!text && first.number !== last.number) continue
+    const bullet = /^(?:[-+*]|\d+[.)])(?:[ \t]+|$)/.exec(text)?.[0] ?? ''
+    if (bullet && /^\[[ xX]\](?:\s|$)/.test(text.slice(bullet.length))) continue
+    const from = line.to - text.length + bullet.length
+    let prefix = '- '
+    if (bullet) prefix = bullet.trimEnd() === bullet ? ' ' : ''
+    changes.push({ from, insert: prefix + markers.checkboxList[0] })
+  }
+  const changeSet = state.changes(changes)
+  return {
+    changes: changeSet,
+    selection: selection.map(changeSet, 1),
+    scrollIntoView: true,
+    userEvent: 'input.format',
+  }
+}
+
 function codeBlock(state: EditorState) {
   const { doc } = state
-  const { from, to: selectionEnd } = state.selection.main
-  const to =
-    selectionEnd > from && doc.lineAt(selectionEnd).from === selectionEnd
-      ? selectionEnd - 1
-      : selectionEnd
+  const { from } = state.selection.main
+  const to = selectionEnd(state)
   const first = doc.lineAt(from)
   const last = doc.lineAt(to)
   let block = ensureSyntaxTree(state, to)?.resolve(from, 1)
@@ -88,6 +116,7 @@ function selectedMarkerWidth(text: string, command: Format) {
 }
 
 export function formatMarkdown(state: EditorState, command: Format): TransactionSpec {
+  if (command === 'checkboxList') return checkboxList(state)
   if (command === 'codeBlock') return codeBlock(state)
   const selection = state.selection.main
   const selected = state.sliceDoc(selection.from, selection.to)
