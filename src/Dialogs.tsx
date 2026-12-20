@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { ChevronRight, X } from 'lucide-react'
-import { Dropdown } from './Dropdown'
+import { Dropdown, positionDropdown } from './Dropdown'
 import { arrow } from './Sidebar'
 import { TagInput } from './Book'
 import { emptyFolder, focus, label, moveNote, renameNote, run, shortcut } from './commands'
@@ -79,6 +79,7 @@ function Menu({ item }: { item: Dialog }) {
     [fallback, setFallback] = useState('')
   const menu = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
+    if (kind === 'property') return
     const element = menu.current!
     const rect = element.getBoundingClientRect()
     element.style.left =
@@ -857,6 +858,19 @@ function UnsavedNotes({ item }: { item: Dialog }) {
     </>
   )
 }
+function anchorPropertyMenu(dialog: HTMLDialogElement) {
+  const menu = dialog.querySelector<HTMLElement>('#actions')!
+  function position() {
+    const button = document.querySelector<HTMLElement>('.addField')
+    if (!button) return
+    button.scrollIntoView({ block: 'nearest' })
+    positionDropdown(button, menu, innerHeight, { align: 'right' })
+  }
+  position()
+  window.addEventListener('resize', position)
+  return () => window.removeEventListener('resize', position)
+}
+
 function anchorSearch(dialog: HTMLDialogElement) {
   const results = dialog.querySelector<HTMLElement>('#results')!
   function position() {
@@ -893,7 +907,12 @@ function Modal({ item }: { item: Dialog }) {
   useLayoutEffect(() => {
     const element = ref.current!
     element.showModal()
-    const stopPositioning = kind === 'search' ? anchorSearch(element) : undefined
+    const stopPositioning =
+      kind === 'search'
+        ? anchorSearch(element)
+        : kind === 'property'
+          ? anchorPropertyMenu(element)
+          : undefined
     element.querySelector<HTMLElement>('[data-initial]')?.focus()
     if (menu) element.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
     return () => {
@@ -937,7 +956,7 @@ function Modal({ item }: { item: Dialog }) {
           {(item.paths ?? state().roots).map((path) => (
             <button
               key={path}
-              className={'result ' + (state().root === path ? 'on' : '')}
+              className="result"
               data-initial={state().root === path ? 'yes' : undefined}
               onClick={() => {
                 dismiss()

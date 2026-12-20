@@ -5,12 +5,13 @@ export function positionDropdown(
   trigger: HTMLElement,
   list: HTMLElement,
   maxHeight: number,
-  avoid?: Element | null,
+  { avoid, align = 'left' }: { avoid?: Element | null; align?: 'left' | 'right' } = {},
 ) {
   const bounds = trigger.getBoundingClientRect()
   const below = innerHeight - bounds.bottom
   const above = bounds.top
-  const left = Math.min(bounds.left, innerWidth - list.offsetWidth - 8)
+  const start = align === 'right' ? bounds.right - list.offsetWidth : bounds.left
+  const left = Math.max(8, Math.min(start, innerWidth - list.offsetWidth - 8))
   const overlaps = avoid && left + list.offsetWidth > avoid.getBoundingClientRect().left
   list.style.maxHeight = Math.min(maxHeight, Math.max(above, below) - 12) + 'px'
   list.style.left = left + 'px'

@@ -66,7 +66,7 @@ export function TagInput({
     const dialog = field.closest('dialog')
     if (!dialog || !list) return
     const buttons = dialog.querySelector('.buttons button')
-    const position = () => positionDropdown(field, list, 230, buttons)
+    const position = () => positionDropdown(field, list, 230, { avoid: buttons })
     position()
     dialog.addEventListener('scroll', position)
     window.addEventListener('resize', position)

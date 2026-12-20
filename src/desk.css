@@ -30,6 +30,7 @@ select {
   text-align: left;
 }
 button:hover,
+button.result:focus,
 button.on {
   background: var(--hover, #dce3d8);
   color: var(--strong, #284f41);

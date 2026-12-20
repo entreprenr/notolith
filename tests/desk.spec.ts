@@ -1549,6 +1549,39 @@ test('shortcut help follows sidebar order and omits retired commands', async ({ 
     expect(names).not.toContain(name)
 })
 
+test('Add property opens below the plus button with matching right edges', async ({ page }) => {
+  const add = page.locator('.addField')
+  const menu = page.getByRole('menu')
+  for (const trigger of ['click', 'shortcut']) {
+    if (trigger === 'click') await add.click()
+    else await page.keyboard.press('ControlOrMeta+Shift+p')
+    await expect(menu).toBeVisible()
+    const button = (await add.boundingBox())!
+    const popup = (await menu.boundingBox())!
+    expect(popup.x + popup.width).toBeCloseTo(button.x + button.width, 0)
+    expect(popup.y).toBeCloseTo(button.y + button.height + 4, 0)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+  }
+})
+
+test('Add property reveals the button and fits the menu above it on a long page', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 800 })
+  await page.evaluate(() => sessionStorage.setItem('largeLibrary', 'yes'))
+  await page.reload()
+  const add = page.locator('.addField')
+  await expect(add).toBeVisible()
+  await expect(add).not.toBeInViewport()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  const menu = page.getByRole('menu')
+  await expect(add).toBeInViewport()
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  const button = (await add.boundingBox())!
+  const popup = (await menu.boundingBox())!
+  expect(popup.x + popup.width).toBeCloseTo(button.x + button.width, 0)
+  expect(popup.y + popup.height).toBeCloseTo(button.y - 4, 0)
+})
+
 test('note shortcuts pin, tag, edit properties, move and export the displayed note', async ({
   page,
 }) => {
@@ -2890,6 +2923,27 @@ test('macOS shows and accepts Cmd+N for Add note', async ({ page }) => {
   await expect(page.locator('#add')).toBeEnabled()
   await page.keyboard.press('Meta+n')
   await expect(page.getByRole('dialog', { name: 'Add note' })).toBeVisible()
+})
+
+test('Ctrl+O highlights the library under keyboard focus until Enter or Escape', async ({ page }) => {
+  const dialog = page.getByRole('dialog', { name: 'Switch library' })
+  const notes = dialog.getByRole('button', { name: 'Notes' })
+  const other = dialog.getByRole('button', { name: 'Other' })
+  await page.keyboard.press('ControlOrMeta+o')
+  await expect(notes).toBeFocused()
+  const highlight = await notes.evaluate((button) => getComputedStyle(button).backgroundColor)
+  await page.keyboard.press('ArrowDown')
+  await expect(other).toBeFocused()
+  await expect(other).toHaveCSS('background-color', highlight)
+  await expect(notes).not.toHaveCSS('background-color', highlight)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await page.keyboard.press('ControlOrMeta+o')
+  await page.keyboard.press('ArrowUp')
+  await expect(other).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
 })
 
 test('Down opens the sidebar library picker without switching libraries', async ({ page }) => {

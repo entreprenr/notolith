@@ -24,7 +24,7 @@ Scans read files without editing them. A note that cannot be decoded or changes 
 ## Opening and reading notes
 
 - Startup selects the last registered library used, falling back to the first. On library activation, the pinned home note wins, then the first bookmark, then the first recent note, then the first note in **All notes**. An empty library offers **Add note**.
-- The library order in Settings controls both pickers and the cycling shortcut. Cycling wraps around. Reordering leaves the current library open.
+- The library order in Settings controls both pickers and the cycling shortcut. In **Switch library** (Ctrl+O), use Up and Down to move the highlight, Enter to switch or Escape to cancel. Cycling wraps around. Reordering leaves the current library open.
 - **All notes** shows root notes directly below the branches. Its count and paging order cover the entire library, sorted by title in the interface language, with path as the tiebreaker.
 - A branch lists and pages through direct matches. Its count includes descendants, counting each note once. For example, a root note tagged only `Projects/Alpha` counts under **Projects** and **Alpha** but appears directly only under **Alpha** and the library root.
 - Selecting a branch with no direct matches follows its first child in sidebar order. This repeats until the first direct matches or an empty leaf. It can stop at an empty leaf even when a sibling has notes.
@@ -117,6 +117,7 @@ Author: Maya
 
 - A front matter block starts at the beginning of the file after an optional byte order mark. It opens with `---` and closes with `---` or `...`. One optional blank separator is hidden with the header. Body edits preserve the prefix and use the note’s newline convention.
 - Front matter must be a YAML mapping or empty. A malformed or unterminated header raises **Invalid YAML**. Metadata changes reject it and autosave pauses for an invalid base. Repair the file externally and review pending edits before retrying.
+- Click **+** beside **Properties** or press **Ctrl+Shift+P** to open the property menu below the button, aligned with its right edge. It opens above when space below is limited.
 - **Settings → Properties** starts with **Author** and **Source**. Configured names appear first when present, then other fields. Removing a name from Settings leaves existing values in notes. `tags` is reserved. Structured values display read-only. Edited scalar values are written as quoted strings and clearing a value removes the field. Metadata edits can reformat YAML.
 - Recognized web addresses in scalar properties open externally. Created and Modified come from the filesystem and can be unavailable.
 
