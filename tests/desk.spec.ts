@@ -1913,6 +1913,24 @@ test('replace review, undo, search and attachments', async ({ page }) => {
   await page.locator('#backToNotes').click()
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
 })
+test('the desk shows through the notch above the Medieval spine', async ({ page }) => {
+  const book = page.locator('main > section')
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    await expect(book.locator('article')).toHaveCount(2)
+    const bounds = (await book.boundingBox())!
+    const clip = {
+      x: Math.round(bounds.x + bounds.width / 2) - 3,
+      y: Math.ceil(bounds.y) + 2,
+      width: 6,
+      height: 4,
+    }
+    const notch = await page.screenshot({ clip })
+    const desk = await page.screenshot({ clip, style: 'main > section { visibility: hidden }' })
+    expect(notch.equals(desk)).toBe(true)
+  }
+})
+
 test('Medieval light mode brightens only the parchment between the leather edges', async ({ page }) => {
   await selectTheme(page, 'Medieval')
   for (const width of [1280, 600]) {

@@ -3018,7 +3018,7 @@ h1 [role='alert']:not(:empty) {
   html[data-theme='medieval'] section {
     position: relative;
     isolation: isolate;
-    background: var(--paper);
+    background: transparent;
     border: 0;
     border-radius: clamp(6px, 1vw, 19px);
     box-shadow:
@@ -3041,6 +3041,10 @@ h1 [role='alert']:not(:empty) {
   }
   html[data-theme='medieval'] section::after {
     display: none;
+  }
+  html[data-theme='medieval'][data-mode='dark'] section:has(> article + article)::before,
+  [data-preview='dark'] .medieval .tinyBook {
+    mask: var(--codex) center / 100% 100% no-repeat;
   }
   /* For a single leaf, overlap the two outer sides of the same binding.
    The feathered join is on blank vellum, well outside the stitched gutter. */
