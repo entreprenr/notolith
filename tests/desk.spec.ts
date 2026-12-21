@@ -1633,7 +1633,7 @@ test('Ctrl+E leaves dialogs and text inputs alone and closes the narrow sidebar'
 
 test('section shortcuts reveal and focus the sidebar in reading order', async ({ page }) => {
   await page.locator('.rendered h2').click()
-  await page.keyboard.press('Control+Tab')
+  await page.locator('.cm-content').dispatchEvent('keydown', { ctrlKey: true, key: '§' })
   await expect(page.locator('nav')).toBeHidden()
   await page.keyboard.press('Alt+1')
   await expect(page.locator('[data-section="bookmarks"]')).toBeFocused()
@@ -1648,15 +1648,31 @@ test('section shortcuts reveal and focus the sidebar in reading order', async ({
   await expect(page.locator('nav [data-tag]').first()).toBeFocused()
 })
 
-test('the shortcut recorder accepts Ctrl+Tab while reserving plain Tab', async ({ page }) => {
+test('the note switcher can be rebound and the shortcut recorder reserves plain Tab', async ({
+  page,
+}) => {
+  await page.locator('nav [data-path="A.md"]').click()
+  await page.locator('nav [data-path="Z.md"]').click()
   await pressShortcut(page, 'settings')
   await page.getByRole('tab', { name: 'Keyboard shortcuts' }).click()
-  const binding = page.locator('.keyRow').filter({ hasText: 'Toggle sidebar' }).locator('.binding')
+  const binding = page
+    .locator('.keyRow')
+    .filter({ hasText: 'Cycle through recent notes' })
+    .locator('.binding')
+  await expect(binding).toHaveText('Ctrl+Tab')
   await binding.click()
   await page.keyboard.press('Tab')
   await expect(binding).toHaveText('…')
   await page.keyboard.press('Control+Tab')
   await expect(binding).toHaveText('Ctrl+Tab')
+  await binding.click()
+  await page.keyboard.press('Alt+j')
+  await expect(binding).toHaveText('Alt+J')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+Tab')
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await page.keyboard.press('Alt+j')
+  await expect(page.locator('.noteTitle')).toHaveText('A')
 })
 
 test('shortcut help follows sidebar order and omits retired commands', async ({ page }) => {
@@ -3445,6 +3461,96 @@ for (const section of ['bookmarks', 'recent']) {
   )
 }
 
+test('Ctrl+Tab cycles through recent notes and switches only on Control release', async ({ page }) => {
+  await page.locator('nav [data-path="A.md"]').click()
+  await page.locator('#next').click()
+  await page.locator('#next').click()
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  const dialog = page.getByRole('dialog', { name: 'Cycle through recent notes' })
+  const selected = dialog.getByRole('option', { selected: true })
+  await page.keyboard.down('Control')
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('option').locator('span:first-of-type')).toHaveText(['Z', 'Plan', 'A'])
+  await expect(selected).toContainText('Team Work')
+  await expect(selected).toHaveAttribute('title', 'Team Work/Plan.md')
+  const bounds = (await dialog.boundingBox())!
+  expect(bounds.x + bounds.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0)
+  expect(bounds.y + bounds.height / 2).toBeCloseTo(page.viewportSize()!.height / 2, 0)
+  await page.keyboard.press('Tab')
+  await expect(selected).toHaveText('A')
+  await page.keyboard.press('Tab')
+  await expect(selected).toHaveText('Z')
+  await page.keyboard.press('Shift+Tab')
+  await expect(selected).toHaveText('A')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(selected).toHaveAttribute('title', 'Team Work/Plan.md')
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await expect(page.locator('nav')).toBeVisible()
+  await page.keyboard.up('Control')
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+  await expect(page.locator('.noteTitle')).toBeFocused()
+  await page.keyboard.press('Control+Tab')
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await page.keyboard.press('Alt+2')
+  await expect(page.locator('nav .inlineNotes .treeLabel')).toHaveText(['Z', 'Plan', 'A'])
+})
+
+test('Ctrl+Tab handles empty history, cancellation and switching from attachments', async ({ page }) => {
+  const switcher = page.getByRole('listbox', { name: 'Recent notes' })
+  await page.keyboard.down('Control')
+  await page.keyboard.press('Tab')
+  await expect(switcher).toHaveText('No recent notes')
+  await page.keyboard.up('Control')
+  await expect(switcher).toBeHidden()
+  await page.locator('nav [data-path="Z.md"]').click()
+  await page.keyboard.press('Alt+3')
+  const all = page.locator('[data-section="all"]')
+  await expect(all).toBeFocused()
+  for (const cancel of ['Escape', 'blur']) {
+    await page.keyboard.down('Control')
+    await page.keyboard.press('Tab')
+    await expect(switcher.getByRole('option', { selected: true })).toHaveText('Z')
+    if (cancel === 'Escape') await page.keyboard.press('Escape')
+    else await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect(switcher).toBeHidden()
+    await page.keyboard.up('Control')
+    await expect(page.locator('.noteTitle')).toHaveText('A')
+    await expect(all).toBeFocused()
+  }
+  await page.keyboard.press('Alt+4')
+  await expect(page.locator('#fileTable')).toBeVisible()
+  await page.keyboard.press('Control+Tab')
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+})
+
+test('Ctrl+Tab keeps all ten recent notes reachable on a small desk', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('largeLibrary', 'yes')
+    const settings = JSON.parse(sessionStorage.getItem('settings')!)
+    settings.value.preferences['/Notes'].recent = Array.from(
+      { length: 12 },
+      (_, index) => 'Folder/Item' + index + '.md',
+    )
+    sessionStorage.setItem('settings', JSON.stringify(settings))
+  })
+  await page.setViewportSize({ width: 360, height: 340 })
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('Item0')
+  await page.keyboard.down('Control')
+  await page.keyboard.press('Tab')
+  const options = page.getByRole('listbox', { name: 'Recent notes' }).getByRole('option')
+  await expect(options).toHaveCount(10)
+  for (let step = 1; step < 9; step++) await page.keyboard.press('Tab')
+  await expect(options.last()).toHaveAttribute('aria-selected', 'true')
+  await expect(options.last()).toBeInViewport({ ratio: 1 })
+  await page.keyboard.up('Control')
+  await expect(page.locator('.noteTitle')).toHaveText('Item9')
+  await expect(page.locator('nav')).toBeHidden()
+})
+
 test('browsing Recent notes keeps the order until a note opens elsewhere', async ({ page }) => {
   const first = page.locator('nav [data-path="A.md"]')
   const last = page.locator('nav [data-path="Z.md"]')
@@ -3802,11 +3908,18 @@ test('Add note shortcut focuses the title and Down opens Folder without changing
   await expect(folder).toHaveValue('')
 })
 
-test('macOS sidebar shortcuts use Control+Tab and recognize Option with a digit', async ({ page }) => {
+test('macOS keeps Control for the switcher and sidebar and recognizes Option with a digit', async ({
+  page,
+}) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }))
   await page.reload()
-  await expect(page.locator('#sidebar')).toHaveAttribute('title', 'Collapse sidebar (Ctrl+Tab)')
-  await page.keyboard.press('Control+Tab')
+  await expect(page.locator('#sidebar')).toHaveAttribute('title', 'Collapse sidebar (Ctrl+§)')
+  await page.keyboard.press('F1')
+  await expect(page.locator('.keyRow').filter({ hasText: 'Cycle through recent notes' })).toContainText(
+    'Ctrl+Tab',
+  )
+  await page.keyboard.press('Escape')
+  await page.locator('body').dispatchEvent('keydown', { ctrlKey: true, shiftKey: true, key: '§' })
   await expect(page.locator('nav')).toBeHidden()
   await page.locator('body').dispatchEvent('keydown', { altKey: true, code: 'Digit1', key: '¡' })
   await expect(page.locator('[data-section="bookmarks"]')).toBeFocused()

@@ -74,6 +74,7 @@ export const german: Record<string, string> = {
   'Close settings': 'Einstellungen schließen',
   'Close window': 'Fenster schließen',
   'Collapse sidebar': 'Seitenleiste einklappen',
+  'Cycle through recent notes': 'Zwischen zuletzt geöffneten Notizen wechseln',
   'Confirm removal': 'Entfernen bestätigen',
   Connect: 'Verbinden',
   'Notolith connects to servers for this library independently of your AI account. Only tools marked read-only can run automatically. Servers receive tool arguments and the selected AI provider receives results. Connect only servers you trust.':

@@ -111,6 +111,38 @@ button.ask:hover {
 .popup::backdrop {
   background: transparent;
 }
+dialog#noteSwitcher {
+  width: min(440px, 94vw);
+  padding: 10px;
+}
+#noteSwitcher h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px 12px;
+  font-size: 16px;
+}
+#noteSwitcher [role='listbox'] {
+  max-height: calc(85dvh - 68px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#noteSwitcher button {
+  width: 100%;
+}
+#noteSwitcher button[aria-selected='true'] {
+  background: var(--selected);
+  color: var(--strong);
+  box-shadow: inset 3px 0 var(--accent);
+}
+#noteSwitcher button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#noteSwitcher .count {
+  max-width: 45%;
+}
 #actions {
   margin: 0;
 }

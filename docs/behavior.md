@@ -31,6 +31,7 @@ The illuminated splash appears in a fixed, centered 16:9 window for at least two
 - A branch lists and pages through direct matches. Its count includes descendants, counting each note once. For example, a root note tagged only `Projects/Alpha` counts under **Projects** and **Alpha** but appears directly only under **Alpha** and the library root.
 - Selecting a branch with no direct matches follows its first child in sidebar order. This repeats until the first direct matches or an empty leaf. It can stop at an empty leaf even when a sibling has notes.
 - Opening a note outside the current list switches to **All notes**. **Recent notes** keeps up to ten distinct notes. Selecting a row or paging through this list preserves its order. Opening a note elsewhere moves it to the top. Clearing recent entries leaves files and bookmarks alone. Pinning adds a bookmark. Unpinning keeps it, while removing the home bookmark also clears the pin.
+- Hold **Ctrl** and press **Tab** to see the current library’s recent notes. The switcher highlights the most recent note other than the one on screen. Keep holding **Ctrl** and press **Tab** to cycle forward or **Shift+Tab** to go back. Release **Ctrl** to open the highlighted note, or press **Escape** to cancel.
 - Previous and Next stop at the ends. Plain left and right arrows turn pages outside editable controls and the attachment browser unless rebound. A quick, mostly horizontal one-finger swipe turns a page away from screen edges, controls, focused editors and text selections.
 
 ### Layout and controls
@@ -53,7 +54,7 @@ At a window width of 680 pixels or less, the book stays on one page and the side
 
 Page zoom starts at 100% and changes in ten-point steps. It scales both pages independently of the surrounding controls. The attachment viewer has separate zoom controls. The reading page restores its saved scroll position for each library and path.
 
-**Alt+1**, **Alt+2** and **Alt+3** open Bookmarks, Recent notes and All notes respectively and focus the section heading. These shortcuts reveal the sidebar, leaving fullscreen if needed. Use Up and Down to move between rows.
+**Ctrl+§** toggles the sidebar. **Alt+1**, **Alt+2** and **Alt+3** open Bookmarks, Recent notes and All notes respectively and focus the section heading. These shortcuts reveal the sidebar, leaving fullscreen if needed. Use Up and Down to move between rows.
 
 Right-click, long-press or use **Shift+F10** on a row for actions. Note shortcuts target the focused row when available, otherwise the displayed note. Escape dismisses a dialog and returns focus to its opener when available. Outside dialogs, Escape leaves an editable field, closes a clip or chat, then exits fullscreen on successive presses. Tab and Shift+Tab show focus outlines as you move between controls. Clicking, tapping or using another shortcut hides them.
 

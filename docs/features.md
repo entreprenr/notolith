@@ -65,7 +65,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 Press **F1** to see current shortcuts grouped under **Reading desk**, **Note editor** and **Search**. Type to filter the list. **Escape** closes it even when a filter is active.
 
-On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+Tab. [commands.ts](../src/commands.ts) defines the defaults.
+On macOS, use Cmd for Ctrl and Option for Alt. **Ctrl+Tab** and **Ctrl+§** keep the Control key. [commands.ts](../src/commands.ts) defines the defaults.
 
 | Action | Shortcut |
 | --- | --- |
@@ -78,11 +78,12 @@ On macOS, use Cmd for Ctrl and Option for Alt. The sidebar shortcut stays Ctrl+T
 | Insert inline code, insert code block | Ctrl+Shift+I, Ctrl+Shift+C |
 | Replace | Ctrl+H or Cmd+Option+F on macOS |
 | Switch library, cycle to next | Ctrl+O, Ctrl+Shift+O |
+| Cycle through recent notes | Ctrl+Tab |
 | Bookmarks, recent notes, all notes, attachments | Alt+1 through Alt+4 |
 | Previous or next note | Alt+←, Alt+→ |
 | Context menu, rename | Shift+F10, F2 |
 | Add tag, add property | Ctrl+Shift+T, Ctrl+Shift+P |
 | Pin as home, add or remove bookmark | Ctrl+Shift+H, Ctrl+Shift+B |
 | Move note, export to PDF | Ctrl+Shift+M, Ctrl+P |
-| Settings, toggle sidebar, fullscreen | Ctrl+Alt+S, Ctrl+Tab, F11 |
+| Settings, toggle sidebar, fullscreen | Ctrl+Alt+S, Ctrl+§, F11 |
 | Zoom in, zoom out, reset | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |

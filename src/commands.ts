@@ -35,7 +35,8 @@ import { isFormattingCommand } from './formatting'
 import { pageZoom, type PdfOptions } from './settingsStorage'
 
 export const commands: Record<string, [string, string]> = {
-  sidebar: ['Toggle sidebar', 'Ctrl+Tab'],
+  sidebar: ['Toggle sidebar', 'Ctrl+§'],
+  cycleNotes: ['Cycle through recent notes', 'Ctrl+Tab'],
   search: ['Search', 'Ctrl+F'],
   replace: ['Replace', mac ? 'Ctrl+Alt+F' : 'Ctrl+H'],
   fullscreen: ['Toggle fullscreen', 'F11'],
@@ -92,7 +93,9 @@ export function shortcut(id: string, includeAlternates = true) {
   if (!commands[id]) return ''
   const keys = binding(id)
   const primary =
-    mac && keys !== 'Ctrl+Tab' ? keys.replace('Ctrl', 'Cmd').replace('Alt', 'Option') : keys
+    mac && keys !== 'Ctrl+Tab' && keys !== 'Ctrl+§'
+      ? keys.replace('Ctrl', 'Cmd').replace('Alt', 'Option')
+      : keys
   const arrow = readingArrows[id]
   if (!includeAlternates || !arrow || boundCommand(arrow)) return primary
   return primary + ' / ' + arrow
@@ -339,7 +342,7 @@ export function emptyFolder(directory: string) {
 export function chord(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
     if (event.key === '+' || event.key === '=') return 'Ctrl++'
-    if (event.key === '-' || event.key === '0') return 'Ctrl+' + event.key
+    if (event.key === '-' || event.key === '0' || event.key === '§') return 'Ctrl+' + event.key
   }
   const special: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' }
   const letter = event.altKey
@@ -354,6 +357,13 @@ export function chord(event: KeyboardEvent) {
   ]
     .filter(Boolean)
     .join('+')
+}
+function releaseKey(event: KeyboardEvent) {
+  if (event.ctrlKey) return 'Control'
+  if (event.metaKey) return 'Meta'
+  if (event.altKey) return 'Alt'
+  if (event.shiftKey) return 'Shift'
+  return event.key
 }
 export function shortcuts(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return
@@ -390,6 +400,10 @@ export function shortcuts(event: KeyboardEvent) {
     return
   event.preventDefault()
   if (event.repeat) return
+  if (id === 'cycleNotes') {
+    if (state().root) dialog(id, { paths: state().prefs.recent, releaseKey: releaseKey(event) })
+    return
+  }
   if (id === 'menu') context(element)
   else void run(id, target(element))
 }

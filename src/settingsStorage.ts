@@ -119,6 +119,7 @@ function validateSettings(value: Settings) {
     throw Error('Invalid settings.json')
   renameSetting(bindings, 'mark', 'bookmark')
   renameSetting(bindings, 'marks', 'bookmarks')
+  if (bindings.sidebar === 'Ctrl+Tab' && !('cycleNotes' in bindings)) delete bindings.sidebar
   const { release } = value
   if (
     release !== null &&

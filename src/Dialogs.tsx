@@ -1,10 +1,21 @@
-import { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { ChevronRight, LoaderCircle, X } from 'lucide-react'
+import { ChevronRight, Clock, FileText, LoaderCircle, X } from 'lucide-react'
 import { Dropdown, positionDropdown } from './Dropdown'
 import { arrow } from './Sidebar'
 import { TagInput } from './Book'
-import { emptyFolder, exportPdf, focus, label, moveNote, renameNote, run, shortcut } from './commands'
+import {
+  binding,
+  chord,
+  emptyFolder,
+  exportPdf,
+  focus,
+  label,
+  moveNote,
+  renameNote,
+  run,
+  shortcut,
+} from './commands'
 import type { PdfOptions } from './settingsStorage'
 import {
   branchRenames,
@@ -1055,6 +1066,85 @@ function Proofreading({ path }: { path: string }) {
   )
 }
 
+function NoteSwitcher({ item }: { item: Dialog }) {
+  const paths = item.paths!
+  const { active, files } = state()
+  const [index, setIndex] = useState(!files && paths[0] === active && paths.length > 1 ? 1 : 0)
+  const selected = useRef<HTMLButtonElement>(null)
+
+  function choose(path?: string) {
+    dismiss()
+    if (!path || (!files && path === active)) return
+    openNote(path)
+    focus('.noteTitle')
+  }
+
+  const release = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === item.releaseKey) choose(paths[index])
+  })
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView({ block: 'nearest' })
+  }, [index])
+  useLayoutEffect(() => {
+    window.addEventListener('keyup', release)
+    window.addEventListener('blur', dismiss)
+    return () => {
+      window.removeEventListener('keyup', release)
+      window.removeEventListener('blur', dismiss)
+    }
+  }, [])
+
+  return (
+    <>
+      <h2>
+        <Clock />
+        {label('recent')}
+        <kbd>{shortcut(item.kind)}</kbd>
+      </h2>
+      <div
+        role="listbox"
+        aria-label={label('recent')}
+        aria-activedescendant={paths.length ? 'recent-' + index : undefined}
+        tabIndex={0}
+        data-initial
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            return dismiss()
+          }
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            return choose(paths[index])
+          }
+          const cycle = chord(event.nativeEvent) === binding(item.kind)
+          if (!cycle && !['Tab', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
+          event.preventDefault()
+          const step = event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1
+          if (paths.length) setIndex((index) => (index + step + paths.length) % paths.length)
+        }}
+      >
+        {!paths.length && <div className="treeEmpty">{t('No recent notes')}</div>}
+        {paths.map((path, position) => (
+          <button
+            key={path}
+            id={'recent-' + position}
+            ref={position === index ? selected : undefined}
+            role="option"
+            aria-selected={position === index}
+            tabIndex={-1}
+            title={path}
+            onClick={() => choose(path)}
+          >
+            <FileText />
+            <span>{title(path)}</span>
+            {parent(path) && <span className="count">{parent(path)}</span>}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
 function Modal({ item }: { item: Dialog }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { kind } = item
@@ -1071,6 +1161,7 @@ function Modal({ item }: { item: Dialog }) {
   }
   const ids: Record<string, string> = {
     add: 'addNote',
+    cycleNotes: 'noteSwitcher',
     export: 'pdfExport',
     proofread: 'proofreading',
     settings: 'preferences',
@@ -1114,6 +1205,8 @@ function Modal({ item }: { item: Dialog }) {
     >
       {menu ? (
         <Menu item={item} />
+      ) : kind === 'cycleNotes' ? (
+        <NoteSwitcher item={item} />
       ) : kind === 'export' ? (
         <PdfExport request={item.pdf!} cancel={cancel} />
       ) : kind === 'proofread' ? (

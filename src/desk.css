@@ -1077,7 +1077,7 @@ nav .treeChildren .treeChildren .treeChildren .treeChildren .treeChildren {
   border: 0;
   margin-left: 0;
 }
-nav .treeEmpty {
+.treeEmpty {
   padding: 7px 8px 9px 25px;
   color: var(--treeEmpty, var(--secondary));
   font-size: 13px;

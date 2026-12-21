@@ -324,6 +324,22 @@ it('migrates bookmark order, home and shortcuts while preferring current setting
   expect(settings.value.preferences['/Other'].bookmarks).toEqual([])
 })
 
+it.each([
+  [{ sidebar: 'Ctrl+Tab' }, {}],
+  [{ sidebar: 'Alt+J' }, { sidebar: 'Alt+J' }],
+  [
+    { sidebar: 'Ctrl+Tab', cycleNotes: 'Alt+J' },
+    { sidebar: 'Ctrl+Tab', cycleNotes: 'Alt+J' },
+  ],
+])('retires only the old sidebar default in %j', async (bindings, expected) => {
+  const value = { ...settings.value, general: { bindings } }
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ value, revision: '1' })
+    .mockResolvedValueOnce({ value: {}, revision: '1' })
+  await loadSettings()
+  expect(settings.value.general.bindings).toEqual(expected)
+})
+
 it('loads Codex-only settings without enabling new accounts or overriding a library', async () => {
   const value = {
     general: { model: 'main', effort: 'high' },

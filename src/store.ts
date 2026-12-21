@@ -36,6 +36,7 @@ export type Dialog = Target & {
   wikilink?: { source: Note; link: Link; offset: number }
   tab?: string
   paths?: string[]
+  releaseKey?: string
   leaving?: 'close' | 'restart'
   page?: number
   origin?: HTMLElement
@@ -141,8 +142,9 @@ export function notice(message: unknown) {
   timer = window.setTimeout(() => patch({ notice: '' }), 5000)
 }
 export function dialog(kind: string, options: Partial<Dialog> = {}) {
+  const dialogs = state().dialogs.filter((item) => item.kind !== 'cycleNotes')
   patch({
-    dialogs: [...state().dialogs, { kind, origin: document.activeElement as HTMLElement, ...options }],
+    dialogs: [...dialogs, { kind, origin: document.activeElement as HTMLElement, ...options }],
   })
 }
 export function dismiss() {
