@@ -7410,7 +7410,7 @@ test('AI proofreading reviews the current draft without chat or tools and applie
   ]
   await enableProofreading(page, 'Answer\n```json\n' + JSON.stringify(corrections) + '\n```')
   await page.locator('.rendered h2').click()
-  await page.keyboard.press('Control+End')
+  await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.insertText(' retorisch')
   await page.keyboard.press('Alt+Shift+s')
   const review = page.getByRole('dialog', { name: 'AI proofreading' })
