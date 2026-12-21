@@ -91,6 +91,8 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml library::tests
 
 Playwright simulates the native boundary. Check these flows in a desktop build on each target platform.
 
+Start the app with a saved off-center window and repeat with it maximized. Verify the centered 16:9 splash takes up 60% of the screen height where space permits, ignores dragging and resizing and remains visible for at least two seconds. Check that the desk restores its own bounds, including after unmaximizing, and can be moved and resized again. On Wayland the compositor chooses placement.
+
 1. Add and reorder libraries, switch immediately after typing, restart and verify the draft or saved file, reading state and preferences in both libraries.
 2. Resize until the viewer beside the sidebar is square, then narrower. Check that the book switches to one page before the sidebar collapses at 680 pixels. Widen the window and toggle the sidebar manually. Check clips, fullscreen, keyboard focus, title bar controls, both themes, light and dark modes, English and German.
 3. Edit a disposable file externally and watch the desk refresh. Make competing edits, inspect the paused draft, resolve each way and verify the recovery copy. Test a read-only file, a missing file and a duplicate destination.

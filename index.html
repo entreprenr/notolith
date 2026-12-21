@@ -17,26 +17,31 @@
         user-select: none;
       }
       #splash img {
-        width: min(100vw, 100vh * 16 / 9, 1920px);
-        aspect-ratio: 16 / 9;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
         display: block;
         pointer-events: none;
-        mask-image:
-          linear-gradient(to right, transparent, black 5% 95%, transparent),
-          linear-gradient(transparent, black 5% 95%, transparent);
-        mask-composite: intersect;
+      }
+      #splash.preview {
+        margin: auto;
+        width: min(100vw, 60vh * 16 / 9);
+        aspect-ratio: 16 / 9;
+        height: auto;
       }
     </style>
   </head>
   <body>
-    <picture id="splash" data-tauri-drag-region>
-      <source media="(max-width: 1920px) and (max-resolution: 1dppx)" srcset="/compact-splash.webp" />
-      <img src="/splash.webp" alt="Notolith" draggable="false" fetchpriority="high" />
-    </picture>
+    <template id="artwork">
+      <picture id="splash">
+        <source media="(max-width: 1920px) and (max-resolution: 1dppx)" srcset="/compact-splash.webp" />
+        <img src="/splash.webp" alt="Notolith" draggable="false" fetchpriority="high" />
+      </picture>
+    </template>
     <div id="root"></div>
     <script type="module">
-      import '/src/splash.ts'
-      void import('/src/main.tsx')
+      import { splashOnly } from '/src/splash.ts'
+      if (!splashOnly) void import('/src/main.tsx')
     </script>
   </body>
 </html>

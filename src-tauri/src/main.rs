@@ -379,6 +379,7 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            window::window_ready,
             assistant::permission,
             assistant::connect_mcp,
             mcp::forget_mcp,

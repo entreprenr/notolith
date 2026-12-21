@@ -23,7 +23,7 @@ Scans read files without editing them. A note that cannot be decoded or changes 
 
 ## Opening and reading notes
 
-The illuminated Notolith splash fills the window for at least two seconds while the desk loads. If you need to [review interrupted saves](#autosave-and-conflicts), the prompt appears over the artwork before the library opens. The sidebar selector shows the active library without a separate notification.
+The illuminated splash appears in a fixed, centered 16:9 window for at least two seconds while the desk loads. It uses 60% of the screen height and scales down to fit narrow displays. The desk then opens with its [saved window layout](#layout-and-controls). If you need to [review interrupted saves](#autosave-and-conflicts), the review opens in the restored window before the library loads. The sidebar selector shows the active library without a separate notification.
 
 - Startup selects the last registered library used, falling back to the first. On library activation, the pinned home note wins, then the first bookmark, then the first recent note, then the first note in **All notes**. An empty library offers **Add note**.
 - The library order in Settings controls both pickers and the cycling shortcut. In **Switch library** (Ctrl+O), use Up and Down to move the highlight, Enter to switch or Escape to cancel. Cycling wraps around. Reordering leaves the current library open.

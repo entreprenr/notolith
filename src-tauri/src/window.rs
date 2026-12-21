@@ -17,6 +17,7 @@ struct Placement {
 }
 
 struct Screen {
+    bounds: PhysicalRect<i32, u32>,
     area: PhysicalRect<i32, u32>,
     scale: f64,
 }
@@ -24,8 +25,44 @@ struct Screen {
 impl Screen {
     fn from_monitor(monitor: Monitor) -> Self {
         Self {
+            bounds: PhysicalRect {
+                position: *monitor.position(),
+                size: *monitor.size(),
+            },
             area: *monitor.work_area(),
             scale: monitor.scale_factor(),
+        }
+    }
+
+    fn splash_bounds(&self) -> PhysicalRect<i32, u32> {
+        let height = (self.bounds.size.height as f64 * 0.6)
+            .min(self.area.size.height as f64)
+            .min(self.area.size.width as f64 * 9.0 / 16.0);
+        let width = (height * 16.0 / 9.0).round() as u32;
+        let height = height.round() as u32;
+        let center = |origin: i32, extent: u32, size: u32, start: i32, available: u32| {
+            origin
+                .saturating_add_unsigned((extent - size) / 2)
+                .clamp(start, start.saturating_add_unsigned(available - size))
+        };
+        PhysicalRect {
+            position: Position::new(
+                center(
+                    self.bounds.position.x,
+                    self.bounds.size.width,
+                    width,
+                    self.area.position.x,
+                    self.area.size.width,
+                ),
+                center(
+                    self.bounds.position.y,
+                    self.bounds.size.height,
+                    height,
+                    self.area.position.y,
+                    self.area.size.height,
+                ),
+            ),
+            size: (width, height).into(),
         }
     }
 
@@ -70,13 +107,18 @@ impl Screen {
 }
 
 impl Placement {
-    fn restore(&mut self, screens: &[Screen], minimum: Size, can_move: bool) {
+    fn restore<'a>(
+        &mut self,
+        screens: &'a [Screen],
+        minimum: Size,
+        can_move: bool,
+    ) -> Option<&'a Screen> {
         if !can_move {
             // The Wayland compositor can place the window on any connected screen.
             for screen in screens {
                 screen.fit_size(&mut self.size, minimum);
             }
-            return;
+            return screens.first();
         }
         let mut target = screens.first();
         let mut largest = 0.0;
@@ -95,10 +137,11 @@ impl Placement {
         if let Some(screen) = target {
             screen.fit(self, minimum);
         }
+        target
     }
 
     fn capture(&mut self, window: &WebviewWindow, can_move: bool) -> tauri::Result<()> {
-        if window.is_minimized()? || window.is_fullscreen()? {
+        if !window.is_visible()? || window.is_minimized()? || window.is_fullscreen()? {
             return Ok(());
         }
         self.maximized = window.is_maximized()?;
@@ -187,6 +230,7 @@ fn wait_for_webview_paint(window: &WebviewWindow) -> tauri::Result<()> {
     // keep the empty native background off screen while the image is composited.
     let widget = window.gtk_window()?;
     widget.shape_combine_region(Some(&Region::create()));
+    let desk = (window.label() == "main").then(|| window.app_handle().clone());
     let frames = std::cell::Cell::new(0);
     widget.add_tick_callback(move |widget, _| {
         frames.set(frames.get() + 1);
@@ -194,8 +238,85 @@ fn wait_for_webview_paint(window: &WebviewWindow) -> tauri::Result<()> {
             return ControlFlow::Continue;
         }
         widget.shape_combine_region(None);
+        if let Some(app) = &desk {
+            close_splash(app);
+        }
         ControlFlow::Break
     });
+    Ok(())
+}
+
+fn close_splash(app: &AppHandle) {
+    if let Some(splash) = app.get_webview_window("splash") {
+        if let Err(error) = splash.destroy() {
+            eprintln!("Could not close splash window: {error}");
+        }
+    }
+}
+
+#[derive(Default)]
+struct Startup {
+    splash_elapsed: bool,
+    desk_ready: bool,
+}
+
+impl Startup {
+    fn ready(&mut self, label: &str) -> bool {
+        if self.splash_elapsed && self.desk_ready {
+            return false;
+        }
+        match label {
+            "splash" => self.splash_elapsed = true,
+            "main" => self.desk_ready = true,
+            _ => return false,
+        }
+        self.splash_elapsed && self.desk_ready
+    }
+}
+
+#[tauri::command]
+pub fn window_ready(window: WebviewWindow) -> crate::Result<()> {
+    let startup = window.state::<Mutex<Startup>>();
+    if !startup.lock().unwrap().ready(window.label()) {
+        return Ok(());
+    }
+    if let Some(desk) = window.get_webview_window("main") {
+        desk.show().map_err(crate::message)?;
+        #[cfg(not(target_os = "linux"))]
+        close_splash(window.app_handle());
+        desk.set_focus().map_err(crate::message)?;
+    }
+    Ok(())
+}
+
+fn create_splash(app: &App, screen: Option<&Screen>, can_move: bool) -> tauri::Result<()> {
+    let builder = WebviewWindowBuilder::new(app, "splash", tauri::WebviewUrl::default())
+        .title("Notolith")
+        .visible(false)
+        .decorations(false)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .closable(false)
+        .disable_drag_drop_handler()
+        .background_color(tauri::window::Color(252, 218, 150, 255));
+    #[cfg(target_os = "linux")]
+    let builder = builder.data_directory(crate::data::webview_profile(app)?);
+    let builder = match screen {
+        Some(screen) => {
+            let size = screen.splash_bounds().size.to_logical::<f64>(screen.scale);
+            builder.inner_size(size.width, size.height)
+        }
+        None => builder.inner_size(800.0, 450.0).center(),
+    };
+    let splash = builder.build()?;
+    #[cfg(target_os = "linux")]
+    wait_for_webview_paint(&splash)?;
+    if let Some(screen) = screen.filter(|_| can_move) {
+        let bounds = screen.splash_bounds();
+        splash.set_position(bounds.position)?;
+        splash.set_size(bounds.size)?;
+    }
     Ok(())
 }
 
@@ -221,7 +342,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
         placement.position = None;
         placement.size = default.size;
     }
-    placement.restore(
+    let target = placement.restore(
         &screens,
         Size::new(
             config.min_width.unwrap_or_default(),
@@ -229,9 +350,10 @@ pub fn create(app: &App) -> tauri::Result<()> {
         ),
         can_move,
     );
+    app.manage(Mutex::new(Startup::default()));
+    create_splash(app, target, can_move)?;
     let builder = WebviewWindowBuilder::from_config(app, config)?
         .inner_size(placement.size.width, placement.size.height)
-        .background_color(tauri::window::Color(252, 218, 150, 255))
         .visible(false);
     #[cfg(target_os = "linux")]
     let builder = builder.data_directory(crate::data::webview_profile(app)?);
@@ -288,6 +410,10 @@ mod tests {
 
     fn screen(x: i32, scale: f64) -> Screen {
         Screen {
+            bounds: PhysicalRect {
+                position: Position::new(x, 0),
+                size: (1920, 1080).into(),
+            },
             area: PhysicalRect {
                 position: Position::new(x, 40),
                 size: (1920, 1040).into(),
@@ -302,6 +428,43 @@ mod tests {
             size: Size::new(800.0, 480.0),
             maximized: false,
         }
+    }
+
+    #[test]
+    fn splash_and_desk_must_both_finish_in_either_order() {
+        for (first, second) in [("splash", "main"), ("main", "splash")] {
+            let mut startup = Startup::default();
+            assert!(!startup.ready(first));
+            assert!(!startup.ready(first));
+            assert!(startup.ready(second));
+            assert!(!startup.ready("main"));
+        }
+    }
+
+    #[test]
+    fn splash_centers_on_the_saved_monitor_without_changing_maximized_bounds() {
+        let monitors = [screen(0, 1.0), screen(-1920, 2.0)];
+        let mut placement = saved(-1800, 100);
+        placement.maximized = true;
+        let original = placement;
+        let splash = placement
+            .restore(&monitors, MINIMUM, true)
+            .unwrap()
+            .splash_bounds();
+        assert_eq!(splash.position, Position::new(-1536, 216));
+        assert_eq!(splash.size, tauri::PhysicalSize::new(1152, 648));
+        assert_eq!(placement, original);
+    }
+
+    #[test]
+    fn splash_fits_the_work_area_on_a_portrait_screen() {
+        let mut monitor = screen(0, 1.0);
+        monitor.bounds.size = (1080, 1920).into();
+        monitor.area.position = Position::new(40, 0);
+        monitor.area.size = (1040, 1920).into();
+        let splash = monitor.splash_bounds();
+        assert_eq!(splash.position, Position::new(40, 667));
+        assert_eq!(splash.size, tauri::PhysicalSize::new(1040, 585));
     }
 
     #[test]

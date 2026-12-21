@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
 import { draftsFile } from './settingsStorage'
-import { minimumSplash } from './splash'
+import { minimumSplash, showDesk } from './splash'
 import { notice, t } from './store'
 
 type InterruptedSave = {
@@ -60,7 +60,10 @@ export function Recovery({ finish }: { finish: () => void }) {
   useEffect(() => {
     if (items.length || error) {
       void minimumSplash.then(() => {
-        if (!dialog.current?.open) dialog.current?.showModal()
+        if (dialog.current && !dialog.current.open) {
+          dialog.current.showModal()
+          showDesk()
+        }
       })
     }
   }, [items, error])

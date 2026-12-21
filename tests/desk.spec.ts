@@ -6,7 +6,7 @@ async function pressShortcut(
   page: Page,
   command: 'add' | 'replace' | 'search' | 'settings' | 'nextLibrary',
 ) {
-  await expect(page.locator('#splash')).toHaveCount(0)
+  await expect(page.locator('main')).toBeVisible()
   const mac = await page.evaluate(() => /Mac/.test(navigator.platform))
   const modifier = mac ? 'Meta' : 'Control'
   const shortcuts = {
@@ -149,6 +149,9 @@ test.beforeEach(async ({ page }) => {
           return false
         case 'plugin:window|show':
           performance.mark('window-shown')
+          return
+        case 'window_ready':
+          performance.mark('window-ready')
           return
         case 'plugin:window|close':
           return listeners['tauri://close-requested']({})
@@ -410,7 +413,11 @@ test.beforeEach(async ({ page }) => {
       __TAURI_INTERNALS__: {
         invoke,
         transformCallback: (callback: unknown) => callback,
-        metadata: { currentWindow: { label: 'main' } },
+        metadata: {
+          currentWindow: {
+            label: sessionStorage.getItem('nativeWindow') === 'splash' ? 'splash' : 'main',
+          },
+        },
       },
       locked,
       saveAttempts,
@@ -423,10 +430,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('A')
 })
 
-test('the native window waits for the artwork and shows it for at least two seconds', async ({
-  page,
-}) => {
-  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'yes'))
+test('the fixed splash waits for artwork and signals readiness after two seconds', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'splash'))
+  await page.setViewportSize({ width: 1152, height: 648 })
   let releaseImage!: () => void
   const imageReady = new Promise<void>((resolve) => (releaseImage = resolve))
   await page.route('**/*splash.webp', async (route) => {
@@ -434,18 +440,35 @@ test('the native window waits for the artwork and shows it for at least two seco
     await route.continue()
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => performance.getEntriesByName('scan-started').length)
   await expect(page.locator('#splash img')).toHaveJSProperty('complete', false)
   expect(await page.evaluate(() => performance.getEntriesByName('window-shown'))).toHaveLength(0)
   releaseImage()
   await page.waitForFunction(() => performance.getEntriesByName('window-shown').length)
   await expect(page.locator('#splash img')).toHaveJSProperty('naturalWidth', 1920)
   await expect(page.locator('#splash img')).toHaveJSProperty('naturalHeight', 1080)
-  await expect(page.locator('.noteTitle')).toHaveCount(0)
-  await page.waitForSelector('#splash', { state: 'detached' })
+  await expect(page.locator('[data-tauri-drag-region]')).toHaveCount(0)
+  await page.waitForFunction(() => performance.getEntriesByName('window-ready').length)
   expect(
-    await page.evaluate(() => performance.measure('visible', 'window-shown').duration),
+    await page.evaluate(() => performance.measure('visible', 'window-shown', 'window-ready').duration),
   ).toBeGreaterThanOrEqual(2000)
+  expect(await page.evaluate(() => performance.getEntriesByName('scan-started'))).toHaveLength(0)
+  await expect(page.locator('#splash')).toBeVisible()
+})
+
+test('the desk waits for the first scan and opens libraries without name notices', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('holdScan', 'yes')
+  })
+  await page.reload()
+  await page.waitForFunction(() => performance.getEntriesByName('scan-started').length)
+  expect(await page.evaluate(() => performance.getEntriesByName('window-ready'))).toHaveLength(0)
+  await expect(page.locator('#splash')).toHaveCount(0)
+  await page.evaluate(() => {
+    sessionStorage.removeItem('holdScan')
+    window.dispatchEvent(new Event('resume-scan'))
+  })
+  await page.waitForFunction(() => performance.getEntriesByName('window-ready').length)
   await expect(page.locator('.noteTitle')).toHaveText('A')
   await expect(page.locator('#notice')).toBeEmpty()
   await pressShortcut(page, 'nextLibrary')
@@ -453,44 +476,33 @@ test('the native window waits for the artwork and shows it for at least two seco
   await expect(page.locator('#notice')).toBeEmpty()
 })
 
-test('the splash stays centered until a slow first scan finishes', async ({ page }) => {
-  await page.evaluate(() => {
-    sessionStorage.setItem('nativeWindow', 'yes')
-    sessionStorage.setItem('holdScan', 'yes')
-  })
-  await page.setViewportSize({ width: 3840, height: 2160 })
+test('the 4K illustration fills the entire 16:9 splash on a large display', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'splash'))
+  await page.setViewportSize({ width: 2304, height: 1296 })
   await page.reload()
-  await page.waitForFunction(() => {
-    const [shown] = performance.getEntriesByName('window-shown')
-    return (
-      shown &&
-      performance.getEntriesByName('scan-started').length &&
-      performance.now() - shown.startTime > 2200
-    )
-  })
+  await page.waitForFunction(() => performance.getEntriesByName('window-shown').length)
   const splash = page.locator('#splash')
   const artwork = splash.locator('img')
   await expect(artwork).toHaveJSProperty('naturalWidth', 3840)
   await expect(artwork).toHaveJSProperty('naturalHeight', 2160)
-  expect(await splash.boundingBox()).toEqual({ x: 0, y: 0, width: 3840, height: 2160 })
-  expect(await artwork.boundingBox()).toEqual({ x: 960, y: 540, width: 1920, height: 1080 })
-  await page.setViewportSize({ width: 360, height: 640 })
-  await expect(artwork).toBeInViewport({ ratio: 1 })
-  await page.evaluate(() => window.dispatchEvent(new Event('resume-scan')))
-  await expect(page.locator('.noteTitle')).toHaveText('A')
-  await expect(splash).toHaveCount(0)
+  expect(await splash.boundingBox()).toEqual({ x: 0, y: 0, width: 2304, height: 1296 })
+  expect(await artwork.boundingBox()).toEqual(await splash.boundingBox())
 })
 
 test('missing artwork falls back to the app name and still reveals startup errors', async ({ page }) => {
   await page.evaluate(() => {
     sessionStorage.clear()
-    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('nativeWindow', 'splash')
     sessionStorage.setItem('failWrite', 'settings')
   })
   await page.route('**/*splash.webp', (route) => route.abort())
   await page.reload()
   await page.waitForFunction(() => performance.getEntriesByName('window-shown').length)
   await expect(page.locator('#splash')).toHaveText('Notolith')
+  await page.waitForFunction(() => performance.getEntriesByName('window-ready').length)
+  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'yes'))
+  await page.reload()
+  await page.waitForFunction(() => performance.getEntriesByName('window-ready').length)
   await expect(page.getByRole('alert')).toContainText('Disk full')
   await expect(page.locator('#splash')).toHaveCount(0)
 })
@@ -544,10 +556,9 @@ test('interrupted saves are reviewed before replaying drafts, including after re
   })
   await page.reload()
   const review = page.getByRole('dialog', { name: 'Interrupted saves' })
-  await page.waitForFunction(() => performance.getEntriesByName('window-shown').length)
-  await expect(review).toBeHidden()
+  await page.waitForFunction(() => performance.getEntriesByName('window-ready').length)
   await expect(review).toContainText('A.md')
-  await expect(page.locator('#splash')).toBeVisible()
+  await expect(page.locator('#splash')).toHaveCount(0)
   await expect(review).toContainText('Original')
   await expect(review).toContainText('Partial text')
   await expect(review.getByText('Later')).toBeFocused()

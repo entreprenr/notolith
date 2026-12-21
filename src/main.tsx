@@ -37,7 +37,7 @@ import {
 import { scheduleUpdates, UpdatePrompt } from './Updates'
 import { startAssistant } from './assistant'
 import { pageZoom } from './settingsStorage'
-import { dismissSplash, minimumSplash } from './splash'
+import { minimumSplash, showDesk } from './splash'
 import './desk.css'
 import './app.css'
 
@@ -180,7 +180,7 @@ function App() {
   const list = listing(),
     index = list.indexOf(active)
   useLayoutEffect(() => {
-    if (ready) dismissSplash()
+    if (ready) showDesk()
   }, [ready])
   useLayoutEffect(() => {
     const html = document.documentElement
@@ -329,7 +329,7 @@ void startup().then(
   async (error) => {
     await minimumSplash
     application.render(
-      <main className="startupError" ref={dismissSplash}>
+      <main className="startupError" ref={showDesk}>
         <WindowButtons />
         <section role="alert">
           <h2>{t('Could not load settings')}</h2>
