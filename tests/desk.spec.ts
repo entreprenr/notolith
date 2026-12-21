@@ -2,12 +2,16 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { jsPDF } from 'jspdf'
 import type { Inventory } from '../src/model'
 
+function isMac(page: Page) {
+  return page.evaluate(() => /Mac/.test(navigator.platform))
+}
+
 async function pressShortcut(
   page: Page,
   command: 'add' | 'replace' | 'search' | 'settings' | 'nextLibrary',
 ) {
   await expect(page.locator('main')).toBeVisible()
-  const mac = await page.evaluate(() => /Mac/.test(navigator.platform))
+  const mac = await isMac(page)
   const modifier = mac ? 'Meta' : 'Control'
   const shortcuts = {
     add: modifier + '+n',
@@ -1667,7 +1671,7 @@ test('the note switcher can be rebound and the shortcut recorder reserves plain 
   await expect(binding).toHaveText('Ctrl+Tab')
   await binding.click()
   await page.keyboard.press('Alt+j')
-  await expect(binding).toHaveText('Alt+J')
+  await expect(binding).toHaveText((await isMac(page)) ? 'Option+J' : 'Alt+J')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+Tab')
   await expect(page.locator('.noteTitle')).toHaveText('Z')
