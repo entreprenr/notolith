@@ -198,7 +198,7 @@ export function openNote(path: string, remember = true) {
 export function turn(delta: number) {
   const list = listing()
   const path = list[list.indexOf(state().active) + delta]
-  if (path) openNote(path)
+  if (path) openNote(path, state().section !== 'recent')
 }
 export function membership(field: 'recent' | 'bookmarks', values: string[], home = state().prefs.home) {
   const { active, section, prefs } = state()

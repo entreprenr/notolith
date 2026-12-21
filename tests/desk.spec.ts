@@ -3299,6 +3299,46 @@ for (const section of ['bookmarks', 'recent']) {
   )
 }
 
+test('browsing Recent notes keeps the order until a note opens elsewhere', async ({ page }) => {
+  const first = page.locator('nav [data-path="A.md"]')
+  const last = page.locator('nav [data-path="Z.md"]')
+  const recent = page.locator('[data-section="recent"]')
+  const titles = page.locator('nav .inlineNotes .treeLabel')
+  await first.click()
+  await last.click()
+  await recent.click()
+  await expect(titles).toHaveText(['Z', 'A'])
+
+  await first.click()
+  await expect(first).toHaveAttribute('aria-current', 'page')
+  await expect(titles).toHaveText(['Z', 'A'])
+  await page.locator('#prev').click()
+  await page.locator('#next').click()
+  await expect(first).toHaveAttribute('aria-current', 'page')
+  await expect(titles).toHaveText(['Z', 'A'])
+
+  await last.click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveAttribute('aria-current', 'page')
+  await expect(titles).toHaveText(['Z', 'A'])
+
+  await page.locator('[data-section="all"]').click()
+  await first.click()
+  await recent.click()
+  await expect(titles).toHaveText(['A', 'Z'])
+})
+
+test('following a backlink updates history even with Recent notes open', async ({ page }) => {
+  await page.locator('#next').click()
+  await page.locator('#prev').click()
+  await page.locator('[data-section="recent"]').click()
+  const titles = page.locator('nav .inlineNotes .treeLabel')
+  await expect(titles).toHaveText(['A', 'Plan'])
+  await page.locator('.backlinks button').click()
+  await expect(titles).toHaveText(['Plan', 'A'])
+})
+
 test('pin, clip and remove history independently', async ({ page }) => {
   await page.locator('[data-path="Z.md"]').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Pin as home/ }).click()

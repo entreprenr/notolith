@@ -108,7 +108,7 @@ export function Sidebar() {
             className={active === path ? 'visibleNote on' : ''}
             data-drop={dropPosition(path, index)}
             onPointerDown={(event) => start(event, { root, path }, event.currentTarget.closest('nav')!)}
-            onClick={() => openNote(path)}
+            onClick={() => openNote(path, expanded !== 'recent')}
           >
             {reorderable ? (
               <span className="bookmarkHandle" title={t('Drag to reorder')} aria-hidden="true">

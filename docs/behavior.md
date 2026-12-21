@@ -30,7 +30,7 @@ The illuminated splash appears in a fixed, centered 16:9 window for at least two
 - **All notes** shows root notes directly below the branches. Its count and paging order cover the entire library, sorted by title in the interface language, with path as the tiebreaker.
 - A branch lists and pages through direct matches. Its count includes descendants, counting each note once. For example, a root note tagged only `Projects/Alpha` counts under **Projects** and **Alpha** but appears directly only under **Alpha** and the library root.
 - Selecting a branch with no direct matches follows its first child in sidebar order. This repeats until the first direct matches or an empty leaf. It can stop at an empty leaf even when a sibling has notes.
-- Opening a note outside the current list switches to **All notes**. Recent notes keep up to ten distinct paths, most recently opened first. Clearing recent entries leaves files and bookmarks alone. Pinning adds a bookmark. Unpinning keeps it, while removing the home bookmark also clears the pin.
+- Opening a note outside the current list switches to **All notes**. **Recent notes** keeps up to ten distinct notes. Selecting a row or paging through this list preserves its order. Opening a note elsewhere moves it to the top. Clearing recent entries leaves files and bookmarks alone. Pinning adds a bookmark. Unpinning keeps it, while removing the home bookmark also clears the pin.
 - Previous and Next stop at the ends. Plain left and right arrows turn pages outside editable controls and the attachment browser unless rebound. A quick, mostly horizontal one-finger swipe turns a page away from screen edges, controls, focused editors and text selections.
 
 ### Layout and controls
