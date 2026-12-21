@@ -1777,6 +1777,39 @@ async function readExportedPdf(page: Page) {
   return getDocument({ data: Uint8Array.from(bytes), useSystemFonts: true }).promise
 }
 
+test('PDF export paints inline images at the requested width', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('testFile', 'Attachments/Square.svg')
+    sessionStorage.setItem(
+      'testData',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="magenta"/></svg>',
+    )
+  })
+  await page.reload()
+  await replaceNoteBody(page, ['Before ![[Attachments/Square.svg|80]] after'])
+  await page.keyboard.press('ControlOrMeta+p')
+  await page.getByRole('button', { name: 'Export to PDF', exact: true }).click()
+  const pdf = await readExportedPdf(page)
+  try {
+    const first = await pdf.getPage(1)
+    const viewport = first.getViewport({ scale: 96 / 72 })
+    const factory = pdf.canvasFactory as {
+      create(width: number, height: number): { canvas: HTMLCanvasElement }
+    }
+    const { canvas } = factory.create(viewport.width, viewport.height)
+    await first.render({ canvas, viewport }).promise
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+    let magenta = 0
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index] > 240 && pixels[index + 1] < 15 && pixels[index + 2] > 240) magenta++
+    }
+    expect(magenta).toBeGreaterThan(75 * 75)
+    expect(magenta).toBeLessThan(85 * 85)
+  } finally {
+    await pdf.destroy()
+  }
+})
+
 test('PDF export remembers the last successful folder across restarts and cancelled saves', async ({
   page,
 }) => {

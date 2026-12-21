@@ -14,11 +14,14 @@ export function openFile(path: string, page = 1) {
   if (image(path) || /\.(txt|pdf)$/i.test(path)) dialog('viewer', { path, page })
   else void invoke('show_file', { root: state().root, path, open: true }).catch(notice)
 }
-export async function loadImage(element: HTMLImageElement, path: string) {
+export async function loadImage(element: HTMLImageElement, path: string, imageLifetime?: AbortSignal) {
   const bytes = await invoke<ArrayBuffer>('attachment', { root: state().root, path })
+  if (imageLifetime?.aborted) return
   const type = path.split('.').at(-1)!.toLowerCase().replace('jpg', 'jpeg').replace('svg', 'svg+xml')
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/' + type }))
-  element.onload = element.onerror = () => URL.revokeObjectURL(url)
+  const release = () => URL.revokeObjectURL(url)
+  if (imageLifetime) imageLifetime.addEventListener('abort', release, { once: true })
+  else element.onload = element.onerror = release
   element.src = url
 }
 export function validNoteTarget(path: string) {
@@ -58,7 +61,13 @@ async function follow(link: Link, source: string, offset: number) {
 export function jump(offset: number) {
   requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('heading', { detail: offset })))
 }
-function renderLink(link: Link, source: string, visited: string[], offset: () => number) {
+type RenderOptions = {
+  visited: string[]
+  offset: () => number
+  imageLifetime?: AbortSignal
+}
+
+function renderLink(link: Link, source: string, { visited, offset, imageLifetime }: RenderOptions) {
   const path = resolve(link, source, files())
   const note = current(path)
   if (link.embed && note && !visited.includes(note.path) && visited.length < 5) {
@@ -70,6 +79,7 @@ function renderLink(link: Link, source: string, visited: string[], offset: () =>
         renderMarkdown(note.body.replaceAll('\r\n', '\n').slice(range.from, range.to), note.path, {
           visited: [...visited, note.path],
           offset: () => range.from,
+          imageLifetime,
         }),
       )
       return block
@@ -84,7 +94,7 @@ function renderLink(link: Link, source: string, visited: string[], offset: () =>
     element.alt = link.path
     if (Number(link.label) > 0) element.width = Number(link.label)
     button.append(element)
-    void loadImage(element, path).catch(notice)
+    void loadImage(element, path, imageLifetime).catch(notice)
   } else
     button.textContent =
       link.label && !/^\d+$/.test(link.label)
@@ -218,14 +228,9 @@ function configureTasks(container: HTMLElement) {
 export function renderMarkdown(
   markdown: string,
   path: string,
-  {
-    visited = [path],
-    offset = () => 0,
-  }: {
-    visited?: string[]
-    offset?: () => number
-  } = {},
+  { visited = [path], offset = () => 0, imageLifetime }: Partial<RenderOptions> = {},
 ) {
+  const options = { visited, offset, imageLifetime }
   markdown = markdown.replaceAll('\r\n', '\n')
   const found = links(markdown)
   let cursor = 0
@@ -249,7 +254,7 @@ export function renderMarkdown(
     if (parts.length > 1)
       node.replaceWith(
         ...parts.map((part, index) =>
-          index % 2 ? renderLink(found[Number(part)], path, visited, offset) : part,
+          index % 2 ? renderLink(found[Number(part)], path, options) : part,
         ),
       )
   }

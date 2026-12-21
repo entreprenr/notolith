@@ -191,14 +191,15 @@ function addContents(sheet: HTMLElement, body: HTMLElement): ContentsLink[] {
   })
 }
 
-function printSheet(
+function populateSheet(
+  sheet: HTMLElement,
   note: Note,
   propertyOrder: string[],
   options: PdfOptions,
   width: number,
   height: number,
+  imageLifetime: AbortSignal,
 ) {
-  const sheet = document.createElement('div')
   sheet.className = 'printNote export'
   sheet.style.width = width + 'px'
   sheet.style.setProperty('--page-height', height + 'px')
@@ -215,7 +216,7 @@ function printSheet(
       )
     }
   }
-  const body = renderMarkdown(note.body, note.path)
+  const body = renderMarkdown(note.body, note.path, { imageLifetime })
   const links = options.tableOfContents ? addContents(sheet, body) : []
   addListMarkers(body)
   sheet.append(body)
@@ -230,7 +231,7 @@ function printSheet(
       add(list, 'dd', value)
     }
   }
-  return { sheet, links }
+  return links
 }
 
 export async function preparePdf(
@@ -247,11 +248,16 @@ export async function preparePdf(
   const margin = 68
   const width = Math.floor(pdf.internal.pageSize.width - 2 * margin)
   const height = Math.floor(pdf.internal.pageSize.height - 2 * margin)
-  const { sheet, links } = printSheet(note, propertyOrder, options, width, height)
-  document.body.append(sheet)
-  const removeSheet = () => sheet.remove()
+  const images = new AbortController()
+  const sheet = document.createElement('div')
+  const removeSheet = () => {
+    images.abort()
+    sheet.remove()
+  }
   signal.addEventListener('abort', removeSheet)
   try {
+    const links = populateSheet(sheet, note, propertyOrder, options, width, height, images.signal)
+    document.body.append(sheet)
     await Promise.all([
       waitForCodeHighlights(sheet),
       ...Array.from(sheet.querySelectorAll('img'), (image) => waitForImage(image, signal)),
