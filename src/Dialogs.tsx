@@ -10,6 +10,7 @@ import {
   branchRenames,
   canonicalTag,
   clean,
+  copyPaths,
   distinct,
   join,
   key,
@@ -77,7 +78,7 @@ export function Heading({ text }: { text: string }) {
 const folderActions = ['add', 'addFolder']
 
 function Menu({ item }: { item: Dialog }) {
-  const { prefs, section, wide, assistantAction } = useDesk()
+  const { prefs, section, wide, assistantAction, root } = useDesk()
   const { path = '', tag = '', chip, directory, kind, position } = item
   const [copy, setCopy] = useState(kind === 'copy'),
     [fallback, setFallback] = useState('')
@@ -151,17 +152,8 @@ function Menu({ item }: { item: Dialog }) {
     rename: chip ? 'Rename' : tag ? (folders.length ? 'Rename folder…' : 'Rename tag…') : 'Rename…',
     move: chip ? 'Move…' : 'Move note…',
   }
-  async function copyPath(absolute: boolean) {
-    const value = (
-      absolute
-        ? join(
-            state()
-              .root.replace(/^\\\\\?\\/, '')
-              .replaceAll('\\', '/'),
-            path,
-          )
-        : path
-    ).replaceAll('/', navigator.platform.startsWith('Win') ? '\\' : '/')
+  const { relative, absolute } = copyPaths(root, path, navigator.platform.startsWith('Win'))
+  async function copyPath(value: string) {
     try {
       await navigator.clipboard.writeText(value)
       dismiss()
@@ -191,9 +183,15 @@ function Menu({ item }: { item: Dialog }) {
           {kind !== 'copy' && (
             <button onClick={() => setCopy(false)}>← {t('Back to note actions')}</button>
           )}
-          {['From library folder', 'From system root'].map((text, index) => (
-            <button key={text} onClick={() => void copyPath(!!index)}>
-              {t(text)}
+          {[
+            ['From library folder', relative],
+            ['From system root', absolute],
+          ].map(([text, value]) => (
+            <button key={text} data-path onClick={() => void copyPath(value)}>
+              <span>
+                {t(text)}
+                <small>{value}</small>
+              </span>
             </button>
           ))}
           {fallback && <input readOnly value={fallback} onFocus={(event) => event.target.select()} />}

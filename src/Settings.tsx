@@ -30,7 +30,7 @@ import {
   useDesk,
 } from './store'
 import { chord, commands, eligible, label, shortcut, shortcutGroup, binding } from './commands'
-import { key, name, reordered, webAddress } from './model'
+import { displayPath, key, name, reordered, webAddress } from './model'
 import { Updates } from './Updates'
 import { Integration, Servers } from './assistant'
 const sections = [
@@ -222,7 +222,11 @@ function Libraries({ roots, root }: { roots: string[]; root: string }) {
       {error && <p role="alert">{error}</p>}
       <OrderedSettings
         items={roots}
-        describe={(path) => ({ name: name(path), detail: path, actions: actions(path) })}
+        describe={(path) => ({
+          name: name(displayPath(path)),
+          detail: displayPath(path),
+          actions: actions(path),
+        })}
         onChange={reorder}
       />
       <button className="primary" onClick={() => void configure()}>

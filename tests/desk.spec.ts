@@ -32,6 +32,11 @@ test.beforeEach(async ({ page }) => {
       },
       '/Other': { 'Private.md': 'Personal library.' },
     }
+    const windowsRoot = sessionStorage.getItem('windowsRoot')
+    if (windowsRoot) {
+      Object.defineProperty(navigator, 'platform', { value: 'Win32' })
+      libraries[windowsRoot] = { 'Team Work/Plan.md': 'Agenda' }
+    }
     if (sessionStorage.getItem('sharedNoteNames')) {
       libraries['/Other']['A.md'] = 'Another A.'
       libraries['/Other']['Z.md'] = 'Another Z.'
@@ -3331,6 +3336,36 @@ async function previewReorder(source: Locator, destination: Locator, name: strin
   await expect(preview.locator('svg')).toHaveCount(0)
   await expect(destination).toHaveAttribute('data-drop', /before|after/)
 }
+
+test('Windows library settings and copy previews show the paths copied to the clipboard', async ({
+  page,
+}) => {
+  const folder = String.raw`C:\Users\shoog\Dropbox\Documents\Notizen`
+  await page.evaluate((root) => {
+    sessionStorage.setItem('windowsRoot', root)
+    sessionStorage.setItem('libraryOrder', JSON.stringify([root]))
+  }, '\\\\?\\' + folder)
+  await page.reload()
+  await expect(page.locator('.noteTitle')).toHaveText('Plan')
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Libraries' }).click()
+  await expect(page.locator('.orderedSetting .copyable')).toHaveText(folder)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (value) => sessionStorage.setItem('copied', value)
+  })
+  const relative = 'Team Work\\Plan.md'
+  const absolute = folder + '\\' + relative
+  await page.locator('.noteTitle').click({ button: 'right' })
+  await page.locator('[data-action="copy"]').click()
+  const menu = page.locator('#actions')
+  await expect(menu.locator('small')).toHaveText([relative, absolute])
+  await menu.getByText('From library folder').click()
+  expect(await page.evaluate(() => sessionStorage.getItem('copied'))).toBe(relative)
+  await page.keyboard.press('Alt+Shift+c')
+  await menu.getByText('From system root').click()
+  expect(await page.evaluate(() => sessionStorage.getItem('copied'))).toBe(absolute)
+})
 
 test('library order persists across all pickers and shortcuts without changing the open note', async ({
   page,

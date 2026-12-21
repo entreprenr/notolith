@@ -4,6 +4,7 @@ import {
   branchRenames,
   branches,
   canonicalTag,
+  copyPaths,
   renamedPath,
   renamedTag,
   renameTags,
@@ -30,6 +31,23 @@ import {
   shortest,
 } from './links'
 import { scan, replace } from './matches'
+
+describe('file path previews', () => {
+  it('keeps the leading backslashes of a Windows network share', () => {
+    expect(copyPaths(String.raw`\\?\UNC\server\My Notes`, 'Work/Plan.md', true)).toEqual({
+      relative: 'Work\\Plan.md',
+      absolute: String.raw`\\server\My Notes\Work\Plan.md`,
+    })
+  })
+
+  it('uses a single separator for libraries at the filesystem root', () => {
+    expect(copyPaths('\\\\?\\C:\\', 'Plan.md', true).absolute).toBe('C:\\Plan.md')
+    expect(copyPaths('/', 'Work/Plan.md', false)).toEqual({
+      relative: 'Work/Plan.md',
+      absolute: '/Work/Plan.md',
+    })
+  })
+})
 
 describe('discovery and metadata', () => {
   it('orders configured and pending properties ahead of unlisted fields without changing the note', () => {

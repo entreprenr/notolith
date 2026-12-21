@@ -63,6 +63,21 @@ export const parent = (path: string) => path.split('/').slice(0, -1).join('/')
 export const name = (path: string) => path.split(/[\\/]/).at(-1) || path
 export const title = (path: string) => name(path).replace(/\.md$/i, '')
 export const join = (folder: string, file: string) => (folder ? folder + '/' + file : file)
+
+export function displayPath(path: string) {
+  return path
+    .replace(/^\\\\\?\\UNC\\/i, '\\\\')
+    .replace(/^\\\\\?\\(?=[A-Za-z]:\\)/, '')
+}
+
+export function copyPaths(root: string, path: string, windows: boolean) {
+  const relative = windows ? path.replaceAll('/', '\\') : path
+  const folder = displayPath(root)
+  const separator = windows ? '\\' : '/'
+  const absolute = folder.endsWith(separator) ? folder + relative : folder + separator + relative
+  return { relative, absolute }
+}
+
 export const clean = (tag: string) =>
   tag
     .trim()
