@@ -1418,6 +1418,11 @@ main.browsing #fileBar {
   width: 100%;
   border-radius: 0;
 }
+#fileTable th button:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #fileTable th svg {
   width: 14px;
   height: 14px;

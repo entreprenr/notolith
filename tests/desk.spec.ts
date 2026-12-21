@@ -528,7 +528,7 @@ test('dialog titles and backdrops are window drag regions while popup menus dism
   await page.locator('nav [data-tag="Strategy"]').click({ button: 'right' })
   await expect(page.getByRole('menu')).toBeVisible()
   await expect(dialog).not.toHaveAttribute('data-tauri-drag-region')
-  await page.mouse.click(20, 20)
+  await dialog.click({ position: { x: 20, y: 20 } })
   await expect(page.getByRole('menu')).toHaveCount(0)
 })
 
@@ -2592,6 +2592,23 @@ async function browseDatedAttachments(page: Page) {
   await page.reload()
   await page.locator('#attachmentToggle').click()
 }
+
+test('attachment header hover underlines the label and preserves the header background', async ({
+  page,
+}) => {
+  await browseDatedAttachments(page)
+  const created = page.locator('#fileTable').getByRole('button', { name: 'Created' })
+  for (const theme of ['Modern', 'Medieval']) {
+    for (const mode of ['Light', 'Dark']) {
+      await selectTheme(page, theme, mode)
+      await created.hover()
+      await expect(created).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(created).toHaveCSS('text-decoration-line', 'underline')
+      await page.mouse.move(0, 0)
+      await expect(created).toHaveCSS('text-decoration-line', 'none')
+    }
+  }
+})
 
 test('attachments show creation dates before modified dates and sort each independently', async ({
   page,
