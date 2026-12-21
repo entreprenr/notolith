@@ -2,8 +2,9 @@
 
 ## README
 
-Please always keep the README.md and its associated docs/*.md files up-to-date.
-Keep the README.md itself short and concise.
+- Please always keep the README.md and its associated docs/*.md files up-to-date.
+- Keep the README.md itself short and concise.
+- Don't just add more information, also remove outdated, unnecessary or too obvious information.
 
 ## Tests
 
@@ -19,8 +20,9 @@ Verify each fix by rerunning the affected tests.
 
 ## Skills
 
-Skills are located in `.agents/skills/`.
-Always update them if they become outdated.
+- Skills are located in `.agents/skills/`.
+- Always update them if they become outdated. 
+- Don't just add more instructions, also remove outdated, unnecessary or too obvious instructions.
 
 ## Feature development
 
