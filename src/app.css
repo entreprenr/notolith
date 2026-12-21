@@ -64,7 +64,7 @@ article.empty {
 article.empty svg {
   width: 38px;
   height: 38px;
-  color: var(--accent, #426953);
+  color: var(--emptyAccent, var(--accent));
   margin-bottom: 18px;
 }
 article.empty button svg {
@@ -86,15 +86,15 @@ html:not([data-tab-focus]) :focus {
   outline: none !important;
 }
 :focus-visible {
-  outline: 2px solid var(--focus, #496b57);
+  outline: 2px solid var(--controlFocus, var(--focus));
   outline-offset: 1px;
 }
 button.ask:hover {
   color: white;
-  background: var(--accentHover, #274633);
+  background: var(--askHover, var(--accentHover));
 }
 [role='alert'] {
-  color: var(--danger, #923f2c);
+  color: var(--danger);
   font: 14px/1.45 system-ui;
   overflow-wrap: anywhere;
 }
@@ -115,17 +115,17 @@ button.ask:hover {
   margin: 0;
 }
 #actions button[data-action='delete'] {
-  color: var(--danger, #923f2c);
+  color: var(--danger);
 }
 dialog :is(input:not([type='radio'], [type='checkbox']), textarea, select),
 .fields textarea {
   display: block;
-  border: 1px solid var(--edge, #bfcbbf);
+  border: 1px solid var(--edge);
   padding: 10px 11px;
   width: 100%;
   min-width: 0;
   color: inherit;
-  background: var(--well, #fff);
+  background: var(--well);
   border-radius: 7px;
   font: 14px system-ui;
   margin-top: 6px;
@@ -162,7 +162,7 @@ dialog#addNote {
   width: min(260px, 100vw - 16px);
 }
 footer .unsaved {
-  color: var(--danger, #923f2c);
+  color: var(--danger);
   gap: 5px;
 }
 #interruptedSaves {
@@ -176,7 +176,7 @@ footer .unsaved {
   font-size: 14px;
 }
 #interruptedSaves section {
-  border-top: 1px solid var(--line, #d5d9cd);
+  border-top: 1px solid var(--line);
   padding: 16px 0 4px;
   overflow-wrap: anywhere;
 }
@@ -191,7 +191,7 @@ footer .unsaved {
   overflow: auto;
   padding: 10px;
   border-radius: 6px;
-  background: var(--well, #f1f1e9);
+  background: var(--draftWell, var(--well));
 }
 #unsavedNotes ul {
   padding: 0;
@@ -204,13 +204,13 @@ footer .unsaved {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 2px;
-  border-top: 1px solid var(--line, #d5d9cd);
+  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 #unsavedNotes small {
   display: block;
   margin-top: 4px;
-  color: var(--danger, #923f2c);
+  color: var(--danger);
 }
 #unsavedNotes li button {
   flex-shrink: 0;
@@ -239,7 +239,7 @@ footer .unsaved {
   margin: 0;
   font: 13px system-ui;
   letter-spacing: normal;
-  color: var(--secondary, #576a5d);
+  color: var(--secondary);
 }
 #proofreading [role='status'] {
   display: flex;
@@ -259,8 +259,8 @@ footer .unsaved {
 .corrections th {
   position: sticky;
   top: 0;
-  background: var(--panel, #fffef9);
-  color: var(--secondary, #576a5d);
+  background: var(--panel);
+  color: var(--secondary);
   font-size: 0.88em;
 }
 .corrections th:last-child {
@@ -268,7 +268,7 @@ footer .unsaved {
 }
 .corrections :is(th, td) {
   padding: 8px 6px;
-  border-bottom: 1px solid var(--line, #d5d9cd);
+  border-bottom: 1px solid var(--line);
   white-space: pre-wrap;
 }
 .corrections td:last-child {
@@ -279,11 +279,11 @@ footer .unsaved {
   white-space: nowrap;
 }
 .corrections button:enabled {
-  background: var(--hover, #dce3d8);
-  color: var(--strong, #284f41);
+  background: var(--hover);
+  color: var(--strong);
 }
 .corrections button:hover:enabled {
-  background: var(--primary, #345949);
+  background: var(--primary);
   color: white;
 }
 .dropdown {
@@ -319,12 +319,12 @@ label .dropdown {
   width: 15px;
   height: 15px;
   pointer-events: none;
-  color: var(--secondary, #56655a);
+  color: var(--settingsText, var(--secondary));
 }
 :where(html[data-tab-focus]) :is(#prefContent, #noteForm) .dropdown select:focus-visible,
 :is(#prefContent, #noteForm) .dropdown select[aria-expanded='true'] {
   outline: none;
-  border-color: var(--focus, #496647);
+  border-color: var(--focus);
 }
 .dropdownOptions {
   position: fixed;
@@ -342,10 +342,10 @@ label .dropdown {
 }
 .dropdownOptions,
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete {
-  border: 1px solid var(--edge, #bfcbbf);
+  border: 1px solid var(--edge);
   border-radius: 8px;
-  background: var(--panel, #fffef9);
-  color: var(--ink, #303932);
+  background: var(--panel);
+  color: var(--ink);
   box-shadow: 0 5px 18px #0002;
   font: 13px/18px system-ui;
 }
@@ -368,12 +368,12 @@ label .dropdown {
 }
 .dropdownOptions [role='option']:not([aria-disabled='true']):hover,
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete li[role='option']:hover {
-  background: var(--hover, #e7ecdf);
+  background: var(--optionHover, var(--hover));
 }
 #tagChoices [aria-selected='true'],
 .dropdownOptions [data-active='true'],
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete li[role='option'][aria-selected='true'] {
-  background: var(--selected, #d3ddce);
+  background: var(--selected);
 }
 .dropdownOptions svg {
   width: 15px;
@@ -386,7 +386,7 @@ label .dropdown {
   margin-top: 12px;
 }
 .orderedSetting:has(+ .prefForm, + .primary) {
-  border-bottom: 1px solid var(--line, #e0e3d9);
+  border-bottom: 1px solid var(--settingsLine, var(--line));
 }
 #prefContent .prefRow {
   flex-wrap: wrap;
@@ -404,7 +404,7 @@ label .dropdown {
   padding: 6px;
   cursor: grab;
   touch-action: none;
-  color: var(--secondary, #56655a);
+  color: var(--settingsText, var(--secondary));
 }
 .orderHandle:active {
   cursor: grabbing;
@@ -412,7 +412,7 @@ label .dropdown {
 .orderPreview {
   position: fixed;
   z-index: 20;
-  color: var(--ink, #293e33);
+  color: var(--settingsInk, var(--ink));
   font-family: system-ui;
   line-height: 18px;
   pointer-events: none;
@@ -423,8 +423,8 @@ label .dropdown {
   text-overflow: ellipsis;
   font-size: 14px;
   font-weight: 600;
-  background: var(--panel, #fffef9);
-  border: 1px solid var(--edge, #cbd4c6);
+  background: var(--panel);
+  border: 1px solid var(--buttonEdge, var(--edge));
   border-radius: 6px;
   box-shadow: 0 3px 10px #0002;
 }
@@ -438,11 +438,11 @@ nav .inlineNotes button > svg:first-child {
 }
 nav .inlineNotes [data-drop='before'],
 .orderedSetting[data-drop='before'] {
-  box-shadow: inset 0 2px var(--accent, #4c6857);
+  box-shadow: inset 0 2px var(--tileAccent, var(--accent));
 }
 nav .inlineNotes [data-drop='after'],
 .orderedSetting[data-drop='after'] {
-  box-shadow: inset 0 -2px var(--accent, #4c6857);
+  box-shadow: inset 0 -2px var(--tileAccent, var(--accent));
 }
 .prefRow p {
   margin: 0.35em 0 0;
@@ -455,7 +455,7 @@ nav .inlineNotes [data-drop='after'],
   flex-direction: column;
   gap: 12px;
   padding-block: 18px;
-  border-top: 1px solid var(--line, #e0e3d9);
+  border-top: 1px solid var(--settingsLine, var(--line));
 }
 .prefGroup > * {
   margin-block: 0;
@@ -466,17 +466,17 @@ nav .inlineNotes [data-drop='after'],
 }
 .prefGroup > .updateVersions {
   align-items: start;
-  color: var(--secondary, #56655a);
+  color: var(--settingsText, var(--secondary));
   font-size: 13px;
 }
 .updateVersions p {
-  color: var(--ink, #303932);
+  color: var(--ink);
 }
 .updatePrompt {
   position: fixed;
   bottom: 15px;
   right: 14px;
-  background: var(--panel, #fffef9);
+  background: var(--panel);
   box-shadow: 0 6px 30px #0002;
   padding: 10px;
   border-radius: 10px;
@@ -569,10 +569,7 @@ footer .ask {
   background: transparent;
 }
 .noteBody .cm-focused .cm-activeLine {
-  background: var(--hover, #e6ede2);
-}
-[data-theme='medieval'] .noteBody .cm-focused .cm-activeLine {
-  background: color-mix(in srgb, var(--selected) 65%, transparent);
+  background: var(--activeLine, var(--hover));
 }
 .noteBody .selectionCaret {
   border-left: 2px solid currentColor;
@@ -583,8 +580,8 @@ footer .ask {
 }
 .cm-editor .cm-tooltip {
   font: 13px system-ui;
-  color: var(--ink, #303932);
-  background: var(--panel, #fffef9);
+  color: var(--ink);
+  background: var(--panel);
 }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
   font: inherit;
@@ -599,7 +596,7 @@ footer .ask {
   margin: 0;
   font-size: 12px;
   font-style: normal;
-  color: var(--subtle, #677367);
+  color: var(--subtle);
 }
 .cm-editor .cm-completionDetail::before {
   content: '·';
@@ -643,7 +640,7 @@ footer .ask {
 .rendered hr::before {
   content: '';
   display: block;
-  border-top: 1px solid var(--rule, var(--line, #e1dfd3));
+  border-top: 1px solid var(--rule, var(--pageLine, var(--line)));
 }
 .rendered pre,
 .preview pre {
@@ -653,7 +650,7 @@ footer .ask {
 .rendered pre,
 .rendered code {
   font-size: 0.88em;
-  background: var(--soft, #eef1eb);
+  background: var(--soft);
   padding: 0.1em 0.25em;
   border-radius: 4px;
 }
@@ -664,10 +661,7 @@ footer .ask {
   padding: 0;
 }
 .noteBody {
-  --codeBackground: var(--soft, #eef1eb);
-}
-[data-theme='medieval'] .noteBody {
-  --codeBackground: color-mix(in srgb, var(--soft) 60%, transparent);
+  --codeBackground: var(--soft);
 }
 .noteBody .rendered pre {
   background: var(--codeBackground);
@@ -704,11 +698,15 @@ footer .ask {
   border-end-end-radius: 4px;
 }
 .noteBody .cm-focused .cm-line.sourceCode.cm-activeLine {
-  --codeHighlight: color-mix(in srgb, var(--selected, #a2c4a2) 45%, transparent);
+  --codeHighlight: color-mix(in srgb, var(--codeSelection, var(--selected)) 45%, transparent);
   background-image: linear-gradient(var(--codeHighlight), var(--codeHighlight));
 }
-[data-theme='medieval'] .noteBody .rendered pre code {
-  background: transparent;
+html[data-mode='dark'] .paper {
+  --codeKeyword: #deb9ff;
+  --codeString: #9de7ae;
+  --codeValue: #ffbd90;
+  --codeName: #98d9ff;
+  --codeComment: #bbcabe;
 }
 :is(.paper, .printNote) .codeKeyword {
   color: var(--codeKeyword, #633a9a);
@@ -784,19 +782,19 @@ footer .ask {
   max-width: 100%;
 }
 .rendered .missing {
-  color: var(--danger, #923f2c);
+  color: var(--danger);
   text-decoration-style: dashed;
 }
 .rendered .embed {
   display: block;
-  border-left: 2px solid var(--accent, #8aab8d);
+  border-left: 2px solid var(--embedLine, var(--accent));
   padding-left: 1em;
 }
 .rendered table {
   border-collapse: collapse;
 }
 .rendered :is(td, th) {
-  border: 1px solid var(--edge, #ccc);
+  border: 1px solid var(--tableEdge, var(--edge));
   padding: 5px;
 }
 .preview {
@@ -816,7 +814,7 @@ footer .ask {
   overflow-wrap: anywhere;
 }
 .matching.next {
-  background: var(--selected, #e8eee4);
+  background: var(--nextMatch, var(--selected));
 }
 .export {
   position: absolute;
@@ -826,11 +824,9 @@ footer .ask {
   --ink: #26342b;
   --link: #355d42;
   --soft: #f1f4f1;
-  --codeKeyword: initial;
-  --codeString: initial;
-  --codeValue: initial;
-  --codeName: initial;
-  --codeComment: initial;
+  --quoteLine: #b5bfa7;
+  --accent: #8aab8d;
+  --danger: #923f2c;
   --edge: #cbd3c9;
   --rule: #cbd3c9;
   --secondary: #495a4d;
@@ -1007,7 +1003,7 @@ footer .ask {
   margin: 0;
 }
 .aiSettings > .aiChoice {
-  border-top: 1px solid var(--line, #e0e3d9);
+  border-top: 1px solid var(--settingsLine, var(--line));
 }
 .aiSettings > .aiLibrary,
 .aiSettings > .aiChoice {

@@ -503,7 +503,6 @@ export function Sheet({ note }: { note?: Note }) {
         <path
           d="M5 24V11Q5 1 15 1T25 11V70Q25 85 15 85T5 70V31Q5 22 13 22T20 31V65"
           fill="none"
-          stroke="#898d89"
           strokeWidth="4"
         />
       </svg>

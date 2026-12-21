@@ -40,6 +40,8 @@ import { pageZoom } from './settingsStorage'
 import { minimumSplash, showDesk } from './splash'
 import './desk.css'
 import './app.css'
+import './themes/modern/theme.css'
+import './themes/medieval/theme.css'
 
 function WindowButtons() {
   const [maximized, setMaximized] = useState(false)
@@ -186,6 +188,8 @@ function App() {
     const html = document.documentElement
     html.dataset.theme = prefs.theme === 'medieval' ? 'medieval' : 'modern'
     html.dataset.mode = prefs.mode === 'dark' ? 'dark' : 'light'
+    if (html.dataset.theme === 'modern') html.dataset.palette = prefs.palette
+    else delete html.dataset.palette
     html.toggleAttribute('data-fullscreen', full)
     html.toggleAttribute('data-native', native && !mac)
     html.toggleAttribute('data-mac', native && mac)

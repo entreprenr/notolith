@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { defaults, providers, type Preferences, type Provider } from './model'
+import { defaults, palettes, providers, type Preferences, type Provider } from './model'
 
 export const pageZoom = { minimum: 60, maximum: 200, step: 10, initial: 100 }
 
@@ -134,6 +134,7 @@ function validateSettings(value: Settings) {
     renameSetting(preferences, 'marks', 'bookmarks')
     if ('savedTags' in preferences) delete preferences.savedTags
     const merged = { ...defaults(), ...preferences }
+    if (!palettes.includes(merged.palette)) merged.palette = fallback.palette
     for (const key of Object.keys(fallback) as (keyof Preferences)[]) {
       if (!matchesDefault(merged[key], fallback[key])) throw Error('Invalid preference: ' + key)
     }

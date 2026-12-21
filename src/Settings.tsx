@@ -30,7 +30,7 @@ import {
   useDesk,
 } from './store'
 import { chord, commands, eligible, label, shortcut, shortcutGroup, binding } from './commands'
-import { displayPath, key, name, reordered, webAddress } from './model'
+import { type ColorPalette, displayPath, key, name, palettes, reordered, webAddress } from './model'
 import { Updates } from './Updates'
 import { Integration, Servers } from './assistant'
 const sections = [
@@ -51,7 +51,7 @@ const themes = [
 function Themes({ root }: { root: string }) {
   const prefs = preferences(root)
   return (
-    <div id="themePicker" data-preview={prefs.mode}>
+    <div id="themePicker">
       <fieldset>
         <legend>{t('Theme')}</legend>
         <div className="themeCards">
@@ -63,7 +63,11 @@ function Themes({ root }: { root: string }) {
                 checked={theme.id === prefs.theme}
                 onChange={() => preference({ theme: theme.id }, root)}
               />
-              <span className={'swatch ' + theme.id}>
+              <span
+                className={'swatch ' + theme.id}
+                data-mode={prefs.mode}
+                data-palette={theme.id === 'modern' ? prefs.palette : undefined}
+              >
                 <span className="tinyBook">
                   <span>Aa</span>
                   <span />
@@ -77,22 +81,40 @@ function Themes({ root }: { root: string }) {
           ))}
         </div>
       </fieldset>
-      <fieldset>
-        <legend>{t('Appearance')}</legend>
-        <div className="modePair">
-          {['Light', 'Dark'].map((mode) => (
-            <label key={mode}>
-              <input
-                name="mode"
-                type="radio"
-                checked={prefs.mode === mode.toLowerCase()}
-                onChange={() => preference({ mode: mode.toLowerCase() }, root)}
-              />
-              <span>{t(mode)}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div className="themeOptions">
+        <fieldset>
+          <legend>{t('Appearance')}</legend>
+          <div className="modePair">
+            {['Light', 'Dark'].map((mode) => (
+              <label key={mode}>
+                <input
+                  name="mode"
+                  type="radio"
+                  checked={prefs.mode === mode.toLowerCase()}
+                  onChange={() => preference({ mode: mode.toLowerCase() }, root)}
+                />
+                <span>{t(mode)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {prefs.theme === 'modern' && (
+          <fieldset>
+            <legend>{t('Color palette')}</legend>
+            <Dropdown
+              aria-label={t('Color palette')}
+              value={prefs.palette}
+              onChange={(event) => preference({ palette: event.target.value as ColorPalette }, root)}
+            >
+              {palettes.map((palette) => (
+                <option key={palette} value={palette}>
+                  {t(palette[0].toUpperCase() + palette.slice(1))}
+                </option>
+              ))}
+            </Dropdown>
+          </fieldset>
+        )}
+      </div>
     </div>
   )
 }

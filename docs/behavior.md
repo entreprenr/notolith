@@ -268,7 +268,11 @@ Language, shortcut overrides, page zoom, automatic updates, AI connections, the 
 
 In **Settings → Keyboard shortcuts**, the **Note editor** group contains the editing toggle and Markdown formatting and insertion commands. Notolith checks for shortcut conflicts across **Reading desk** and **Note editor** together. It checks **Search** modes separately.
 
-Themes, appearance, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts are library-specific and stored on this device. New libraries start in Modern light mode with AI disabled. Changing the library selector in a settings panel lets you edit another library’s preferences without switching the desk.
+Each library keeps its theme, appearance, color palette, sidebar links, configured properties, reading state, AI permission, servers, chat history and question drafts on this device. New libraries start in Modern light mode with the Green palette and AI disabled.
+
+In **Settings → Themes**, select **Modern** and choose Green, Red, Blue, Yellow, Purple, Brown or Gray from **Color palette** beside **Appearance**. The preview updates immediately. You can preview and save another library’s colors without switching the desk. Medieval hides the palette selector and remembers your choice for when you return to Modern.
+
+The palette changes interface colors, including warnings and bookmarks, while keeping the layout and typography intact. Gray uses grayscale throughout the Modern interface. Images, attachments and provider artwork retain their colors. Syntax highlighting follows light or dark appearance across both themes. Exported PDFs keep their own styling.
 
 In packaged builds, automatic checks default to on at startup and every 24 hours. **Settings → General → App updates → Check for updates** starts a manual check even when automatic checks are off. A successful check records the version and time and links to its GitHub release. An available update downloads before the prompt. **Later** defers installation. **Install and restart** flushes edits, installs and relaunches. A failed check can be retried. Repeated checks reuse an already downloaded version. The updater verifies the package signature and version against the public key bundled with Notolith.
 

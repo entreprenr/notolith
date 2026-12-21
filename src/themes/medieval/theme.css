@@ -1,0 +1,589 @@
+:is(html[data-theme='medieval'], .swatch.medieval) {
+  --bindingImage: url('./binding.webp');
+}
+@media (max-resolution: 1dppx) and (max-width: 1536px) and (max-height: 1024px) {
+  :is(html[data-theme='medieval'], .swatch.medieval) {
+    --bindingImage: url('./compact-binding.webp');
+  }
+}
+@font-face {
+  font-family: 'UnifrakturMaguntia';
+  font-display: swap;
+  src: url('./UnifrakturMaguntia-Book.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./CormorantGaramond-Bold.ttf') format('truetype');
+}
+
+@media screen {
+  html[data-theme='medieval'] {
+    --desk: #372016;
+    --rail: #e7d5b2;
+    --paper: #eed7a9;
+    --sheet: #fff1ce;
+    --panel: #fcf0d6;
+    --well: #fff7e4;
+    --soft: #ead6af;
+    --hover: #dec396;
+    --selected: #d9b782;
+    --line: #c6a775;
+    --edge: #967043;
+    --ink: #331f10;
+    --strong: #3d2014;
+    --secondary: #482913;
+    --subtle: #492b13;
+    --accent: #713019;
+    --link: #681d10;
+    --focus: #983a1d;
+    --primary: #743324;
+    --onPrimary: #fff2cf;
+    --accentHover: #582215;
+    --danger: #8a1e12;
+    --warnBg: #f7c9ad;
+    --imageIcon: #224762;
+    --pin: #873322;
+    --quoteLine: #9c5532;
+    --hint: #321d12;
+    --stamp: #831f13;
+    --rule: #96612880;
+    --labelInk: #5d2111;
+    --folio: 'Cormorant Garamond', Georgia, serif;
+    --bookType: 'Lora', Georgia, serif;
+    --pageShade: url('./page-shade.svg?no-inline');
+    --pageBlend: normal;
+    --deskInk: #f3dbad;
+    --gilt: #cc9c5f;
+    --titleInk: #662118;
+    --ornament: #9c6128;
+    --divider-overhang: 8px;
+  }
+  html[data-theme='medieval'][data-mode='dark'] {
+    --desk: #160f0c;
+    --rail: #251a15;
+    --paper: #382618;
+    --panel: #32251e;
+    --well: #251915;
+    --soft: #463324;
+    --hover: #563b28;
+    --selected: #66442a;
+    --line: #62472f;
+    --edge: #9a784e;
+    --ink: #faeacc;
+    --strong: #fff0cf;
+    --secondary: #f4d6a9;
+    --subtle: #e7c697;
+    --accent: #f4c27c;
+    --link: #ffbe89;
+    --focus: #f7cb7d;
+    --primary: #843d2c;
+    --onPrimary: #fff0d4;
+    --accentHover: #954934;
+    --danger: #ffb6a3;
+    --warnBg: #5a2d23;
+    --imageIcon: #bddcf6;
+    --pin: #ffa978;
+    --quoteLine: #d49457;
+    --hint: #19100c;
+    --rule: #d9a25b88;
+    --labelInk: #eabb78;
+    --pageBlend: multiply;
+    --pageShade: linear-gradient(
+      90deg,
+      #d0ac8a 0%,
+      #614732 5.1%,
+      #453728 6.7%,
+      #3e3228 49%,
+      #43362d 50%,
+      #3e3228 51%,
+      #453728 93.3%,
+      #614732 94.9%,
+      #d0ac8a 100%
+    );
+    --deskInk: #f3dab4;
+    --gilt: #bb8c56;
+    --titleInk: #ffcc8b;
+    --ornament: #dda952;
+  }
+}
+
+.swatch.medieval {
+  background: radial-gradient(ellipse at 50% 35%, #794930, #301910);
+  color: #692119;
+}
+.medieval .tinyBook {
+  box-shadow: 0 5px 9px #190c024a;
+  background: var(--bindingImage) center/100% 100% no-repeat;
+}
+.medieval .tinyBook > span {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+}
+.medieval .tinyBook:after {
+  background: #861d13;
+}
+.medieval[data-mode='dark'] {
+  background: #1b110c;
+  color: #ffda97;
+}
+.medieval[data-mode='dark'] .tinyBook {
+  background-image: linear-gradient(90deg, #bb9467, #43362d 7% 93%, #bb9467), var(--bindingImage);
+  background-blend-mode: multiply;
+}
+
+@media screen {
+  html[data-theme='medieval'] body {
+    background:
+      radial-gradient(ellipse at 58% 20%, #b4845238, transparent 78%),
+      repeating-linear-gradient(91deg, #260c0408 0 1px, transparent 2px 6px), var(--desk);
+  }
+  html[data-theme='medieval'] :is(header, footer, main.browsing #fileBar) {
+    color: var(--deskInk);
+  }
+  html[data-theme='medieval'] :is(header, footer, #fileBar) button:hover {
+    color: #fff4db;
+    background: #ad805a40;
+  }
+  html[data-theme='medieval'] :is(header strong, #fileBar strong) {
+    font: 700 clamp(20px, 1.75vw, 29px)/1.1 var(--folio);
+    letter-spacing: 0.02em;
+    color: var(--deskInk);
+    text-shadow: 0 1px 3px #0009;
+  }
+  html[data-theme='medieval'] #heading:before,
+  html[data-theme='medieval'] #heading:after {
+    content: '';
+    display: inline-block;
+    width: clamp(12px, 3.2vw, 70px);
+    height: 7px;
+    vertical-align: middle;
+    margin: 0 13px 3px;
+    background:
+      linear-gradient(90deg, transparent, var(--gilt)) left center/88% 1px no-repeat,
+      radial-gradient(circle, var(--gilt) 0 2px, transparent 2.6px) right center/7px 7px no-repeat;
+  }
+  html[data-theme='medieval'] #heading:after {
+    transform: scaleX(-1);
+  }
+  html[data-theme='medieval'] footer .note {
+    color: var(--deskInk);
+  }
+  html[data-theme='medieval'] #ai {
+    color: #ffe7b0;
+    border: 1px solid #b68954;
+    box-shadow:
+      inset 0 0 0 2px #35100d,
+      inset 0 0 16px #270d0980,
+      0 1px 4px #1208034d;
+    background: linear-gradient(#873d2a, #5c251b);
+    border-radius: 5px;
+  }
+  html[data-theme='medieval'] #ai:hover {
+    filter: brightness(1.15);
+  }
+  html[data-theme='medieval'] aside {
+    border-right: 1px solid var(--edge);
+    box-shadow:
+      inset -6px 0 18px #2b0e031a,
+      3px 0 15px #0d06034a;
+  }
+  html[data-theme='medieval'] aside:not(.closed) {
+    background-image: linear-gradient(90deg, #7c3b1a14, transparent 18%, transparent 93%, #52270a12);
+  }
+  html[data-theme='medieval'] #fileBar label {
+    border-color: var(--edge);
+    background-color: var(--panel);
+    border-radius: 4px;
+  }
+  html[data-theme='medieval'] nav small {
+    font-family: var(--folio);
+    font-size: 14px;
+    letter-spacing: 1.65px;
+    color: var(--labelInk);
+    font-weight: 700;
+  }
+  html[data-theme='medieval'] nav .on,
+  html[data-theme='medieval'] #prefMenu button[aria-selected='true'] {
+    background: var(--selected);
+    color: var(--strong);
+    box-shadow: inset 3px 0 var(--accent);
+    border-radius: 3px;
+  }
+  html[data-theme='medieval'] :is(#prefMenu h2, #prefBar h2, dialog .line h2) {
+    font-family: var(--folio);
+    font-weight: 700;
+    color: var(--titleInk);
+  }
+  html[data-theme='medieval'] :is(#actions, dialog) {
+    border: 1px solid var(--edge);
+    border-radius: 7px;
+  }
+  html[data-theme='medieval'] #notice {
+    background: var(--hint);
+    color: var(--deskInk);
+    border: 1px solid var(--gilt);
+  }
+  html[data-theme='medieval'] #hint kbd {
+    color: var(--deskInk);
+  }
+  html[data-theme='medieval'] .noteTitle:focus-visible {
+    outline-color: var(--focus);
+  }
+  html[data-theme='medieval'] :is(header, footer, #fileBar) button:focus-visible {
+    outline-color: var(--deskInk);
+  }
+  html[data-theme='medieval'] input {
+    accent-color: var(--accent);
+  }
+  html[data-theme='medieval'] section {
+    position: relative;
+    container-type: size;
+    isolation: isolate;
+    background: transparent;
+    border: 0;
+    border-radius: clamp(6px, 1vw, 19px);
+    box-shadow:
+      0 2px 0 #402314,
+      0 4px 0 #1b0b06,
+      0 7px 9px #1008038a,
+      0 15px 28px #10080355;
+  }
+  /* Keep the side and bottom shadows without drawing a straight line across the spine. */
+  html[data-theme='medieval'] section:has(> article + article) {
+    clip-path: inset(0 -60px -60px);
+  }
+  html[data-theme='medieval'] section::before,
+  html[data-theme='medieval'] section::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    z-index: -1;
+    background-image: var(--pageShade), var(--bindingImage);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-blend-mode: var(--pageBlend);
+  }
+  html[data-theme='medieval'] section::after {
+    display: none;
+  }
+  html[data-theme='medieval'][data-mode='dark'] section:has(> article + article)::before,
+  .medieval[data-mode='dark'] .tinyBook {
+    mask: var(--bindingImage) center / 100% 100% no-repeat;
+  }
+  /* For a single leaf, overlap the two outer sides of the same binding.
+   The feathered join is on blank vellum, well outside the stitched gutter. */
+  html[data-theme='medieval'] section:is(:has(> article:only-child), .browsing section)::before,
+  html[data-theme='medieval'] section:is(:has(> article:only-child), .browsing section)::after {
+    display: block;
+    width: 57%;
+    background-size: 231% 100%;
+    background-position: left center;
+  }
+  html[data-theme='medieval'] section:is(:has(> article:only-child), .browsing section)::after {
+    left: auto;
+    right: 0;
+    background-position: right center;
+    mask-image: linear-gradient(90deg, transparent, #000 24%);
+  }
+  html[data-theme='medieval'] article {
+    background: none;
+    border: none;
+    margin-block: 0;
+    padding-block: 6.5cqh 6.4cqh;
+  }
+  html[data-theme='medieval'] article:first-child {
+    padding-left: 6.3%;
+    padding-right: 2.4%;
+  }
+  html[data-theme='medieval'] article + article {
+    padding-right: 6.3%;
+    padding-left: 2.4%;
+  }
+  html[data-theme='medieval'] article:only-child {
+    padding-inline: 8.4%;
+  }
+  html[data-theme='medieval'] article.empty {
+    color: var(--secondary);
+    font-family: var(--bookType);
+  }
+  [data-theme='medieval'] .paper {
+    --heading-2-size: clamp(19px, 2cqw, 22px);
+    font-family: var(--bookType);
+    font-size: clamp(14px, 1.08vw, 15px);
+    line-height: 1.5;
+    color: var(--ink);
+    padding: clamp(8px, 1.4cqh, 16px) clamp(12px, 1.5cqw, 26px) 8px;
+    scrollbar-color: var(--rule) transparent;
+    outline-offset: -2px;
+    overscroll-behavior: contain;
+  }
+  html[data-theme='medieval'] article:only-child .paper {
+    padding-inline: max(2cqw, calc(50% - 39ch));
+  }
+  html[data-theme='medieval'] .paper:focus-visible {
+    outline: 2px solid var(--focus);
+  }
+  html[data-theme='medieval'] .eyebrow {
+    font: 700 clamp(12px, 1.16cqw, 16px)/1.35 var(--folio);
+    color: var(--labelInk);
+    letter-spacing: 0.11em;
+    margin: 0 max(33px, 8%) clamp(8px, 1.8cqh, 19px) 0;
+  }
+  html[data-theme='medieval'] .paper h1,
+  html[data-theme='medieval'] .paper .source-h1 {
+    color: var(--titleInk);
+    font: 700 clamp(25px, 3cqw, 28px)/1.04 var(--folio);
+    letter-spacing: -0.025em;
+  }
+  html[data-theme='medieval'] .titleInitial {
+    display: inline-block;
+    min-width: 1.38em;
+    text-align: center;
+    vertical-align: -0.04em;
+    font:
+      400 1.45em/1.28 'UnifrakturMaguntia',
+      var(--folio);
+    color: var(--pin);
+    background: url('./initial-frame.svg?no-inline') center / 100% 100% no-repeat;
+    padding: 0.13em 0.22em 0.04em;
+    margin-right: 0.13em;
+    letter-spacing: 0;
+  }
+  html[data-theme='medieval'] .noteTitle:hover {
+    color: var(--titleInk);
+    text-decoration-color: var(--ornament);
+  }
+  html[data-theme='medieval'] .paper :is(h2, .source-h2, .outline button[data-level='2']) {
+    font: 700 var(--heading-2-size)/1.13 var(--folio);
+  }
+  html[data-theme='medieval'] .paper :is(h2, .source-h2) {
+    margin: 0.75em 0 0.3em;
+  }
+  html[data-theme='medieval'] .paper blockquote {
+    color: var(--secondary);
+    border-color: var(--quoteLine);
+    font-style: italic;
+  }
+  html[data-theme='medieval'] .tagChip {
+    background: #73430e12;
+    color: var(--labelInk);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  html[data-theme='medieval'] .tagChip:hover {
+    background: var(--hover);
+  }
+  html[data-theme='medieval'] :is(.noteProperties, .propertyText a) {
+    border-color: var(--rule);
+  }
+  html[data-theme='medieval'] .number {
+    color: var(--labelInk);
+    font: 700 17px/1.1 var(--folio);
+    padding: clamp(2px, 1.3cqh, 14px) 0 0.2cqh;
+  }
+  html[data-theme='medieval'] .number:before,
+  html[data-theme='medieval'] .number:after {
+    content: '';
+    display: inline-block;
+    width: 23px;
+    height: 1px;
+    background: var(--rule);
+    vertical-align: middle;
+    margin: 0 8px 4px;
+  }
+  html[data-theme='medieval'] .bookmark {
+    z-index: 2;
+    top: 0;
+    right: 10%;
+    width: clamp(19px, 2.55cqw, 33px);
+    height: clamp(42px, 10.6cqh, 86px);
+    color: #f2d799;
+    align-items: flex-end;
+    padding: 0 0 clamp(14px, 3cqh, 27px);
+  }
+  html[data-theme='medieval'][data-mode='light'] .bookmark[aria-pressed='false'] {
+    --stripe: #706f6c80;
+  }
+  html[data-theme='medieval'] .bookmark.yes {
+    background:
+      linear-gradient(90deg, #200b0780, transparent 10% 89%, #19070470),
+      linear-gradient(#1d090650, transparent 22%, #21070050), #931c17;
+    box-shadow:
+      inset 0 0 0 2px #32140944,
+      inset 0 0 0 3px #f4ce763b;
+  }
+  html[data-theme='medieval'] .bookmark:is(:hover, :focus-visible) {
+    height: clamp(45px, 11.5cqh, 98px);
+  }
+  html[data-theme='medieval'] .bookmark.yes:is(:hover, :focus-visible) {
+    background-color: #ba482e;
+  }
+  html[data-theme='medieval'][data-tab-focus] .bookmark.yes:focus-visible {
+    box-shadow: inset 0 0 0 3px #fff2c9;
+  }
+  html[data-theme='medieval'] article + article .bookmark {
+    right: 17%;
+  }
+  html[data-theme='medieval'] article:only-child .bookmark {
+    right: 14%;
+  }
+  html[data-theme='medieval'] .browsing section {
+    --corner: min(9cqw, 15cqh, 100px);
+    /* Measure both resolutions against the original 1536 × 1024 binding. */
+    --cornerHeight: calc(100% * 110 / 1024);
+    --cornerWidth: calc(100% * 110 / 1536);
+    --spineCrop: calc(100% * 850 / 1536);
+  }
+  html[data-theme='medieval'] .browsing section::before,
+  html[data-theme='medieval'] .browsing section::after {
+    z-index: -2;
+    background: none;
+    border-image: var(--bindingImage) var(--cornerHeight) var(--spineCrop) var(--cornerHeight)
+      var(--cornerWidth) fill / var(--corner) 0 var(--corner) var(--corner);
+  }
+  html[data-theme='medieval'] .browsing section::after {
+    border-image-slice: var(--cornerHeight) var(--cornerWidth) var(--cornerHeight) var(--spineCrop) fill;
+    border-image-width: var(--corner) var(--corner) var(--corner) 0;
+  }
+  html[data-theme='medieval'] .filePageShade {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      transparent calc(var(--corner) * 0.48),
+      #fff0c462 var(--corner) calc(100% - var(--corner)),
+      transparent calc(100% - var(--corner) * 0.48)
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent calc(var(--corner) * 0.8),
+      black var(--corner) calc(100% - var(--corner)),
+      transparent calc(100% - var(--corner) * 0.8)
+    );
+  }
+  html[data-theme='medieval'][data-mode='dark'] .filePageShade {
+    mask-image: none;
+    background: linear-gradient(
+      90deg,
+      #d0ac8a,
+      #3e3228 var(--corner) calc(100% - var(--corner)),
+      #d0ac8a
+    );
+    mix-blend-mode: multiply;
+  }
+  html[data-theme='medieval'] #fileBrowser {
+    margin: calc(var(--corner) * 0.68) var(--corner);
+    scrollbar-color: var(--rule) transparent;
+  }
+  html[data-theme='medieval'] #fileTable thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--soft) url('./parchment.webp') center / cover no-repeat;
+    background-blend-mode: multiply;
+  }
+  html[data-theme='medieval'] #fileTable th {
+    position: static;
+    background: none;
+    box-shadow:
+      inset 0 -1px var(--rule),
+      inset 0 1px var(--rule);
+  }
+  html[data-theme='medieval'] #fileTable td {
+    border-color: var(--rule);
+  }
+  @media (max-width: 680px), (max-height: 500px) {
+    html[data-theme='medieval'] #heading:before,
+    html[data-theme='medieval'] #heading:after {
+      display: none;
+    }
+    html[data-theme='medieval'] #heading {
+      font-size: 18px;
+    }
+    html[data-theme='medieval'] .paper h1,
+    html[data-theme='medieval'] .paper .source-h1 {
+      font-size: clamp(22px, 5cqw, 26px);
+    }
+    [data-theme='medieval'] .paper {
+      --heading-2-size: 19px;
+      font-size: 14px;
+      padding: 8px 9px 4px;
+    }
+    html[data-theme='medieval'] .bookmark {
+      height: clamp(28px, 9cqh, 45px);
+      width: 17px;
+      padding-bottom: 10px;
+    }
+    html[data-theme='medieval'] .number {
+      padding: 1px 0;
+      font-size: 14px;
+    }
+  }
+}
+
+html[data-theme='medieval'] #windowActions button:hover {
+  color: #fff4db;
+  background: #ad805a40;
+}
+html[data-theme='medieval'] :is(.readingTitle, .clipText) > h1,
+html[data-theme='medieval'] .paper .rendered hr,
+html[data-theme='medieval'] .reading .detailGroup,
+html[data-theme='medieval'] .detailGroup + .detailGroup {
+  position: relative;
+}
+html[data-theme='medieval'] :is(.readingTitle, .clipText) > h1::after,
+html[data-theme='medieval'] .paper .rendered hr::after,
+html[data-theme='medieval'] .reading .detailGroup::after,
+html[data-theme='medieval'] .detailGroup + .detailGroup::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  width: min(80px, 80%);
+  height: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: -8px;
+  background: var(--ornament);
+  mask: url('./divider.svg?no-inline') center / contain no-repeat;
+}
+html[data-theme='medieval'] :is(.readingTitle, .clipText) > h1::after {
+  top: auto;
+  bottom: -8px;
+}
+html[data-theme='medieval'] .paper .rendered hr::after {
+  top: calc(50% - 7.5px);
+}
+html[data-theme='medieval'] .detailLabel {
+  font: 700 16px/1.3 var(--folio);
+  letter-spacing: 0.075em;
+  color: var(--labelInk);
+}
+html[data-theme='medieval'] :is(.addTag, .addField) {
+  color: var(--labelInk);
+}
+html[data-theme='medieval'] .backlinks button {
+  font-family: var(--bookType);
+}
+[data-theme='medieval'] .sideSheet {
+  inset: 7.5% 12% 8% 7%;
+}
+@media (max-width: 920px), (max-height: 550px) {
+  html[data-theme='medieval'] .sideSheet {
+    inset: max(17px, 7%) 10% 7% 6%;
+  }
+}
+
+[data-theme='medieval'] .noteBody .cm-focused .cm-activeLine {
+  background: color-mix(in srgb, var(--selected) 65%, transparent);
+}
+[data-theme='medieval'] .noteBody {
+  --codeBackground: color-mix(in srgb, var(--soft) 60%, transparent);
+}
+[data-theme='medieval'] .noteBody .rendered pre code {
+  background: transparent;
+}

@@ -1398,11 +1398,12 @@ test('the library selector shows focus on its outer border only', async ({ page 
   }
 })
 
-async function selectTheme(page: Page, theme: string, mode = 'Light') {
+async function selectTheme(page: Page, theme: string, mode = 'Light', palette?: string) {
   await pressShortcut(page, 'settings')
   await page.getByRole('tab', { name: 'Themes' }).click()
   await page.getByRole('radio', { name: theme }).check()
   await page.getByRole('radio', { name: mode }).check()
+  if (palette) await page.getByRole('combobox', { name: 'Color palette' }).selectOption(palette)
   await page.keyboard.press('Escape')
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase())
   await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase())
@@ -1791,7 +1792,18 @@ test('PDF export paints inline images at the requested width', async ({ page }) 
     )
   })
   await page.reload()
+  await selectTheme(page, 'Modern', 'Dark', 'gray')
   await replaceNoteBody(page, ['Before ![[Attachments/Square.svg|80]] after'])
+  const image = page.locator('.paper img')
+  await expect(image).toBeVisible()
+  expect(
+    await image.evaluate((element) => {
+      for (let parent: Element | null = element; parent; parent = parent.parentElement) {
+        if (getComputedStyle(parent).filter !== 'none') return false
+      }
+      return true
+    }),
+  ).toBe(true)
   await page.keyboard.press('ControlOrMeta+p')
   await page.getByRole('button', { name: 'Export to PDF', exact: true }).click()
   const pdf = await readExportedPdf(page)
@@ -2652,11 +2664,14 @@ test.describe('4K display at 200% scaling', () => {
       const texture = await element.evaluate(
         async (target, { file, pseudo }) => {
           const image = new Image()
-          image.src = '/' + file
+          const background = getComputedStyle(target, pseudo).backgroundImage
+          image.src = Array.from(background.matchAll(/url\("([^"]+)"\)/g), (match) => match[1]).find(
+            (url) => url.endsWith('/' + file),
+          )!
           await image.decode()
           const bounds = target.getBoundingClientRect()
           return {
-            background: getComputedStyle(target, pseudo).backgroundImage,
+            background,
             width: image.naturalWidth,
             height: image.naturalHeight,
             physicalWidth: Math.ceil(bounds.width * devicePixelRatio),
@@ -2958,6 +2973,137 @@ test('Medieval light mode brightens only the parchment between the leather edges
     expect(parchment.equals(await strip(0.5))).toBe(false)
     await page.evaluate(() => document.documentElement.style.removeProperty('--pageShade'))
   }
+})
+
+test('Modern palettes recolor the desk and preview without changing layout or syntax', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['~~~js', 'const total = 42', '~~~'])
+  await expect(page.locator('.paper .codeKeyword')).toHaveText('const')
+  await page.locator('.bookmark').click()
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Themes' }).click()
+  const picker = page.getByRole('combobox', { name: 'Color palette' })
+  await expect(picker).toHaveValue('green')
+  const names = ['Green', 'Red', 'Blue', 'Yellow', 'Purple', 'Brown', 'Gray']
+  await expect(picker.locator('option')).toHaveText(names)
+  const appearance = await page.locator('.modePair').boundingBox()
+  expect((await picker.boundingBox())!.x).toBeGreaterThan(appearance!.x + appearance!.width)
+  for (const mode of ['Light', 'Dark']) {
+    await page.getByRole('radio', { name: mode }).check()
+    const samples = []
+    for (const name of names) {
+      await picker.selectOption(name.toLowerCase())
+      const sample = await page.evaluate(() => {
+        const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
+        const note = style('.paper')
+        const colors: Record<string, string> = {
+          desk: style('body').backgroundColor,
+          paper: style('main > section').backgroundColor,
+          text: note.color,
+          border: style('aside').borderRightColor,
+          button: style('.modePair input:checked + span').backgroundColor,
+          bookmark: style('.bookmark.yes').backgroundColor,
+          preview: style('.swatch.modern').backgroundColor,
+          error: style('body').getPropertyValue('--danger'),
+          warning: style('body').getPropertyValue('--warnBg'),
+        }
+        const context = document.createElement('canvas').getContext('2d')!
+        const grayscale = Object.values(colors).every((color) => {
+          context.fillStyle = color
+          context.fillRect(0, 0, 1, 1)
+          const [red, green, blue] = context.getImageData(0, 0, 1, 1).data
+          return red === green && green === blue
+        })
+        return {
+          colors,
+          grayscale,
+          layout: [note.font, note.margin, note.padding, note.width, note.height],
+          keyword: style('.paper .codeKeyword').color,
+          medieval: style('.swatch.medieval').backgroundImage,
+        }
+      })
+      expect(sample.grayscale).toBe(name === 'Gray')
+      expect(sample.keyword).toBe(mode === 'Light' ? 'rgb(99, 58, 154)' : 'rgb(222, 185, 255)')
+      if (name === 'Green')
+        await expect(page.locator('.bookmark.yes')).toHaveCSS(
+          'background-color',
+          mode === 'Light' ? 'rgb(172, 119, 72)' : 'rgb(183, 121, 65)',
+        )
+      samples.push(sample)
+      if (name === 'Blue') await page.screenshot({ path: 'test-results/palette-' + mode + '.png' })
+    }
+    expect(samples[0].colors.desk).toBe(mode === 'Light' ? 'rgb(238, 237, 230)' : 'rgb(21, 29, 27)')
+    for (const sample of samples) {
+      expect(sample.layout).toEqual(samples[0].layout)
+      expect(sample.medieval).toEqual(samples[0].medieval)
+    }
+    for (const key of Object.keys(samples[0].colors)) {
+      expect(new Set(samples.map((sample) => sample.colors[key])).size, key).toBe(names.length)
+    }
+  }
+})
+
+test('Modern remembers each library’s palette through Medieval and restart', async ({ page }) => {
+  const html = page.locator('html')
+  const picker = page.getByRole('combobox', { name: 'Color palette' })
+  const preview = page.locator('.swatch.modern')
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'Themes' }).click()
+  await picker.selectOption('gray')
+  await expect(html).toHaveAttribute('data-palette', 'gray')
+  const library = page.getByRole('dialog').getByRole('combobox', { name: 'Library' })
+  await library.selectOption('/Other')
+  await expect(picker).toHaveValue('green')
+  await picker.selectOption('blue')
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  const blue = await preview.evaluate((element) => getComputedStyle(element).backgroundColor)
+  await expect(html).toHaveAttribute('data-palette', 'gray')
+  await expect(html).toHaveAttribute('data-mode', 'light')
+  await library.selectOption('/Notes')
+  await expect(picker).toHaveValue('gray')
+  await page.getByRole('radio', { name: 'Medieval' }).check()
+  await expect(picker).toHaveCount(0)
+  await expect(html).not.toHaveAttribute('data-palette')
+  await page.keyboard.press('Escape')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(html).toHaveAttribute('data-palette', 'blue')
+  await expect(page.locator('body')).toHaveCSS('background-color', blue)
+  await pressShortcut(page, 'nextLibrary')
+  await expect(html).toHaveAttribute('data-theme', 'medieval')
+  await page.reload()
+  await expect(html).toHaveAttribute('data-theme', 'medieval')
+  await selectTheme(page, 'Modern')
+  await expect(html).toHaveAttribute('data-palette', 'gray')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(html).toHaveAttribute('data-palette', 'blue')
+  await expect(html).toHaveAttribute('data-mode', 'dark')
+})
+
+test('the German palette dropdown fits a narrow window and supports keyboard selection', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await pressShortcut(page, 'settings')
+  await page.getByLabel('Language').selectOption('de')
+  await page.getByRole('tab', { name: 'Designs' }).click()
+  const picker = page.getByRole('combobox', { name: 'Farbpalette' })
+  await expect(picker.locator('option')).toHaveText([
+    'Grün',
+    'Rot',
+    'Blau',
+    'Gelb',
+    'Violett',
+    'Braun',
+    'Grau',
+  ])
+  await picker.click()
+  await expect(page.getByRole('listbox', { name: 'Farbpalette' })).toBeInViewport({ ratio: 1 })
+  await picker.press('End')
+  await picker.press('Enter')
+  await expect(picker).toHaveValue('gray')
+  await expect(picker).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: 'test-results/palette-narrow.png' })
 })
 
 test('settings, theme and language', async ({ page }) => {
@@ -6581,14 +6727,16 @@ test('syntax coloring keeps code layout and caret positions in every theme', asy
   const lines = ['SELECT COUNT(*) FROM MyTable;', "WHERE label = 'ABC' AND id = 42; -- filter"]
   await replaceNoteBody(page, ['## Header', '', '```sql', ...lines, '```', '', '```', ...lines, '```'])
   const blocks = page.locator('.cm-content pre')
-  const colors = new Set<string>()
   for (const theme of ['Modern', 'Medieval']) {
     for (const mode of ['Light', 'Dark']) {
       await selectTheme(page, theme, mode)
       await page.evaluate(() => document.fonts.ready)
       const keyword = blocks.first().locator('.codeKeyword').first()
       await expect(keyword).toHaveText('SELECT')
-      colors.add(await keyword.evaluate((token) => getComputedStyle(token).color))
+      await expect(keyword).toHaveCSS(
+        'color',
+        mode === 'Light' ? 'rgb(99, 58, 154)' : 'rgb(222, 185, 255)',
+      )
       const sizes = await blocks.evaluateAll((blocks) =>
         blocks.map((block) => {
           const style = getComputedStyle(block)
@@ -6616,7 +6764,6 @@ test('syntax coloring keeps code layout and caret positions in every theme', asy
       await page.keyboard.press('Escape')
     }
   }
-  expect(colors.size).toBe(4)
 })
 
 test('Medieval code blocks let the page show through in both modes', async ({ page }) => {

@@ -278,7 +278,11 @@ export async function preparePdf(
           height: bottom - top,
           scale: 1.5,
           backgroundColor: '#fff',
-          onclone: (_, clone) => clone.classList.add('printArtwork'),
+          onclone: (document, clone) => {
+            // html2canvas also parses the body background and cannot read OKLCH colors.
+            document.body.style.backgroundColor = '#fff'
+            clone.classList.add('printArtwork')
+          },
         })
         await allowCancellation(signal)
         pdf.addImage(page, 'PNG', margin, margin, width, bottom - top)

@@ -1,0 +1,199 @@
+@import './green.css';
+
+/* A swatch can preview another library, so it needs its own hue and chroma
+   even on a Gray desk. */
+[data-palette='red'] {
+  --hue: 38;
+  --warningHue: 44;
+  --bookmarkHue: 33;
+}
+[data-palette='blue'] {
+  --hue: 253;
+  --warningHue: 8;
+  --bookmarkHue: 237;
+}
+[data-palette='yellow'] {
+  --hue: 88;
+  --warningHue: 47;
+  --bookmarkHue: 87;
+}
+[data-palette='purple'] {
+  --hue: 306;
+  --warningHue: 355;
+  --bookmarkHue: 320;
+}
+[data-palette='brown'] {
+  --hue: 68;
+  --warningHue: 36;
+  --bookmarkHue: 61;
+}
+[data-palette='gray'] {
+  --hue: 0;
+  --warningHue: 0;
+  --bookmarkHue: 0;
+  --chroma: 0;
+}
+.swatch.modern:not([data-palette='gray']) {
+  --chroma: initial;
+}
+
+:is(html[data-theme='modern'], .swatch.modern):not([data-palette='green']) {
+  --hintInk: #fff;
+  --hintKey: #eee;
+  --homeInk: #fff;
+  --notice: var(--primary);
+  --focusHalo: color-mix(in srgb, var(--focus) 13%, transparent);
+  --backdrop: #2222;
+  --sidebarBackdrop: #2223;
+  --fileBackdrop: #2226;
+  --darkBackdrop: #03030380;
+  --faintShadow: #0001;
+  --softShadow: #0002;
+  --mediumShadow: #0003;
+  --heavyShadow: #0004;
+  --sheetShade: linear-gradient(112deg, #fff3, transparent 44%, #0001);
+  --sheetBorder: #0002;
+  --sheetRim: #fff2;
+  --clipShadow: #0005;
+  --clipWire: #8c8c8c;
+  --desk: oklch(94.4% var(--chroma, 0.012) var(--hue));
+  --rail: oklch(92.4% var(--chroma, 0.018) var(--hue));
+  --paper: oklch(99.3% var(--chroma, 0.007) var(--hue));
+  --panel: oklch(99.4% var(--chroma, 0.006) var(--hue));
+  --well: #fff;
+  --sheet: oklch(99% var(--chroma, 0.01) var(--hue));
+  --soft: oklch(95.5% var(--chroma, 0.012) var(--hue));
+  --hover: oklch(90.5% var(--chroma, 0.023) var(--hue));
+  --selected: oklch(88% var(--chroma, 0.031) var(--hue));
+  --line: oklch(88.5% var(--chroma, 0.015) var(--hue));
+  --edge: oklch(82% var(--chroma, 0.022) var(--hue));
+  --ink: oklch(34% var(--chroma, 0.017) var(--hue));
+  --strong: oklch(36% var(--chroma, 0.047) var(--hue));
+  --secondary: oklch(49% var(--chroma, 0.026) var(--hue));
+  --subtle: oklch(52% var(--chroma, 0.02) var(--hue));
+  --accent: oklch(43% var(--chroma, 0.071) var(--hue));
+  --link: oklch(44% var(--chroma, 0.081) var(--hue));
+  --focus: oklch(50% var(--chroma, 0.072) var(--hue));
+  --primary: oklch(43% var(--chroma, 0.068) var(--hue));
+  --onPrimary: #fff;
+  --accentHover: oklch(36% var(--chroma, 0.06) var(--hue));
+  --danger: oklch(45% var(--chroma, 0.14) var(--warningHue));
+  --warnBg: oklch(93% var(--chroma, 0.028) var(--warningHue));
+  --imageIcon: oklch(52% var(--chroma, 0.085) var(--hue));
+  --pin: oklch(51% var(--chroma, 0.095) var(--bookmarkHue));
+  --quoteLine: oklch(78% var(--chroma, 0.037) var(--hue));
+  --hint: oklch(34% var(--chroma, 0.034) var(--hue));
+  --fold: oklch(40% var(--chroma, 0.045) var(--hue) / 8%);
+  --stamp: oklch(60% var(--chroma, 0.115) var(--bookmarkHue));
+  --home: oklch(49% var(--chroma, 0.1) var(--bookmarkHue));
+  --destructive: oklch(44% var(--chroma, 0.135) var(--warningHue));
+  --highlight: oklch(93% var(--chroma, 0.087) var(--bookmarkHue));
+  --highlightInk: oklch(33% var(--chroma, 0.05) var(--bookmarkHue));
+  --pageEdge: oklch(84% var(--chroma, 0.018) var(--hue));
+  --pageLayer: oklch(98% var(--chroma, 0.009) var(--hue));
+}
+
+:is(html[data-theme='modern'], .swatch.modern)[data-mode='dark']:not([data-palette='green']) {
+  --desk: oklch(22% var(--chroma, 0.014) var(--hue));
+  --rail: oklch(27% var(--chroma, 0.02) var(--hue));
+  --paper: oklch(31% var(--chroma, 0.017) var(--hue));
+  --panel: oklch(29.5% var(--chroma, 0.017) var(--hue));
+  --well: oklch(25% var(--chroma, 0.018) var(--hue));
+  --soft: oklch(34.5% var(--chroma, 0.023) var(--hue));
+  --hover: oklch(39% var(--chroma, 0.032) var(--hue));
+  --selected: oklch(43.5% var(--chroma, 0.042) var(--hue));
+  --line: oklch(44% var(--chroma, 0.02) var(--hue));
+  --edge: oklch(55% var(--chroma, 0.03) var(--hue));
+  --ink: oklch(94% var(--chroma, 0.012) var(--hue));
+  --strong: oklch(97% var(--chroma, 0.013) var(--hue));
+  --secondary: oklch(84% var(--chroma, 0.02) var(--hue));
+  --subtle: oklch(81% var(--chroma, 0.022) var(--hue));
+  --accent: oklch(86% var(--chroma, 0.072) var(--hue));
+  --link: oklch(86% var(--chroma, 0.08) var(--hue));
+  --focus: oklch(88% var(--chroma, 0.074) var(--hue));
+  --primary: oklch(46% var(--chroma, 0.072) var(--hue));
+  --accentHover: oklch(53% var(--chroma, 0.076) var(--hue));
+  --danger: oklch(84% var(--chroma, 0.103) var(--warningHue));
+  --warnBg: oklch(38% var(--chroma, 0.051) var(--warningHue));
+  --imageIcon: oklch(84% var(--chroma, 0.07) var(--hue));
+  --pin: oklch(79.8% var(--chroma, 0.106) var(--bookmarkHue));
+  --quoteLine: oklch(66% var(--chroma, 0.04) var(--hue));
+  --hint: oklch(20% var(--chroma, 0.018) var(--hue));
+  --fold: #0003;
+  --stamp: oklch(63% var(--chroma, 0.113) var(--bookmarkHue));
+  --pageEdge: oklch(22% var(--chroma, 0.018) var(--hue));
+  --pageLayer: oklch(36% var(--chroma, 0.023) var(--hue));
+}
+
+/* Brighter gold separates Yellow from Brown without shifting toward green. */
+:is(html[data-theme='modern'], .swatch.modern)[data-palette='yellow'][data-mode='light'] {
+  --desk: oklch(95.5% 0.025 var(--hue));
+  --rail: oklch(93.5% 0.035 var(--hue));
+  --paper: oklch(99.5% 0.013 var(--hue));
+  --panel: oklch(99.5% 0.01 var(--hue));
+  --soft: oklch(96% 0.024 var(--hue));
+  --hover: oklch(92% 0.042 var(--hue));
+  --selected: oklch(90% 0.064 var(--hue));
+  --accent: oklch(49% 0.098 var(--hue));
+  --link: oklch(48% 0.096 var(--hue));
+  --primary: oklch(49% 0.098 var(--hue));
+  --accentHover: oklch(42% 0.084 var(--hue));
+  --stamp: oklch(69% 0.14 var(--bookmarkHue));
+}
+:is(html[data-theme='modern'], .swatch.modern)[data-palette='yellow'][data-mode='dark'] {
+  --desk: oklch(23% 0.019 var(--hue));
+  --rail: oklch(28% 0.027 var(--hue));
+  --paper: oklch(32% 0.023 var(--hue));
+  --panel: oklch(30.5% 0.022 var(--hue));
+  --soft: oklch(35.5% 0.03 var(--hue));
+  --hover: oklch(40% 0.045 var(--hue));
+  --selected: oklch(45% 0.062 var(--hue));
+  --accent: oklch(89% 0.115 var(--hue));
+  --link: oklch(89% 0.12 var(--hue));
+  --primary: oklch(51% 0.103 var(--hue));
+  --accentHover: oklch(54.5% 0.11 var(--hue));
+  --stamp: oklch(72% 0.145 var(--bookmarkHue));
+}
+
+html[data-theme='modern'] section {
+  box-shadow:
+    0 3px var(--pageLayer),
+    0 4px var(--pageEdge),
+    0 7px var(--pageLayer),
+    0 8px var(--pageEdge),
+    0 12px 22px var(--bookShadow, #0001);
+}
+html[data-theme='modern'][data-mode='dark'] section {
+  box-shadow:
+    0 3px var(--pageLayer),
+    0 4px var(--pageEdge),
+    0 7px var(--bottomLayer, var(--pageLayer)),
+    0 8px var(--bottomEdge, var(--pageEdge)),
+    0 14px 26px #0004;
+}
+
+.swatch.modern {
+  background: var(--desk);
+  color: var(--strong);
+}
+.modern .tinyBook {
+  border: 1px solid var(--pageEdge);
+  background: linear-gradient(90deg, var(--paper) 46%, var(--line) 50%, var(--paper) 54%);
+  box-shadow:
+    0 2px var(--pageLayer),
+    0 3px var(--previewEdge, var(--pageEdge)),
+    0 5px 9px var(--previewShadow, #0002);
+}
+.modern .tinyBook:after {
+  background: var(--stamp);
+}
+.modern[data-mode='dark'] .tinyBook {
+  box-shadow:
+    0 2px var(--pageLayer),
+    0 4px var(--previewEdge, var(--pageEdge)),
+    0 8px 10px #0006;
+}
+html[data-theme='modern']:not([data-palette='green']) ::selection {
+  color: var(--onPrimary);
+  background: var(--primary);
+}

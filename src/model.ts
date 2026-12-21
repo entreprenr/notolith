@@ -11,10 +11,13 @@ export type Snapshot = {
 }
 export const providers = ['Codex', 'Mistral', 'Claude', 'Ollama'] as const
 export type Provider = (typeof providers)[number]
+export const palettes = ['green', 'red', 'blue', 'yellow', 'purple', 'brown', 'gray'] as const
+export type ColorPalette = (typeof palettes)[number]
 
 export type Preferences = {
   theme: string
   mode: string
+  palette: ColorPalette
   links: { name: string; url: string }[]
   properties: string[]
   recent: string[]
@@ -46,6 +49,7 @@ export function defaults(): Preferences {
   return {
     theme: 'modern',
     mode: 'light',
+    palette: 'green',
     links: [],
     properties: ['Author', 'Source'],
     recent: [],

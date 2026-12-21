@@ -14,6 +14,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('keeps saved palettes and falls back to green for older or invalid library preferences', async () => {
+  const preferences = {
+    '/Old': { mode: 'dark' },
+    '/Unknown': { palette: 'pink' },
+    '/Invalid': { palette: null },
+    '/Other': { theme: 'medieval', palette: 'purple' },
+  }
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ value: { ...settings.value, preferences }, revision: '1' })
+    .mockResolvedValueOnce({ value: {}, revision: '1' })
+  await loadSettings()
+  expect(settings.value.preferences).toMatchObject({
+    '/Old': { mode: 'dark', palette: 'green' },
+    '/Unknown': { palette: 'green' },
+    '/Invalid': { palette: 'green' },
+    '/Other': { theme: 'medieval', palette: 'purple' },
+  })
+})
+
 it('fills missing PDF options while keeping saved choices', async () => {
   const value = { ...settings.value, general: { pdf: { title: false, tableOfContents: true } } }
   vi.mocked(invoke)
