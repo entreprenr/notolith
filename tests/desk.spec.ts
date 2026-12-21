@@ -7392,6 +7392,13 @@ test('AI proofreading opens AI integration from the menu and shortcut when setup
   await page.keyboard.press('Alt+Shift+s')
   await expect(integration).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(sessionStorage.getItem('settings')!).value.preferences['/Notes']?.ai,
+      ),
+    )
+    .toBe(true)
   await enableProofreading(page, '[]')
   await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('.noteTitle')).toHaveText('Private')
