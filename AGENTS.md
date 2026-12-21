@@ -23,6 +23,7 @@ Verify each fix by rerunning the affected tests.
 - Skills are located in `.agents/skills/`.
 - Always update them if they become outdated. 
 - Don't just add more instructions, also remove outdated, unnecessary or too obvious instructions.
+- Create new skills, if they make future development easier.
 
 ## Feature development
 
