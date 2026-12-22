@@ -58,15 +58,16 @@ Register **Notes** and **Other** separately with **Settings → Libraries → Ad
 
 ## Automated checks
 
-Stop any dev server on port 1420 before Playwright. The test runner starts its own Vite server with `--mode testdesk` and will not reuse a running server. Install Chromium once per Playwright version or set `CHROME_PATH` to a compatible existing Chrome executable and skip the install line.
+Stop any dev server on port 1420. Playwright starts Vite with `--mode testdesk`. On Linux, **Verify** or [`./scripts/verify.sh`](../scripts/verify.sh) installs locked dependencies, runs the frontend, browser and Rust tests and builds the debug desktop app. It uses `CHROME_PATH`, an installed `google-chrome`, or Playwright Chromium in that order.
+
+To run the checks individually, install Chromium once per Playwright version or set `CHROME_PATH` to an existing Chrome executable and skip the install line.
 
 ```sh
 pnpm test
 pnpm exec playwright install chromium
 pnpm e2e
-pnpm build
 cargo test --locked --manifest-path src-tauri/Cargo.toml
-pnpm tauri build --debug --no-bundle
+pnpm tauri build --debug --no-bundle -- --locked
 ```
 
 | Check | What it exercises |
@@ -75,7 +76,7 @@ pnpm tauri build --debug --no-bundle
 | `pnpm e2e` | Playwright drives Chromium with a simulated Tauri IPC bridge, two default in-memory libraries, sample attachments and mock assistant responses. Session storage simulates native JSON files across reloads. |
 | `pnpm build` | TypeScript checks source, tests and root configuration with strict and unused-symbol checks. Vite then builds `dist/`. |
 | `cargo test --locked …` | Native tests with temporary directories, including file operations, indexing, settings, client installation and download errors, loopback provider APIs and MCP. Linux also covers profile and launcher handling. Unix MCP fixtures need Python 3. |
-| `pnpm tauri build --debug --no-bundle` | Compiles an unbundled desktop executable under `src-tauri/target/debug/` with built frontend assets |
+| `pnpm tauri build --debug --no-bundle` | Runs `pnpm build` and compiles an unbundled desktop executable under `src-tauri/target/debug/`. The local script reuses unchanged frontend assets. |
 
 Run a narrower set while iterating. The following examples use test name or file filters.
 
@@ -106,7 +107,7 @@ Start the app with a saved off-center window and repeat with it maximized. Verif
 
 ### Test assistant integrations
 
-For the optional native client tests, fetch the matching verified archives once. The second command runs with those local archives and disposable profiles. The final command separately exercises live HTTPS downloads into a temporary cache.
+For the optional native client tests, fetch the matching archives. The first command checks cached files against the pinned digests before reusing them. The second runs with those archives and disposable profiles. The final command separately exercises live HTTPS downloads into a temporary cache.
 
 ```sh
 node scripts/client-assets.mjs src-tauri/target/client-assets native
@@ -188,7 +189,7 @@ The first run adds the selected Rust targets and installs locked dependencies wi
 
 Windows uses a per-user NSIS installer. Close the app, run a newer installer from the same account and follow the upgrade prompts. The installer detects the installed version and reuses its folder. Keep the product name, publisher, identifier and [install mode](../src-tauri/tauri.windows.conf.json) stable across versions. Test a real upgrade on Windows with a disposable library, including a custom install path, settings and shortcut checks.
 
-Local Windows installers are unsigned. The macOS apps are ad-hoc signed and lack notarization. Use the [native release workflow](#versioning-and-releases) for distribution with signed updates. On Linux, `7z t` and `7z l -slt` can check the archives and list their contents. Before publishing, test installation and launch on each target system.
+Windows installers are unsigned. Each ad-hoc signed Mac app goes into both the DMG and an adjacent `.app.tar.gz` updater archive. These builds lack notarization. Before distributing a new toolchain or switching builders, check launch and upgrade on each target system, including Linux compatibility with the build host's system libraries.
 
 ### Linux AppImage workflow
 
@@ -216,14 +217,23 @@ A newer version refreshes the entry. Launching the same version from a different
 
 ## Versioning and releases
 
-Edit only `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml). Build once without `--locked` to refresh [Cargo.lock](../src-tauri/Cargo.lock) and commit both changes. Use a stable three-component version such as `1.0.3`. All build configurations retain the patch number and architecture.
+Set `[package].version` in [Cargo.toml](../src-tauri/Cargo.toml) to a stable three-part version, refresh [Cargo.lock](../src-tauri/Cargo.lock) with `cargo check --manifest-path src-tauri/Cargo.toml` and update the [release notes](release-notes.md). Commit and push to main. Both publishing commands require authenticated Git and GitHub CLI, Python 3.11+, a clean checkout matching GitHub main and an unused version. Both publish as **latest**.
 
-The [Desktop workflow](../.github/workflows/desktop.yml) verifies pull requests, main and master pushes, manual branch runs and version tags on Ubuntu, Windows and macOS. Keep checkout v7 for SHA-256 repositories.
+| Action | Command | Effect |
+| --- | --- | --- |
+| Rehearse | `./scripts/release.sh --dry-run` | Run local checks, build six packages and inspect them. Leaves tags and releases untouched. |
+| **Release all** (default) | `./scripts/release.sh` | Run the local checks and builds on x64 Linux, upload a draft, wait for Ubuntu signing and publish. |
+| **Release via GitHub** | `./scripts/release.sh github` | Push a version tag, use GitHub's native verification and four builders, wait for signing and publish. |
 
-1. Commit and push to main. Check **Actions → Desktop**. Use IntelliJ **Release all** or `scripts/release.sh` with authenticated Git and GitHub CLI. It requires a clean checkout matching GitHub main, rejects existing drafts, releases and remote tags, and pushes the matching `vX.Y.Z` tag.
-2. A tag triggers native client tests using verified downloads from the providers and four parallel package builds. Client archives stay on the test runners. The Windows installer is unsigned. macOS packages are ad-hoc signed without notarization. See [installation warnings](../README.md#install).
-3. After verification and packaging succeed, the tag-only `release` environment signs the AppImage, NSIS installer and both Mac app archives using `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep an offline backup. The matching public key in tauri.conf.json must remain compatible with installed versions.
-4. The workflow verifies each signature and signed version, writes latest.json and creates a draft with [release notes](release-notes.md). **Release all** waits for success and publishes that draft as latest. Pushing just the tag leaves the release in draft for manual review. On interruption, inspect the tag, workflow and draft before resuming manually. Never replace a published version.
+**Local builds.** Install the [cross-build tools](#cross-build-from-linux), 7-Zip (`7z` or `7zz`) and rootless Podman. The script runs **Verify** plus the pinned Linux client tests. It checks installer integrity, Windows and Linux payloads, Mac versions and architectures, and matches each updater executable to its DMG. Use native checks for platform-sensitive changes. Linux cross-builds cannot test the Windows or Mac applications on their target systems.
+
+Release builds use the same output paths as **Build all**. The release AppImage uses [Ubuntu 24.04](../scripts/appimage-tools/Containerfile) in a local container to preserve the published glibc baseline on newer hosts. The first run downloads the image and dependencies and compiles Rust from scratch. Later runs reuse the Podman image and `$XDG_CACHE_HOME/notolith-builds/<checkout>/ubuntu-24.04/`. To refresh the base and system packages run `podman build --pull=always --no-cache -t localhost/notolith-appimage:24.04 scripts/appimage-tools`. Development AppImages still use host libraries.
+
+The script pushes an annotated `vX.Y.Z` tag containing a digest of the six packages, then uploads only those files to the draft. GitHub waits up to ten minutes for upload and verifies both the draft checksums and the downloaded bytes before signing. Keep the same commit on main until the tag passes planning.
+
+**Native checks.** [Desktop](../.github/workflows/desktop.yml) checks ordinary main and master pushes on Ubuntu. New pushes supersede older branch and pull request runs. Pull requests and **Actions → Desktop → Run workflow** on a branch cover Ubuntu, Windows and macOS. Manual runs include pinned client tests. A plain version tag uses native builds and runs full verification unless a manual run already passed on main for that exact commit. Pushing a tag directly leaves the result in draft.
+
+**Signing and recovery.** Both paths use the tag-only `release` environment's `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep an offline backup and the matching public key in tauri.conf.json. The job verifies all four version-bound signatures, writes `latest.json` and compares all 11 upload checksums. The script retries hosted runner allocation failures once. Other failures stop publication. Inspect the tag, run and draft before resuming. If a local upload stopped, upload the missing original files from the bundle folders and rerun the failed job. Only publish the matching draft after verification. Never replace a published release.
 
 Check the public latest.json and downloads after publication. Test upgrades with disposable libraries, including disabled checks, invalid signatures, deferred installation, unsaved edits and restart.
 

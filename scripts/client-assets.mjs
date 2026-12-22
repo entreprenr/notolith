@@ -1,16 +1,32 @@
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import clients from '../src-tauri/clients.json' with { type: 'json' }
 
+async function cached(filename, algorithm, digest) {
+  const hash = createHash(algorithm)
+  try {
+    for await (const chunk of createReadStream(filename)) hash.update(chunk)
+    return hash.digest('hex') === digest
+  } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
+}
+
 async function download(url, digest, filename) {
+  const algorithm = digest.length === 128 ? 'sha512' : 'sha256'
+  if (await cached(filename, algorithm, digest)) {
+    console.log('Verified cached', filename)
+    return
+  }
   const temporary = filename + '.partial'
   console.log('Verifying', url)
   const response = await fetch(url, { signal: AbortSignal.timeout(900_000) })
   if (!response.ok) throw Error('HTTP ' + response.status)
-  const hash = createHash(digest.length === 128 ? 'sha512' : 'sha256')
+  const hash = createHash(algorithm)
   try {
     await pipeline(
       response.body,

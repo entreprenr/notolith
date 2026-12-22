@@ -102,8 +102,17 @@ struct Target {
     disk_preview: Option<String>,
 }
 
+struct LockedCopy(fs::File);
+
+impl Drop for LockedCopy {
+    fn drop(&mut self) {
+        // Closing the file alone leaves the lock held by a concurrently forked child.
+        let _ = self.0.unlock();
+    }
+}
+
 struct Review {
-    lock: fs::File,
+    _lock: LockedCopy,
     copy: PathBuf,
     original: String,
     disk: Option<Vec<u8>>,
@@ -159,17 +168,18 @@ impl Review {
         if !copy.symlink_metadata()?.is_file() {
             return Ok(None);
         }
-        let mut file = fs::File::open(&copy)?;
+        let file = fs::File::open(&copy)?;
         match file.try_lock() {
             Ok(()) => {}
             Err(fs::TryLockError::WouldBlock) => return Ok(None),
             Err(error) => return Err(error.into()),
         }
+        let mut lock = LockedCopy(file);
         let Ok((record, disk)) = read_target(&copy, roots) else {
             return Ok(None);
         };
         let mut original = String::new();
-        file.read_to_string(&mut original)?;
+        lock.0.read_to_string(&mut original)?;
         if digest(original.as_bytes()) != record.before {
             return Ok(None);
         }
@@ -192,7 +202,7 @@ impl Review {
                 .map(|bytes| preview(&String::from_utf8_lossy(bytes))),
         };
         Ok(Some(Self {
-            lock: file,
+            _lock: lock,
             copy,
             original,
             disk,
@@ -224,10 +234,7 @@ pub fn pending(directory: &Path, roots: &[String]) -> io::Result<Vec<Interrupted
             continue;
         };
         match Review::open(directory, name, roots) {
-            Ok(Some(review)) => {
-                review.lock.unlock()?;
-                items.push(review.item);
-            }
+            Ok(Some(review)) => items.push(review.item),
             Ok(None) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
@@ -359,6 +366,21 @@ mod tests {
             fs::read(fixture.recovery.join(permanent)).unwrap(),
             b"conflict"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn review_unlocks_even_when_a_child_inherits_the_file_descriptor() {
+        let fixture = Fixture::new();
+        fixture.interrupted();
+        let item = fixture.list().pop().unwrap();
+        let review = Review::open(&fixture.recovery, &item.name, &fixture.roots)
+            .unwrap()
+            .unwrap();
+        let _inherited = review._lock.0.try_clone().unwrap();
+        assert!(fixture.list().is_empty());
+        drop(review);
+        assert_eq!(fixture.list(), [item]);
     }
 
     #[test]

@@ -9,17 +9,41 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: desktop-${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
+
 jobs:
+  plan:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      digest: ${{ steps.release.outputs.digest }}
+      verified: ${{ steps.release.outputs.verified }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-plan.sh
+
   verify:
+    needs: plan
+    if: >-
+      !cancelled() && (needs.plan.result == 'skipped' ||
+      (needs.plan.result == 'success' && !needs.plan.outputs.digest && needs.plan.outputs.verified != 'true'))
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'push' && github.ref_type == 'branch' && '["ubuntu-24.04"]' || '["ubuntu-24.04","windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -35,17 +59,17 @@ jobs:
       - run: pnpm test
       - run: pnpm exec playwright install chromium
       - run: pnpm e2e
-      - run: pnpm build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: pnpm tauri build --debug --no-bundle
-      - name: Exercise the pinned clients before releasing
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Exercise the pinned clients
+        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
         run: |
           node scripts/client-assets.mjs src-tauri/target/client-assets native
           cargo test --locked --manifest-path src-tauri/Cargo.toml assistant:: -- --ignored --skip upstream_downloads
+      - run: pnpm tauri build --debug --no-bundle -- --locked
 
   package:
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: plan
+    if: needs.plan.result == 'success' && !needs.plan.outputs.digest
     strategy:
       fail-fast: false
       matrix:
@@ -59,19 +83,25 @@ jobs:
           - os: macos-latest
             target: aarch64-apple-darwin
             bundles: app,dmg
-          - os: macos-latest
+          - os: macos-26-intel
             target: x86_64-apple-darwin
             bundles: app,dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+          cache-on-failure: true
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -80,12 +110,10 @@ jobs:
       - name: Build native packages
         shell: bash
         run: |
-          version=$(cargo metadata --no-deps --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | node -p 'JSON.parse(require("fs").readFileSync(0)).packages[0].version')
-          test "$GITHUB_REF_NAME" = "v$version"
           if [[ $RUNNER_OS == macOS ]]; then export APPLE_SIGNING_IDENTITY="-"; fi
           pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
           bash scripts/stage-release.sh ${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.target }}
           path: packages/*
@@ -94,22 +122,38 @@ jobs:
           retention-days: 3
 
   draft:
-    needs: [verify, package]
+    needs: [plan, verify, package]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.plan.outputs.digest != '' ||
+      (needs.package.result == 'success' &&
+      (needs.verify.result == 'success' || needs.plan.outputs.verified == 'true')))
     runs-on: ubuntu-24.04
     environment: release
     permissions:
       contents: write
+    env:
+      PACKAGE_DIGEST: ${{ needs.plan.outputs.digest }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
+        if: env.PACKAGE_DIGEST == ''
         with:
           pattern: packages-*
           merge-multiple: true
           path: packages
+      - name: Check local packages against the tag
+        if: env.PACKAGE_DIGEST != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_assets.py download "$PACKAGE_DIGEST"
       - run: sudo apt-get update && sudo apt-get install -y minisign
       - run: pnpm install --frozen-lockfile
       - name: Sign updater packages
@@ -121,9 +165,15 @@ jobs:
             pnpm tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$package"
           done
       - run: python3 scripts/updater-manifest.py
-      - name: Create verified draft
+      - name: Complete and verify the draft
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Notolith ${GITHUB_REF_NAME#v}" \
-            --notes-file docs/release-notes.md packages/*
+          if [[ -n $PACKAGE_DIGEST ]]; then
+            test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+            gh release upload "$GITHUB_REF_NAME" packages/*.sig packages/latest.json --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Notolith ${GITHUB_REF_NAME#v}" \
+              --notes-file docs/release-notes.md packages/*
+          fi
+          python3 scripts/release_assets.py check-upload

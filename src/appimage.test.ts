@@ -14,7 +14,7 @@ function appImageProject() {
   const script = join(project, 'scripts/appimage.sh')
   const run = (action: string) =>
     execFileSync('bash', [script, action], {
-      env: { ...process.env, HOME: home },
+      env: { ...process.env, HOME: home, XDG_CACHE_HOME: join(home, '.cache') },
       encoding: 'utf8',
       stdio: 'pipe',
     }).trim()
@@ -149,3 +149,38 @@ linuxTest('matches exact library paths and delegates other package queries', ({ 
   expect(() => query('-S', '/usr/lib/missing.so')).toThrow()
   expect(query('-S', '*.so*')).toBe('-S *.so*')
 })
+
+linuxTest(
+  'release packaging uses the isolated Ubuntu build and stops on a container failure',
+  ({ onTestFinished }) => {
+    const { project, build, run } = appImageProject()
+    onTestFinished(() => rmSync(project, { recursive: true, force: true }))
+    mockBuild(project)
+    const filename = run('name')
+    const path = join(build, filename)
+    const podman = join(project, '.build-tools/bin/podman')
+    writeFileSync(
+      podman,
+      `#!/bin/bash
+set -eu
+[[ "$*" == *localhost/notolith-appimage:24.04* ]]
+case "$1" in
+  build) [[ "$*" == *scripts/appimage-tools ]] ;;
+  run)
+    [[ "$*" == *:/build/src-tauri:ro* && "$*" == *:/build/src-tauri/target* ]]
+    root=("$HOME"/.cache/notolith-builds/*/ubuntu-24.04)
+    folder="$root/target/release/bundle/appimage"
+    mkdir -p "$folder"
+    echo isolated > "$folder/${filename}" ;;
+  *) exit 1 ;;
+esac`,
+      { mode: 0o755 },
+    )
+    writeFileSync(path, 'host')
+    run('release')
+    expect(readFileSync(path, 'utf8').trim()).toBe('isolated')
+    expect(statSync(path).mode & 0o100).toBeTruthy()
+    writeFileSync(podman, '#!/bin/bash\nexit 1\n')
+    expect(() => run('release')).toThrow()
+  },
+)

@@ -112,7 +112,7 @@ linuxTest.each(actions)('%s builds only the selected packages', (_name, mode) =>
   try {
     run(mode)
     const files = readdirSync(output, { recursive: true, encoding: 'utf8' }).filter((name) =>
-      /\.(AppImage|exe|dmg)$/.test(name),
+      /\.(AppImage|exe|dmg|app\.tar\.gz)$/.test(name),
     )
     const expected: string[] = []
     if (mode === 'all') expected.push('linux.AppImage')
@@ -123,11 +123,17 @@ linuxTest.each(actions)('%s builds only the selected packages', (_name, mode) =>
         ['x64', 'x86_64'],
       ]) {
         const path = `dmg/Notolith-1.2.3-${suffix}.dmg`
-        expected.push(path)
+        const archive = `dmg/Notolith-1.2.3-${suffix}.app.tar.gz`
+        expected.push(path, archive)
         const image = readFileSync(join(output, path))
         const data = image.subarray(0, -512)
         expect(data.toString().trim()).toBe(cpu + '-apple-darwin')
         expect(image.readUInt32BE(data.length + 88)).toBe(crc32(data))
+        const executable = 'Notolith.app/Contents/MacOS/notolith'
+        expect(execFileSync('tar', ['-xOf', join(output, archive), executable])).toEqual(data)
+        expect(
+          execFileSync('tar', ['-tvf', join(output, archive), executable], { encoding: 'utf8' }),
+        ).toMatch(/^-rwxr-xr-x 0\/0/)
       }
     }
     expect(files.sort()).toEqual(expected.sort())

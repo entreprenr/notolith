@@ -4,7 +4,8 @@ import base64
 import hashlib
 import json
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import TCPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 
@@ -123,13 +124,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send(status=404)
 
 
-server = HTTPServer(("127.0.0.1", 0), Handler)
+# HTTPServer looks up the machine's fully qualified hostname on every bind.
+server = TCPServer(("127.0.0.1", 0), Handler)
 mode = sys.argv[1] if len(sys.argv) > 1 else "supported"
 server.revocations = []
 server.version = 0
 server.called = False
 server.revoked = False
-origin = f"http://localhost:{server.server_port}"
+origin = f"http://localhost:{server.server_address[1]}"
 resource = origin + "/mcp"
 print(resource, flush=True)
 server.serve_forever()

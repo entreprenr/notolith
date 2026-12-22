@@ -7,6 +7,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -57,20 +58,31 @@ def finalize_disk_image(image):
             struct.pack_into(">I", disk, len(disk) - 512 + 88, zlib.crc32(data))
 
 
+def archive_metadata(entry):
+    entry.uid = entry.gid = 0
+    entry.uname = entry.gname = ""
+    entry.mode &= ~0o022
+    return entry
+
+
 def package(target, output, version, minimum):
     release = project / "target" / target / "release"
     architecture = {"aarch64-apple-darwin": "aarch64", "x86_64-apple-darwin": "x64"}[target]
-    filename = f"{name}-{version}-{architecture}.dmg"
+    basename = f"{name}-{version}-{architecture}"
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output) as directory:
         app = Path(directory) / f"{name}.app"
         assemble(app, release, version, minimum)
         subprocess.run(["rcodesign", "sign", "--exclude", "Contents/MacOS/*", app], check=True)
-        image = Path(directory) / filename
+        archive = Path(directory) / f"{basename}.app.tar.gz"
+        with tarfile.open(archive, "w:gz", compresslevel=6) as updater:
+            updater.add(app, arcname=app.name, filter=archive_metadata)
+        image = Path(directory) / f"{basename}.dmg"
         subprocess.run(["dmg-packer", "-app", app, "-name", name, "-out", image], check=True)
         finalize_disk_image(image)
-        image.replace(output / filename)
-    print(f"Built {output / filename}")
+        for artifact in (image, archive):
+            artifact.replace(output / artifact.name)
+            print(f"Built {output / artifact.name}")
 
 
 if __name__ == "__main__":

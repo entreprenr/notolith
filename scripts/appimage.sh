@@ -20,13 +20,14 @@ fingerprint() {
 }
 
 frontend_inputs() {
-    fingerprint src public tests index.html *.ts tsconfig*.json package.json pnpm-lock.yaml .env* scripts/appimage.sh
+    fingerprint src public tests index.html ./*.ts tsconfig*.json package.json pnpm-lock.yaml .env* scripts/appimage.sh
     node --version
     env -0 | sed -zn '/^VITE_\|^NODE_ENV=/p' | LC_ALL=C sort -z
 }
 
 build_frontend() {
     local inputs assets
+    mkdir -p "$cache"
     inputs=$(frontend_inputs | sha256sum)
     if [[ -s dist/index.html && -f "$cache/frontend" && $(<"$cache/frontend") == "$inputs $(fingerprint dist)" ]]; then
         echo "Reusing frontend"
@@ -58,15 +59,10 @@ bundle_appimage() (
             export PATH="$PWD/scripts/appimage-tools:$PATH"
         fi
     fi
-    pnpm tauri bundle --bundles appimage
+    "$@" bundle --bundles appimage
 )
 
-build_appimage() {
-    pnpm install --frozen-lockfile
-    mkdir -p "$cache"
-    CARGO_PROFILE_RELEASE_INCREMENTAL=true pnpm tauri build --no-bundle \
-        --config '{"build":{"beforeBuildCommand":"bash scripts/appimage.sh frontend"}}'
-
+package_appimage() {
     local inputs artifacts
     local binary=src-tauri/target/release/notolith
     inputs=$(bundle_inputs)
@@ -77,7 +73,7 @@ build_appimage() {
             return
         fi
     fi
-    bundle_appimage
+    bundle_appimage "$@"
     local bundles=("$output/Notolith_${version}_"*.AppImage)
     if (( ${#bundles[@]} != 1 )); then
         echo "Expected one AppImage for $version in $output" >&2
@@ -89,6 +85,40 @@ build_appimage() {
     artifacts=$(fingerprint "$binary" "$output/$filename")
     echo "$inputs $artifacts" > "$cache/bundle"
     echo "Built $output/$filename"
+}
+
+build_appimage() {
+    pnpm install --frozen-lockfile
+    CARGO_PROFILE_RELEASE_INCREMENTAL=true pnpm tauri build --no-bundle \
+        --config '{"build":{"beforeBuildCommand":"bash scripts/appimage.sh frontend"}}' -- --locked
+    package_appimage pnpm tauri
+}
+
+build_release() {
+    local image=localhost/notolith-appimage:24.04
+    local checkout toolchain node
+    checkout=$(printf '%s' "$PWD" | sha256sum | cut -d' ' -f1)
+    local workspace="${XDG_CACHE_HOME:-$HOME/.cache}/notolith-builds/$checkout/ubuntu-24.04"
+    toolchain=$(pnpm exec rustc --print sysroot)
+    node=$(node -p 'process.execPath')
+    build_frontend
+    mkdir -p "$workspace"/{home,gen,target} "$output" src-tauri/gen
+    podman build --pull=missing --tag "$image" scripts/appimage-tools
+    podman run --rm \
+        -v "$toolchain:/opt/rust:ro" -v "$node:/usr/local/bin/node:ro" \
+        -v "$PWD/node_modules:/build/node_modules:ro" -v "$PWD/dist:/build/dist:ro" \
+        -v "$PWD/package.json:/build/package.json:ro" -v "$PWD/pnpm-lock.yaml:/build/pnpm-lock.yaml:ro" \
+        -v "$PWD/scripts:/build/scripts:ro" -v "$PWD/src-tauri:/build/src-tauri:ro" \
+        -v "$workspace/gen:/build/src-tauri/gen" -v "$workspace/target:/build/src-tauri/target" \
+        -v "$workspace/home:/root" "$image" bash scripts/appimage.sh container
+    install -m 755 "$workspace/target/release/bundle/appimage/$filename" "$output/$filename"
+}
+
+build_in_container() {
+    local cli=(node node_modules/@tauri-apps/cli/tauri.js)
+    mkdir -p "$cache"
+    "${cli[@]}" build --no-bundle --config '{"build":{"beforeBuildCommand":""}}' -- --locked
+    package_appimage "${cli[@]}"
 }
 
 copy_appimage() {
@@ -116,8 +146,10 @@ case "${1:-}" in
         copy_appimage
         ;;
     build) build_appimage ;;
+    release) build_release ;;
+    container) build_in_container ;;
     frontend) build_frontend ;;
     copy) copy_appimage ;;
     name) echo "$filename" ;;
-    *) echo "Usage: $0 {install|build|copy|name}" >&2; exit 2 ;;
+    *) echo "Usage: $0 {install|build|release|copy|name}" >&2; exit 2 ;;
 esac

@@ -20,7 +20,9 @@ prepare_build() {
         bash scripts/macos/setup.sh
     fi
     pnpm exec rustup target add "${targets[@]}"
-    if [[ $mode == all ]]; then
+    if [[ $mode == release ]]; then
+        bash scripts/appimage.sh release
+    elif [[ $mode == all ]]; then
         bash scripts/appimage.sh build
     else
         pnpm install --frozen-lockfile
@@ -69,8 +71,8 @@ build_macos() (
 )
 
 case "${1:-}" in
-    windows|macos|all) ;;
-    *) echo "Usage: $0 {windows|macos|all}" >&2; exit 2 ;;
+    windows|macos|all|release) ;;
+    *) echo "Usage: $0 {windows|macos|all|release}" >&2; exit 2 ;;
 esac
 
 mkdir -p src-tauri/target

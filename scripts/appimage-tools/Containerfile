@@ -1,0 +1,7 @@
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential ca-certificates curl file libayatana-appindicator3-dev librsvg2-dev \
+    libssl-dev libwebkit2gtk-4.1-dev patchelf pkg-config xdg-utils \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+ENV PATH="/opt/rust/bin:${PATH}" APPIMAGE_EXTRACT_AND_RUN=1 CARGO_PROFILE_RELEASE_INCREMENTAL=true

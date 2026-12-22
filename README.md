@@ -29,6 +29,6 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-On x64 Linux, use [Build all](docs/development.md#cross-build-from-linux) to generate the AppImage, Windows installer and both macOS disk images.
+On x64 Linux, [Verify](docs/development.md#automated-checks) runs the tests and [Build all](docs/development.md#cross-build-from-linux) makes the four installers. [Release all](docs/development.md#versioning-and-releases) builds locally and uses GitHub for signing and publication.
 
 [Features](docs/features.md) · [Behavior](docs/behavior.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md)
