@@ -1,7 +1,7 @@
 import { Marked, type Token } from 'marked'
 import DOMPurify from 'dompurify'
 import { invoke } from '@tauri-apps/api/core'
-import { anchorRange, links, resolve, type Link } from './links'
+import { anchorRange, displayLabel, links, resolve, type Link } from './links'
 import { current, dialog, files, notice, openNote, state, t } from './store'
 import { parent, validPath, webAddress, key } from './model'
 import { external } from './commands'
@@ -91,15 +91,15 @@ function renderLink(link: Link, source: string, { visited, offset, imageLifetime
   button.onclick = () => void follow(link, source, offset()).catch(notice)
   if (link.embed && path && image(path)) {
     const element = new Image()
-    element.alt = link.path
-    if (Number(link.label) > 0) element.width = Number(link.label)
+    const width = Number(link.label)
+    element.alt = link.label && !(width > 0) ? displayLabel(link.label) : link.path
+    if (width > 0) element.width = width
     button.append(element)
     void loadImage(element, path, imageLifetime).catch(notice)
   } else
-    button.textContent =
-      link.label && !/^\d+$/.test(link.label)
-        ? link.label
-        : link.path + (link.anchors.length ? '#' + link.anchors.join('#') : '')
+    button.textContent = link.label
+      ? displayLabel(link.label)
+      : link.path + (link.anchors.length ? '#' + link.anchors.join('#') : '')
   return button
 }
 

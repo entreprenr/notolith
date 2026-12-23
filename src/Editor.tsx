@@ -1,5 +1,6 @@
 import { boundCommand, chord } from './commands'
 import { formatMarkdown, isFormattingCommand } from './formatting'
+import { pasteLinks } from './paste'
 import { indentList } from './listIndent'
 import { withBody } from './noteText'
 import { useLayoutEffect, useMemo, useRef } from 'react'
@@ -760,6 +761,7 @@ export function Editor({ note }: { note: Note }) {
         ),
         markdown({ addKeymap: false }),
         history(),
+        pasteLinks(note.path),
         previews(note.path),
         highlightSource,
         previewSelection,

@@ -26,7 +26,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 - Create physical folders and assign nested YAML tags. Complete paths with the keyboard, use tag and folder chips, or drop a note on a branch to tag or move it.
 - Rename and merge branches, convert tags to folders with optional note moves, convert empty folders back to virtual tags and review nonempty folder deletions.
 - Configure and reorder property names for each library. Edit scalar front matter, open URLs in values, view structured fields and inspect file creation and modification times.
-- Follow Markdown links, Wikilinks, aliases, headings, block references, PDF page links and web links. Complete note, alias, attachment, heading and block references. Wrap selected text as a Wikilink.
+- Follow Markdown links, Wikilinks, aliases, headings, block references, PDF page links and web links. Complete note, alias, attachment, heading and block references. Wrap selected text as a Wikilink or paste a web address over it to make a labeled link.
 - Create a missing Wikilink target, embed notes or excerpts, size inline images, follow incoming references and update resolved links when moving notes or folders.
 
 ## Search and replace
@@ -37,6 +37,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Attachments and export
 
+- Paste copied or cut files into a note. Images fit the page width. Other files appear as Wikilinks. A selection supplies the link label or image description.
 - Browse the library’s `Attachments` tree, filter by path, sort by name, creation time, modification time or size, identify unreferenced files and open referring notes.
 - View plain text, images and PDFs. Zoom images and PDF pages, navigate PDFs by page and fit to width or page. Open other formats with the system application.
 - Export notes with selectable text, syntax highlighting in labeled code blocks and intact lines across page breaks. Choose whether to include the note title, folder and tags, a linked table of contents, properties (including Created and Modified) and page numbers. Notolith remembers your choices and the last export folder.

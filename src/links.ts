@@ -31,7 +31,7 @@ export function links(source: string) {
   })
 }
 export type Link = ReturnType<typeof links>[number]
-export function resolve(link: Link, source: string, files: string[]) {
+export function resolve(link: Pick<Link, 'path' | 'wiki'>, source: string, files: string[]) {
   let target = link.path.trim()
   if (!target) return source
   if (/^([a-z]+:|\/\/)/i.test(target)) return
@@ -61,6 +61,27 @@ export function resolve(link: Link, source: string, files: string[]) {
   )
   if (alternatives.length === 1) return alternatives[0]
 }
+export function attachmentTarget(path: string, source: string, files: string[]) {
+  const filename = name(path)
+  return resolve({ path: filename, wiki: true }, source, files) === path ? filename : path
+}
+
+export function linkLabel(text: string, image = false) {
+  const encode = (character: string) => `&#${character.charCodeAt(0)};`
+  const label = text.replace(/[\[\]|`\n]|&(?=#\d+;)/g, encode)
+  // A positive number after the pipe normally sets an image's width.
+  return image && Number(label) > 0 ? label.replace(/\S/, encode) : label
+}
+
+export function displayLabel(label: string) {
+  return label.replace(/&#(\d{1,5});/g, (_, value) => String.fromCodePoint(Number(value)))
+}
+
+export function webLink(url: string, selection: string) {
+  const target = url.replaceAll('<', '%3C').replaceAll('>', '%3E')
+  return `[${linkLabel(selection)}](${/[()]/.test(target) ? '<' + target + '>' : target})`
+}
+
 export function shortest(path: string, files: string[]) {
   const parts = path.replace(/\.md$/i, '').split('/')
   for (let count = 1; count < parts.length; count++) {

@@ -163,7 +163,7 @@ Deleting a note or a nonempty folder requires confirmation. Folder counts includ
 
 ## Links and embeds
 
-Type `[[` to see titles, aliases and attachment names with their paths. Selecting an alias inserts the target and a display label. Typing `[` with text selected wraps it in double brackets.
+Type `[[` to see titles, aliases and attachment names with their paths. Selecting an alias inserts the target and a display label. Typing `[` with text selected wraps it in double brackets. Paste an HTTP or HTTPS URL over selected text to turn it into a Markdown link such as `[Read more](https://example.org)`. With no selection, the URL stays plain text.
 
 | Example | Result |
 | --- | --- |
@@ -246,7 +246,14 @@ Exact, prefix and partial note titles take priority in filename-aware searches. 
 
 ## Attachments and PDF export
 
-Place files under the library’s top-level `Attachments` folder using the filesystem. The sidebar shows the total number of attachments in the active library. Filtering by path updates the count in the table header and leaves the sidebar total unchanged. Sort by **Name**, **Created**, **Modified** or **Size**. Click the same header again to reverse the order. Dates come from the filesystem. An em dash (—) marks a missing timestamp. On very narrow screens, scroll horizontally to see all columns. With a file focused, press **Right Arrow** to reach its links and **Left Arrow** to return to the filename. The link icon opens referring notes. An unused indicator means no recognized incoming reference was found.
+Copy or cut files in your file manager and paste them into the note body with **Ctrl+V**. On macOS, copy in Finder and use **Cmd+V** to copy or **Cmd+Option+V** to move. Notolith creates the top-level `Attachments` folder if needed. You can also put files there directly.
+
+- Images appear at the caret as `![[map.png]]` and fit within the note width. Other files use Wikilinks such as `[[report.pdf]]`. A longer path disambiguates duplicate names.
+- Select text first to use it as the link label, as in `[[report.pdf|Read the report]]`, or as the image description, as in `![[map.png|Walking route]]`.
+- Existing files stay intact. Repeated names become `map (1).png`, `map (2).png` and so on. Characters that conflict with Wikilinks or library paths, such as `#` and `]`, become underscores.
+- Cutting moves the file and preserves its timestamps on the same filesystem. Across filesystems, creation time depends on platform support. If the copy succeeds but the original cannot be removed, Notolith inserts the link and shows a warning. Undo restores the note text and leaves the files in `Attachments`.
+
+The sidebar shows the total number of attachments in the active library. Filtering by path updates the count in the table header and leaves the sidebar total unchanged. Sort by **Name**, **Created**, **Modified** or **Size**. Click the same header again to reverse the order. Dates come from the filesystem. An em dash (—) marks a missing timestamp. On very narrow screens, scroll horizontally to see all columns. With a file focused, press **Right Arrow** to reach its links and **Left Arrow** to return to the filename. The link icon opens referring notes. An unused indicator means no recognized incoming reference was found.
 
 - `.txt` opens as plain text. PNG, GIF, JPEG, WebP, AVIF, BMP and SVG open in the image viewer. At 100% an image fits the viewer.
 - PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. The page counter shows the current page and total and cannot be selected. An out-of-range integer page is clamped to the document.

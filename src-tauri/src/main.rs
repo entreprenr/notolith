@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod assistant;
+mod clipboard;
 #[cfg(target_os = "linux")]
 mod data;
 #[cfg(target_os = "linux")]
@@ -11,7 +12,7 @@ mod recovery;
 mod settings;
 mod window;
 
-use library::{Change, Info, Snapshot};
+use library::{attachments, Change, Info, Snapshot};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::{
     fs,
@@ -222,6 +223,73 @@ async fn change(
             .map_err(|error| format!("{path}: {error}"))
     })
 }
+
+#[tauri::command]
+async fn clipboard_files(
+    webview: tauri::Webview,
+    move_files: bool,
+) -> Result<Option<tauri::ResourceId>> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    webview
+        .run_on_main_thread(move || {
+            let _ = send.send(clipboard::read(move_files));
+        })
+        .map_err(message)?;
+    let files = receive.await.map_err(message)??;
+    if files.paths.is_empty() && files.png.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(webview.resources_table().add(files)))
+}
+
+#[tauri::command]
+async fn paste_files(
+    webview: tauri::Webview,
+    desk: State<'_, Desk>,
+    root: String,
+    note: String,
+    selection: tauri::ResourceId,
+) -> Result<Vec<Result<attachments::Imported>>> {
+    let files = webview
+        .resources_table()
+        .take::<clipboard::Files>(selection)
+        .map_err(message)?;
+    desk.with_library(&root, |folder| {
+        if let Some(png) = &files.png {
+            let path = attachments::from_bytes(folder, "image.png", png).map_err(message)?;
+            return Ok(vec![Ok(attachments::Imported::saved(path))]);
+        }
+        Ok(files
+            .paths
+            .iter()
+            .map(|source| attachments::from_file(folder, &note, source, files.cut).map_err(message))
+            .collect())
+    })
+}
+
+#[tauri::command]
+async fn paste_attachment(
+    desk: State<'_, Desk>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String> {
+    let header = |name: &str| {
+        let encoded = request
+            .headers()
+            .get(name)
+            .ok_or("Missing attachment header")?;
+        percent_encoding::percent_decode(encoded.as_bytes())
+            .decode_utf8()
+            .map_err(message)
+    };
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Missing attachment data".into());
+    };
+    let name = header("name")?;
+    desk.with_library(&header("root")?, |folder| {
+        attachments::from_bytes(folder, &name, bytes).map_err(message)
+    })
+}
+
 #[tauri::command]
 async fn attachment(
     desk: State<'_, Desk>,
@@ -394,6 +462,9 @@ fn main() {
             deletion_inventory,
             search,
             change,
+            clipboard_files,
+            paste_files,
+            paste_attachment,
             attachment,
             show_file,
             recover,

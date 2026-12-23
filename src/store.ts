@@ -286,6 +286,48 @@ function serial<T>(operation: () => Promise<T>): Promise<T> {
 export function change(path: string, change: Record<string, unknown>) {
   return invoke<Info>('change', { root: state().root, path, change })
 }
+type PasteResult = { Ok: { path: string; retained: boolean } } | { Err: string }
+
+async function uploadAttachments(root: string, files: File[]) {
+  const results: PasteResult[] = []
+  for (const file of files) {
+    try {
+      const headers = { root: encodeURIComponent(root), name: encodeURIComponent(file.name) }
+      const path = await invoke<string>('paste_attachment', await file.arrayBuffer(), { headers })
+      results.push({ Ok: { path, retained: false } })
+    } catch (error) {
+      results.push({ Err: errorText(error) })
+    }
+  }
+  return results
+}
+
+export function pasteFiles(note: string, clipboardFiles: File[], moveFiles: boolean) {
+  const { root } = state()
+  const captured = invoke<number | null>('clipboard_files', { moveFiles }).catch(notice)
+  return serial(async () => {
+    const selection = await captured
+    if (selection === undefined) return []
+    const results =
+      selection === null
+        ? await uploadAttachments(root, clipboardFiles)
+        : await invoke<PasteResult[]>('paste_files', { root, note, selection })
+    if (!results.length) return
+    const paths: string[] = []
+    const errors: string[] = []
+    for (const result of results) {
+      if ('Err' in result) errors.push(t(result.Err))
+      else {
+        paths.push(result.Ok.path)
+        if (result.Ok.retained)
+          errors.push(result.Ok.path + ' — ' + t('File copied. The original could not be removed.'))
+      }
+    }
+    if (paths.length) await reload().catch(notice)
+    if (errors.length) notice(errors.join('\n'))
+    return paths
+  })
+}
 const retryLimit = 10
 const retryInterval = 5000
 const scheduledSaves = new Map<string, { timer: number; retry: number }>()

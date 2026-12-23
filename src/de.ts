@@ -165,6 +165,11 @@ export const german = {
   'PDF saved, but the viewer and file manager could not be opened.':
     'PDF gespeichert, aber PDF-Betrachter und Dateimanager konnten nicht geöffnet werden.',
   file: 'Datei',
+  'Invalid filename': 'Ungültiger Dateiname',
+  'Expected a regular file': 'Bitte eine reguläre Datei auswählen.',
+  'Cannot move a note into itself.': 'Eine Notiz kann nicht in sich selbst verschoben werden.',
+  'File copied. The original could not be removed.':
+    'Datei kopiert. Das Original konnte nicht entfernt werden.',
   'File changed on disk': 'Datei wurde extern geändert',
   Filenames: 'Dateinamen',
   files: 'Dateien',

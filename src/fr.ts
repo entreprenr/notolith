@@ -165,6 +165,11 @@ export const french: typeof german = {
   'PDF saved, but the viewer and file manager could not be opened.':
     'PDF enregistré. Impossible d’ouvrir la visionneuse ou le gestionnaire de fichiers.',
   file: 'fichier',
+  'Invalid filename': 'Nom de fichier non valide',
+  'Expected a regular file': 'Sélectionnez un fichier ordinaire.',
+  'Cannot move a note into itself.': 'Impossible de déplacer une note dans elle-même.',
+  'File copied. The original could not be removed.':
+    'Fichier copié. Impossible de supprimer l’original.',
   'File changed on disk': 'Le fichier a changé sur le disque',
   Filenames: 'Noms de fichiers',
   files: 'fichiers',

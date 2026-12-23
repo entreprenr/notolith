@@ -126,7 +126,11 @@ test.beforeEach(async ({ page }) => {
     const locked = new Set<string>()
     const saveAttempts: string[] = []
     const listeners: Record<string, (event: object) => Promise<void>> = {}
-    const invoke = async (command: string, parameters: any = {}) => {
+    const invoke = async (
+      command: string,
+      parameters: any = {},
+      options?: { headers: Record<string, string> },
+    ) => {
       const { root, path, change, text, action, document, value, expected } = parameters
       const notes = libraries[root]
       switch (command) {
@@ -407,6 +411,29 @@ test.beforeEach(async ({ page }) => {
         case 'recover':
           sessionStorage.setItem('recovered', text)
           return 'draft.md'
+        case 'clipboard_files':
+          return sessionStorage.getItem('nativePaste') ? 42 : null
+        case 'paste_files': {
+          if (parameters.selection !== 42 || parameters.note !== 'A.md') throw Error('Invalid paste')
+          if (sessionStorage.getItem('holdPaste')) {
+            await new Promise((resolve) =>
+              window.addEventListener('resume-paste', resolve, { once: true }),
+            )
+          }
+          const pasted = sessionStorage.getItem('nativePaste')
+          if (!pasted) return []
+          if (pasted === 'error') return [{ Err: 'Disk full' }]
+          sessionStorage.setItem('attachmentFiles', JSON.stringify({ [pasted]: info }))
+          return [{ Ok: { path: pasted, retained: !!sessionStorage.getItem('retainedPaste') } }]
+        }
+        case 'paste_attachment': {
+          const headers = options!.headers
+          if (decodeURIComponent(headers.root) !== '/Notes') throw Error('Library changed')
+          const path = 'Attachments/' + decodeURIComponent(headers.name)
+          sessionStorage.setItem('testFile', path)
+          sessionStorage.setItem('testData', new TextDecoder().decode(parameters))
+          return path
+        }
         case 'attachment':
           if (path === sessionStorage.getItem('testFile'))
             return Uint8Array.from(sessionStorage.getItem('testData')!, (character) =>
@@ -5609,6 +5636,132 @@ async function replaceNoteBody(page: Page, lines: string[]) {
   await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content')).not.toBeFocused()
 }
+
+async function pasteIntoEditor(page: Page, text: string, file?: { name: string; data: string }) {
+  await page.locator('.cm-content').evaluate(
+    (editor, { text, file }) => {
+      const clipboardData = new DataTransfer()
+      if (text) clipboardData.setData('text/plain', text)
+      if (file) clipboardData.items.add(new File([file.data], file.name))
+      editor.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+      )
+    },
+    { text, file },
+  )
+}
+
+test('pasting an image embeds it at the caret, fits the page and supports undo', async ({ page }) => {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('AB')
+  await page.keyboard.press('ArrowLeft')
+  const image = {
+    name: 'Wide map.SVG',
+    data: '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="1500"></svg>',
+  }
+  await pasteIntoEditor(page, 'ignored', image)
+  const line = page.locator('.cm-activeLine')
+  await expect(line).toHaveText('A![[Wide map.SVG]]B')
+  await page.keyboard.type('C')
+  await expect(line).toHaveText('A![[Wide map.SVG]]CB')
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(line).toHaveText('AB')
+  await page.keyboard.press((await isMac(page)) ? 'Meta+Shift+z' : 'Control+y')
+  await expect(line).toHaveText('A![[Wide map.SVG]]B')
+  await page.keyboard.press('Escape')
+  const preview = page.locator('.cm-content img')
+  await expect(preview).toBeVisible()
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(3000)
+  for (const width of [1280, 480]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect
+      .poll(() =>
+        preview.evaluate(
+          (image) =>
+            image.getBoundingClientRect().width <=
+            image.closest('.noteBody')!.getBoundingClientRect().width,
+        ),
+      )
+      .toBe(true)
+  }
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toBe('---\ntags: [Strategy]\nAuthor: Maya\n---\nA![[Wide map.SVG]]B')
+})
+
+test('native file paste uses the final name and selected text, and a failed paste leaves the selection intact', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('nativePaste', 'error'))
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Open this')
+  await page.keyboard.press('Shift+Home')
+  await pasteIntoEditor(page, '')
+  await expect(page.getByText('Disk full')).toBeVisible()
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Open this')
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativePaste', 'Attachments/Brief (2).txt')
+    sessionStorage.setItem('retainedPaste', 'yes')
+  })
+  await pasteIntoEditor(page, '')
+  await expect(page.locator('.cm-activeLine')).toHaveText('[[Brief (2).txt|Open this]]')
+  await expect(page.getByText(/The original could not be removed/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  const link = page.locator('.cm-content .link')
+  await expect(link).toHaveText('Open this')
+  await link.click()
+  await expect(page.getByRole('dialog')).toContainText('Brief (2).txt')
+})
+
+test('file paste remembers the caret while the user edits and moves the selection', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativePaste', 'Attachments/A.md')
+    sessionStorage.setItem('holdPaste', 'yes')
+  })
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('End')
+  await pasteIntoEditor(page, '')
+  await page.keyboard.press('Home')
+  await page.keyboard.type('Start ')
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-paste')))
+  await expect(page.locator('.cm-activeLine')).toHaveText('Start End[[Attachments/A.md]]')
+  await page.keyboard.type('and ')
+  await expect(page.locator('.cm-activeLine')).toHaveText('Start and End[[Attachments/A.md]]')
+})
+
+test('selected text becomes the image description or web link label and plain paste stays literal', async ({
+  page,
+}) => {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Read [this]')
+  await page.keyboard.press('Shift+Home')
+  const url = 'https://example.org/page_(two)#section'
+  await pasteIntoEditor(page, url)
+  await page.keyboard.press('Escape')
+  const link = page.locator('.cm-content .link')
+  await expect(link).toHaveText('Read [this]')
+  await link.click()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('openedUrl'))).toBe(url)
+  await page.keyboard.press('ControlOrMeta+e')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+a')
+  await pasteIntoEditor(page, 'Landscape')
+  await page.keyboard.press('Shift+Home')
+  await pasteIntoEditor(page, '', {
+    name: 'View.svg',
+    data: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  })
+  await expect(page.locator('.cm-activeLine')).toHaveText('![[View.svg|Landscape]]')
+  await pasteIntoEditor(page, url)
+  await expect(page.locator('.cm-activeLine')).toHaveText('![[View.svg|Landscape]]' + url)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.cm-content img')).toHaveAttribute('alt', 'Landscape')
+})
 
 test('Wikilink suggestions distinguish paths and support keyboard selection', async ({ page }) => {
   await page.clock.install()

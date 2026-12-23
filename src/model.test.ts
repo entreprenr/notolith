@@ -22,13 +22,17 @@ import {
 } from './model'
 import {
   anchorRange,
+  attachmentTarget,
+  displayLabel,
   headings,
+  linkLabel,
   links,
   references,
   resolve,
   retargetWikilink,
   rewrite,
   shortest,
+  webLink,
 } from './links'
 import { scan, replace } from './matches'
 
@@ -343,6 +347,25 @@ describe('discovery and metadata', () => {
   })
 })
 describe('links', () => {
+  it('uses short attachment names only when they point to the pasted file', () => {
+    const path = 'Attachments/Photo.png'
+    expect(attachmentTarget(path, 'Notes/A.md', [path])).toBe('Photo.png')
+    for (const other of ['Attachments/Old/photo.png', 'Photo.png.md', 'Notes/Photo.png.md'])
+      expect(attachmentTarget(path, 'Notes/A.md', [path, other])).toBe(path)
+  })
+  it('keeps selected text literal in pasted links, including numeric image descriptions', () => {
+    const selected = 'Results [1] | `x`\n&#93;'
+    const url = 'https://example.org/guide'
+    expect(webLink(url, 'Help')).toBe('[Help](https://example.org/guide)')
+    for (const markup of [webLink(url, selected), '[[Guide.pdf|' + linkLabel(selected) + ']]']) {
+      const [link] = links(markup)
+      expect(link.raw).toBe(markup)
+      expect(displayLabel(link.label)).toBe(selected)
+    }
+    const numeric = linkLabel('300', true)
+    expect(Number(numeric)).toBeNaN()
+    expect(displayLabel(numeric)).toBe('300')
+  })
   it('skips examples and ambiguous references, resolves attachments and deduplicates sources', () => {
     const source =
       '`[[Example]]`\n```md\n![[Map.png]]\n```\n![[Map.png|300]] [Plan](Attachments/Work/Map.png) [[Attachments/Work/Map.png]]'

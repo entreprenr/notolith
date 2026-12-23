@@ -1,3 +1,5 @@
+pub mod attachments;
+
 use crate::recovery::Backup;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -424,17 +426,14 @@ pub(crate) fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
 #[cfg(windows)]
 pub(crate) fn move_path(source: &Path, destination: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn MoveFileW(existing: *const u16, new: *const u16) -> i32;
-    }
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
     let wide = |path: &Path| {
         path.as_os_str()
             .encode_wide()
             .chain([0])
             .collect::<Vec<_>>()
     };
-    if unsafe { MoveFileW(wide(source).as_ptr(), wide(destination).as_ptr()) } == 0 {
+    if unsafe { MoveFileExW(wide(source).as_ptr(), wide(destination).as_ptr(), 0) } == 0 {
         Err(io::Error::last_os_error())
     } else {
         Ok(())
