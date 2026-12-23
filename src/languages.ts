@@ -3,10 +3,10 @@ import { french } from './fr'
 import { italian } from './it'
 
 export const languages = {
-  en: { name: 'English', messages: {} },
-  de: { name: 'German', messages: german },
-  fr: { name: 'French', messages: french },
-  it: { name: 'Italian', messages: italian },
+  en: { nativeName: 'English', messages: {} },
+  de: { nativeName: 'Deutsch', messages: german },
+  fr: { nativeName: 'Français', messages: french },
+  it: { nativeName: 'Italiano', messages: italian },
 }
 type Language = keyof typeof languages
 const pluralRules = Object.fromEntries(

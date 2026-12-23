@@ -427,6 +427,7 @@ export function Help() {
 }
 export function Settings({ initial = 'General' }: { initial?: string }) {
   const { roots, root, general: settings } = useDesk()
+  const systemLanguage = languageFor(navigator.language)
   const [tab, setTab] = useState(initial),
     [scope, setScope] = useState(root)
   useLayoutEffect(() => {
@@ -486,7 +487,8 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                 <div className="detail">
                   <b>{t('Language')}</b>
                   <p>
-                    {t('System')} · {t(languages[languageFor(navigator.language)].name)}
+                    {t('System')} ·{' '}
+                    <span lang={systemLanguage}>{languages[systemLanguage].nativeName}</span>
                   </p>
                 </div>
                 <Dropdown
@@ -496,8 +498,8 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                 >
                   <option value="system">{t('System')}</option>
                   {Object.entries(languages).map(([code, language]) => (
-                    <option value={code} key={code}>
-                      {t(language.name)}
+                    <option value={code} key={code} lang={code}>
+                      {language.nativeName}
                     </option>
                   ))}
                 </Dropdown>

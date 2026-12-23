@@ -3142,8 +3142,8 @@ test('settings, theme and language', async ({ page }) => {
 })
 
 for (const [code, option, language, settings, general, notes, system] of [
-  ['fr', 'French', 'Langue', 'Paramètres', 'Général', 'Toutes les notes', 'Système · Anglais'],
-  ['it', 'Italian', 'Lingua', 'Impostazioni', 'Generali', 'Tutte le note', 'Sistema · Inglese'],
+  ['fr', 'Français', 'Langue', 'Paramètres', 'Général', 'Toutes les notes', 'Système · English'],
+  ['it', 'Italiano', 'Lingua', 'Impostazioni', 'Generali', 'Tutte le note', 'Sistema · English'],
 ]) {
   test(`${option} applies immediately and survives a restart`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 })
@@ -3151,7 +3151,9 @@ for (const [code, option, language, settings, general, notes, system] of [
     await page.getByRole('combobox', { name: 'Language' }).click()
     const menu = page.getByRole('listbox', { name: 'Language' })
     await expect(menu).toBeInViewport({ ratio: 1 })
-    await menu.getByRole('option', { name: option }).click()
+    const choice = menu.getByRole('option', { name: option })
+    await expect(choice).toHaveAttribute('lang', code)
+    await choice.click()
     const dialog = page.getByRole('dialog', { name: settings })
     await expect(dialog.getByRole('tab', { name: general })).toBeVisible()
     await expect(dialog.getByText(system)).toBeVisible()
@@ -3215,16 +3217,16 @@ test('system language follows regional changes unless a language is selected', a
   await expect(page.getByText('Système · Français')).toBeVisible()
   await expect(page.getByLabel('Langue').locator('option')).toHaveText([
     'Système',
-    'Anglais',
-    'Allemand',
+    'English',
+    'Deutsch',
     'Français',
-    'Italien',
+    'Italiano',
   ])
   await changeLocale('it-CH')
   await expect(page.getByText('Sistema · Italiano')).toBeVisible()
   await page.getByLabel('Lingua').selectOption('fr')
   await changeLocale('es-ES')
-  await expect(page.getByText('Système · Anglais')).toBeVisible()
+  await expect(page.getByText('Système · English')).toBeVisible()
   await page.getByLabel('Langue').selectOption('system')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })

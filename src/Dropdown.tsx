@@ -150,6 +150,7 @@ export function Dropdown({ iconFor, ...props }: DropdownProps) {
               key={option.value}
               id={id + '-' + index}
               role="option"
+              lang={option.lang || undefined}
               aria-disabled={option.disabled}
               aria-selected={option.selected}
               data-active={index === active}

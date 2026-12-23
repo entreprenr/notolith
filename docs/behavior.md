@@ -265,7 +265,7 @@ Place files under the library’s top-level `Attachments` folder using the files
 
 ## Settings and updates
 
-In **Settings → General → Language**, choose English, German, French or Italian. The default **System** option follows the system language, including regional variants, and falls back to English for unsupported languages. Changes apply immediately across libraries and leave your notes untouched.
+In **Settings → General → Language**, each language appears under its own name — **English**, **Deutsch**, **Français** or **Italiano**. The default **System** option follows the system language, including regional variants, and falls back to English for unsupported languages. Changes apply immediately across libraries and leave your notes untouched.
 
 Shortcut overrides, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings also apply across libraries.
 
