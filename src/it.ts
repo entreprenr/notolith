@@ -48,6 +48,20 @@ export const italian: typeof german = {
   'Ask a question…': 'Fai una domanda…',
   'Ask your library': 'Chiedi alla biblioteca',
   Attachments: 'Allegati',
+  'Rename attachment': 'Rinomina allegato',
+  'Delete attachment': 'Elimina allegato',
+  'Clear unreferenced attachments': 'Elimina allegati senza riferimenti',
+  'Links to this attachment will be updated in all notes.':
+    'I collegamenti a questo allegato verranno aggiornati in tutte le note.',
+  'Deleting this attachment will break links in these notes.':
+    'Se elimini questo allegato, i collegamenti nelle seguenti note non funzioneranno più.',
+  'Move all unreferenced attachments in this library to the trash?':
+    'Spostare nel cestino tutti gli allegati senza riferimenti di questa biblioteca?',
+  'Move to trash': 'Sposta nel cestino',
+  'Library changed. Review the attachments again.':
+    'La biblioteca è cambiata. Controlla di nuovo gli allegati.',
+  'Could not check all notes for attachment links.':
+    'Impossibile verificare i collegamenti agli allegati in tutte le note.',
   'Automatic Updates': 'Aggiornamenti automatici',
   'Autosave paused': 'Salvataggio automatico sospeso',
   'Unsaved notes': 'Note non salvate',

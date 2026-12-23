@@ -43,6 +43,7 @@ import {
 } from './model'
 import {
   activeProvider,
+  attachmentUsage,
   batch,
   change,
   closeWindow,
@@ -60,12 +61,14 @@ import {
   paths,
   perform,
   relocate,
+  renameAttachment,
   resolveConflict,
   retrySave,
   select,
   state,
   switchLibrary,
   t,
+  trashAttachments,
   tree,
   useDesk,
   type Dialog,
@@ -89,10 +92,47 @@ export function Heading({ text }: { text: string }) {
   )
 }
 const folderActions = ['add', 'addFolder']
+const attachmentActions: Record<string, string> = {
+  renameAttachment: 'Rename attachment',
+  deleteAttachment: 'Delete attachment',
+  clearAttachments: 'Clear unreferenced attachments',
+}
+
+function menuActions(item: Dialog, folders: string[]) {
+  if (item.section === 'files') return item.path ? Object.keys(attachmentActions) : ['clearAttachments']
+  if (item.chip) return ['rename', item.directory ? 'move' : 'remove']
+  if (item.tag)
+    return [
+      ...(folders.length ? folderActions : ['add']),
+      'rename',
+      ...(!folders.length || folders.some(emptyFolder) ? ['convert'] : []),
+      ...(folders.length ? ['deleteFolder'] : []),
+    ]
+  if (item.section === 'recent') return ['clear']
+  if (item.section === 'all') return folderActions
+  if (!item.path) return []
+  const { wide, section } = state()
+  return [
+    'add',
+    'tag',
+    ...(wide ? ['clip'] : []),
+    'pin',
+    'bookmark',
+    'replace',
+    'proofread',
+    'rename',
+    'move',
+    'export',
+    'copy',
+    'show',
+    ...(section === 'recent' && item.origin?.closest('nav') ? ['forget'] : []),
+    'delete',
+  ]
+}
 
 function Menu({ item }: { item: Dialog }) {
-  const { prefs, section, wide, assistantAction, root } = useDesk()
-  const { path = '', tag = '', chip, directory, kind, position } = item
+  const { prefs, assistantAction, root } = useDesk()
+  const { path = '', tag = '', chip, kind, position } = item
   const [copy, setCopy] = useState(kind === 'copy'),
     [fallback, setFallback] = useState('')
   const menu = useRef<HTMLDivElement>(null)
@@ -116,38 +156,9 @@ function Menu({ item }: { item: Dialog }) {
     }
   }, [copy, kind, position])
   const folders = tree().get(key(tag))?.folders ?? []
-  const actions = chip
-    ? ['rename', directory ? 'move' : 'remove']
-    : tag
-      ? [
-          ...(folders.length ? folderActions : ['add']),
-          'rename',
-          ...(!folders.length || folders.some(emptyFolder) ? ['convert'] : []),
-          ...(folders.length ? ['deleteFolder'] : []),
-        ]
-      : item.section === 'recent'
-        ? ['clear']
-        : item.section === 'all'
-          ? folderActions
-          : path
-            ? [
-                'add',
-                'tag',
-                ...(wide ? ['clip'] : []),
-                'pin',
-                'bookmark',
-                'replace',
-                'proofread',
-                'rename',
-                'move',
-                'export',
-                'copy',
-                'show',
-                ...(section === 'recent' && item.origin?.closest('nav') ? ['forget'] : []),
-                'delete',
-              ]
-            : []
+  const actions = menuActions(item, folders)
   const names: Record<string, string> = {
+    ...attachmentActions,
     addFolder: 'Add folder',
     clip: 'Clip to the side',
     pin: prefs.home === path ? 'Unpin from home' : 'Pin as home',
@@ -190,7 +201,11 @@ function Menu({ item }: { item: Dialog }) {
           setCopy(true)
       }}
     >
-      <strong>{tag || title(path) || label(item.section ?? '')}</strong>
+      <strong title={item.section === 'files' ? path : undefined}>
+        {tag ||
+          (item.section === 'files' || kind === 'references' ? path : title(path)) ||
+          label(item.section ?? '')}
+      </strong>
       {copy ? (
         <>
           {kind !== 'copy' && (
@@ -257,7 +272,9 @@ function Menu({ item }: { item: Dialog }) {
             key={id}
             data-action={id}
             disabled={
-              (id === 'clear' && !prefs.recent.length) || (id === 'proofread' && !!assistantAction)
+              (id === 'clear' && !prefs.recent.length) ||
+              (id === 'clearAttachments' && !attachmentUsage().unused.length) ||
+              (id === 'proofread' && !!assistantAction)
             }
             onClick={() => {
               if (id === 'copy') return setCopy(true)
@@ -266,6 +283,7 @@ function Menu({ item }: { item: Dialog }) {
             }}
           >
             {names[id] ? t(names[id]) : label(id)}
+            {id === 'renameAttachment' && shortcut('rename') && <kbd>{shortcut('rename')}</kbd>}
             {shortcut(id) && <kbd>{shortcut(id)}</kbd>}
             {id === 'copy' && <ChevronRight />}
           </button>
@@ -813,6 +831,92 @@ function Action({ item }: { item: Dialog }) {
     </form>
   )
 }
+function AttachmentAction({ item }: { item: Dialog }) {
+  const { kind, path = '', paths = [], revision } = item
+  const rename = kind === 'renameAttachment'
+  const [value, setValue] = useState(name(path))
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const stale = useDesk((desk) => desk.snapshot.revision !== revision)
+  async function submit() {
+    if (busy || stale) return
+    setBusy(true)
+    try {
+      if (rename) await renameAttachment(path, value, revision!)
+      else await trashAttachments(path ? [path] : paths, revision!)
+      if (state().dialogs.at(-1) === item) dismiss()
+    } catch (error) {
+      if (!state().dialogs.includes(item)) return notice(error)
+      setError(errorText(error))
+      setBusy(false)
+    }
+  }
+  return (
+    <form
+      id="attachmentAction"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submit()
+      }}
+    >
+      <Heading text={t(attachmentActions[kind])} />
+      {rename ? (
+        <>
+          <label>
+            {t('Name')}
+            <input
+              data-initial
+              required
+              readOnly={busy}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              onFocus={(event) => {
+                const extension = value.lastIndexOf('.')
+                event.target.setSelectionRange(0, extension > 0 ? extension : value.length)
+              }}
+            />
+          </label>
+          <p id="attachmentDescription">{t('Links to this attachment will be updated in all notes.')}</p>
+        </>
+      ) : (
+        <>
+          {path ? (
+            <p id="attachmentDescription">
+              <strong>{path}</strong>
+              <br />
+              {t('Deleting this attachment will break links in these notes.')}
+            </p>
+          ) : (
+            <p id="attachmentDescription">
+              {t('Move all unreferenced attachments in this library to the trash?')}
+            </p>
+          )}
+          <ul>
+            {paths.map((entry) => (
+              <li key={entry}>{entry}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div role="alert">
+        {error || (stale && !busy && t('Library changed. Review the attachments again.'))}
+      </div>
+      <div className="buttons">
+        <button
+          type="button"
+          data-initial={rename ? undefined : 'yes'}
+          disabled={busy}
+          onClick={dismiss}
+        >
+          {t('Cancel')}
+        </button>
+        <button type="submit" className={rename ? 'ask' : 'ask danger'} disabled={busy || stale}>
+          {t(rename ? 'Rename' : 'Move to trash')}
+        </button>
+      </div>
+    </form>
+  )
+}
 function UnsavedNotes({ item }: { item: Dialog }) {
   const { dialogs, drafts, paused } = useDesk()
   const [busy, setBusy] = useState(false)
@@ -1157,6 +1261,7 @@ function Modal({ item }: { item: Dialog }) {
   }
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
   const titles: Record<string, string> = {
+    ...attachmentActions,
     addFolder: 'Add folder',
     branch: item.directory ? 'Rename folder…' : 'Rename tag…',
     choose: 'Choose a folder',
@@ -1201,7 +1306,13 @@ function Modal({ item }: { item: Dialog }) {
       data-tauri-drag-region={menu ? undefined : true}
       aria-label={titles[kind] ? t(titles[kind]) : label(kind)}
       role={kind === 'unsaved' ? 'alertdialog' : undefined}
-      aria-describedby={kind === 'unsaved' ? 'saveWarning' : undefined}
+      aria-describedby={
+        kind === 'unsaved'
+          ? 'saveWarning'
+          : Object.hasOwn(attachmentActions, kind)
+            ? 'attachmentDescription'
+            : undefined
+      }
       className={menu ? 'popup' : ''}
       id={ids[kind]}
       ref={ref}
@@ -1215,6 +1326,8 @@ function Modal({ item }: { item: Dialog }) {
     >
       {menu ? (
         <Menu item={item} />
+      ) : Object.hasOwn(attachmentActions, kind) ? (
+        <AttachmentAction item={item} />
       ) : kind === 'cycleNotes' ? (
         <NoteSwitcher item={item} />
       ) : kind === 'export' ? (

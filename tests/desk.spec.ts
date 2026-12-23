@@ -46,6 +46,11 @@ test.beforeEach(async ({ page }) => {
       libraries['/Other']['Z.md'] = 'Another Z.'
     }
     if (sessionStorage.getItem('attachmentsOnly')) libraries['/Notes'] = {}
+    if (sessionStorage.getItem('attachmentLinks')) {
+      libraries['/Notes']['A.md'] = '![[Attachments/Maps/Site plan.pdf#page=2]] [[Site plan.pdf|Map]]'
+      libraries['/Notes']['Team Work/Plan.md'] = '[Map](../Attachments/Maps/Site%20plan.pdf)'
+      libraries['/Notes']['Z.md'] = '`[[Site plan.pdf]]` `[[Attachments/Spare.txt]]`'
+    }
     if (sessionStorage.getItem('thirdLibrary')) libraries['/Archive'] = { 'Archived.md': 'Old notes.' }
     const libraryOrder = () =>
       JSON.parse(sessionStorage.getItem('libraryOrder') ?? 'null') ?? Object.keys(libraries)
@@ -126,6 +131,24 @@ test.beforeEach(async ({ page }) => {
     const locked = new Set<string>()
     const saveAttempts: string[] = []
     const listeners: Record<string, (event: object) => Promise<void>> = {}
+    function snapshot(root: string) {
+      const notes = libraries[root]
+      const attachments =
+        root === '/Other'
+          ? {}
+          : (JSON.parse(sessionStorage.getItem('attachmentFiles') ?? 'null') ?? {
+              [sessionStorage.getItem('testFile') ?? 'Attachments/Example.txt']: info,
+            })
+      return {
+        notes: Object.fromEntries(
+          Object.entries(notes).map(([path, text]) => [path, { ...info, text }]),
+        ),
+        folders,
+        attachments,
+        revision: JSON.stringify([notes, attachments]),
+        errors: [],
+      }
+    }
     const invoke = async (
       command: string,
       parameters: any = {},
@@ -232,19 +255,32 @@ test.beforeEach(async ({ page }) => {
               window.addEventListener('resume-scan', resolve, { once: true }),
             )
           }
-          return {
-            notes: Object.fromEntries(
-              Object.entries(notes).map(([path, text]) => [path, { ...info, text }]),
-            ),
-            folders,
-            attachments:
-              root === '/Other'
-                ? {}
-                : (JSON.parse(sessionStorage.getItem('attachmentFiles') ?? 'null') ?? {
-                    [sessionStorage.getItem('testFile') ?? 'Attachments/Example.txt']: info,
-                  }),
-            errors: [],
+          return snapshot(root)
+        case 'rename_attachment':
+        case 'trash_attachments': {
+          const { attachments, revision } = snapshot(root)
+          if (parameters.revision !== revision)
+            throw Error('Library changed. Review the attachments again.')
+          if (command === 'rename_attachment') {
+            const destination = path.slice(0, path.lastIndexOf('/') + 1) + parameters.name
+            if (!Object.hasOwn(attachments, path)) throw Error('Missing file')
+            if (Object.hasOwn(attachments, destination)) throw Error('Already exists')
+            for (const update of parameters.updates) {
+              if (notes[update.path] !== update.before) throw Error('File changed on disk')
+              notes[update.path] = update.after
+            }
+            attachments[destination] = attachments[path]
+            delete attachments[path]
+          } else {
+            for (const file of parameters.paths) {
+              if (!Object.hasOwn(attachments, file)) throw Error('Missing file')
+              if (locked.has(file)) throw Error('Trash unavailable')
+              delete attachments[file]
+            }
           }
+          sessionStorage.setItem('attachmentFiles', JSON.stringify(attachments))
+          return
+        }
         case 'change':
           if (change.kind === 'save') {
             saveAttempts.push(path)
@@ -2825,6 +2861,191 @@ test('the sidebar counts all attachments in the active library regardless of the
   await page.locator('#backToNotes').click()
   await pressShortcut(page, 'nextLibrary')
   await expect(count).toHaveText('0')
+})
+
+async function browseLinkedAttachments(page: Page) {
+  await page.evaluate(() => {
+    const info = { size: 25, created: null, modified: 12345 }
+    sessionStorage.setItem('attachmentLinks', 'yes')
+    sessionStorage.setItem(
+      'attachmentFiles',
+      JSON.stringify({
+        'Attachments/Maps/Site plan.pdf': info,
+        'Attachments/Maps/Spare.txt': info,
+        'Attachments/Spare.txt': info,
+      }),
+    )
+  })
+  await page.reload()
+  await page.locator('#attachmentToggle').click()
+}
+
+test('renaming a nested attachment updates Wikilinks and Markdown links while preserving code', async ({
+  page,
+}) => {
+  await browseLinkedAttachments(page)
+  const file = page.locator('[data-file][title="Attachments/Maps/Site plan.pdf"]')
+  await file.press('Shift+F10')
+  await expect(page.getByRole('menuitem', { name: 'Rename attachment' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  const rename = page.getByRole('dialog', { name: 'Rename attachment' })
+  const name = rename.getByRole('textbox', { name: 'Name' })
+  await expect(name).toHaveValue('Site plan.pdf')
+  await name.fill('New plan.pdf')
+  await rename.getByRole('button', { name: 'Rename' }).click()
+  await expect(rename).toHaveCount(0)
+  await expect(file).toHaveCount(0)
+  const renamed = page.locator('#fileTable tbody tr').filter({ hasText: 'New plan.pdf' })
+  await expect(renamed.locator('[data-file]')).toHaveAttribute('title', 'Attachments/Maps/New plan.pdf')
+  await expect(renamed.locator('[data-refs]')).toHaveAccessibleName('2 notes')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual({
+    'A.md': '![[Attachments/Maps/New plan.pdf#page=2]] [[New plan.pdf|Map]]',
+    'Team Work/Plan.md': '[Map](../Attachments/Maps/New%20plan.pdf)',
+    'Z.md': '`[[Site plan.pdf]]` `[[Attachments/Spare.txt]]`',
+  })
+})
+
+test('attachment renames reject collisions and stale references without changing either file', async ({
+  page,
+}) => {
+  await browseLinkedAttachments(page)
+  const file = page.locator('[data-file][title="Attachments/Maps/Site plan.pdf"]')
+  await file.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Rename attachment' }).click()
+  const rename = page.getByRole('dialog', { name: 'Rename attachment' })
+  const name = rename.getByRole('textbox', { name: 'Name' })
+  const apply = rename.getByRole('button', { name: 'Rename' })
+  await name.fill('Spare.txt')
+  await apply.click()
+  await expect(rename.getByRole('alert')).toContainText('Already exists')
+  await name.fill('New plan.pdf')
+  await page.evaluate(() => {
+    ;(window as any).libraries['/Notes']['Team Work/Plan.md'] = 'External edit'
+  })
+  await apply.click()
+  await expect(page.getByText('Library changed. Review the attachments again.')).toBeVisible()
+  await expect(file).toBeVisible()
+  await expect(page.locator('[data-file]')).toHaveCount(3)
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toMatchObject({
+    'A.md': '![[Attachments/Maps/Site plan.pdf#page=2]] [[Site plan.pdf|Map]]',
+    'Team Work/Plan.md': 'External edit',
+  })
+})
+
+test('deleting a linked attachment warns once per referring note and leaves the notes intact', async ({
+  page,
+}) => {
+  await browseLinkedAttachments(page)
+  const notes = () => page.evaluate(() => (window as any).libraries['/Notes'])
+  const before = await notes()
+  const file = page.locator('[data-file][title="Attachments/Maps/Site plan.pdf"]')
+  const remove = page.getByRole('menuitem', { name: 'Delete attachment' })
+  await file.press('Shift+F10')
+  await expect(remove).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await expect(remove).toBeFocused()
+  await page.keyboard.press('Enter')
+  const warning = page.locator('dialog')
+  await expect(warning).toContainText('Attachments/Maps/Site plan.pdf')
+  await expect(warning.getByRole('listitem')).toHaveText(['A.md', 'Team Work/Plan.md'])
+  await expect(warning.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(file).toBeFocused()
+  await expect(page.locator('[data-file]')).toHaveCount(3)
+
+  await file.click({ button: 'right' })
+  await remove.click()
+  await warning.getByRole('button', { name: 'Move to trash' }).click()
+  await expect(warning).toHaveCount(0)
+  await expect(file).toHaveCount(0)
+  await expect(page.locator('[data-file]')).toHaveCount(2)
+  await expect(page.locator('#attachmentToggle .count')).toHaveText('2')
+  expect(await notes()).toEqual(before)
+})
+
+test('clearing unreferenced attachments reviews all unused paths across filters', async ({ page }) => {
+  await browseLinkedAttachments(page)
+  await page.locator('#fileFilter').fill('Site plan')
+  const file = page.locator('[data-file]')
+  const clear = page.getByRole('menuitem', { name: 'Clear unreferenced attachments' })
+  await file.click({ button: 'right' })
+  await clear.click()
+  const review = page.locator('dialog')
+  await expect(review.getByRole('listitem')).toHaveText([
+    'Attachments/Maps/Spare.txt',
+    'Attachments/Spare.txt',
+  ])
+  const cancel = review.getByRole('button', { name: 'Cancel' })
+  await expect(cancel).toBeFocused()
+  await cancel.click()
+  await expect(page.locator('#attachmentToggle .count')).toHaveText('3')
+
+  await file.click({ button: 'right' })
+  await clear.click()
+  await review.getByRole('button', { name: 'Move to trash' }).click()
+  await expect(review).toHaveCount(0)
+  await expect(page.locator('#attachmentToggle .count')).toHaveText('1')
+  await page.locator('#fileFilter').clear()
+  await expect(file).toHaveAttribute('title', 'Attachments/Maps/Site plan.pdf')
+  await file.click({ button: 'right' })
+  await expect(clear).toBeDisabled()
+})
+
+test('cleanup stops if another note links an attachment after review', async ({ page }) => {
+  await browseLinkedAttachments(page)
+  await page.locator('[data-file]').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Clear unreferenced attachments' }).click()
+  await expect(page.locator('dialog')).toContainText('Attachments/Spare.txt')
+  await page.evaluate(() => {
+    ;(window as any).libraries['/Notes']['Z.md'] = '[[Attachments/Spare.txt]]'
+  })
+  await page.getByRole('button', { name: 'Move to trash' }).click()
+  await expect(page.getByText('Library changed. Review the attachments again.')).toBeVisible()
+  await expect(page.locator('[data-file]')).toHaveCount(3)
+  await expect(page.locator('[data-refs].unused')).toHaveCount(1)
+})
+
+test('attachment actions wait for pending edits before checking references', async ({ page }) => {
+  await page.evaluate(() => (window as any).locked.add('A.md'))
+  await replaceNoteBody(page, ['See [[Example.txt]].'])
+  await page.locator('#attachmentToggle').click()
+  const file = page.locator('[data-file]')
+  const remove = page.getByRole('menuitem', { name: 'Delete attachment' })
+  await file.click({ button: 'right' })
+  await remove.click()
+  await expect(page.locator('#notice')).toContainText('A.md: Autosave paused')
+  await expect(file).toBeVisible()
+  await page.evaluate(() => (window as any).locked.clear())
+  await file.click({ button: 'right' })
+  await remove.click()
+  await expect(page.getByRole('listitem')).toHaveText(['A.md'])
+  await page.keyboard.press('Escape')
+  await file.press('F2')
+  const heading = page.getByRole('dialog', { name: 'Rename attachment' })
+  await heading.getByRole('textbox').fill('Sample.txt')
+  await heading.getByRole('button', { name: 'Rename' }).click()
+  await expect(file).toHaveAttribute('title', 'Attachments/Sample.txt')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['A.md'])).toContain(
+    'See [[Sample.txt]].',
+  )
+})
+
+test('deleting one unused attachment respects a trash failure and works on retry', async ({ page }) => {
+  await browseLinkedAttachments(page)
+  const spare = page.locator('#fileTable tbody tr').filter({
+    has: page.locator('[data-file][title="Attachments/Spare.txt"]'),
+  })
+  const remove = page.getByRole('menuitem', { name: 'Delete attachment' })
+  await page.evaluate(() => (window as any).locked.add('Attachments/Spare.txt'))
+  await spare.locator('td').first().click({ button: 'right' })
+  await remove.click()
+  await expect(page.locator('#notice')).toContainText('Trash unavailable')
+  await expect(page.locator('[data-file]')).toHaveCount(3)
+  await page.evaluate(() => (window as any).locked.clear())
+  await spare.locator('td').first().click({ button: 'right' })
+  await remove.click()
+  await expect(spare).toHaveCount(0)
+  await expect(page.locator('[data-file]')).toHaveCount(2)
 })
 
 async function openAttachment(page: Page, filename: string, data: string) {

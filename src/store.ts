@@ -8,12 +8,16 @@ import {
   childBranches,
   defaults,
   inDotFolder,
+  join,
   key,
+  name,
+  parent,
   parseNote,
   recent,
   renameTags,
   reordered,
   title,
+  validFilename,
   type PathRename,
   type Snapshot,
   type Preferences,
@@ -21,7 +25,7 @@ import {
   type Note,
   type Info,
 } from './model'
-import { rewrite, type Link } from './links'
+import { referenceIndex, rewrite, type Link } from './links'
 import { languageFor, quantity, translate } from './languages'
 import { draftsFile, loadSettings, settings, type Drafts, type General } from './settingsStorage'
 
@@ -36,6 +40,7 @@ export type Dialog = Target & {
   wikilink?: { source: Note; link: Link; offset: number }
   tab?: string
   paths?: string[]
+  revision?: string
   releaseKey?: string
   leaving?: 'close' | 'restart'
   page?: number
@@ -44,7 +49,7 @@ export type Dialog = Target & {
   restoreFocus?: () => void
   position?: { x: number; y: number }
 }
-const empty: Snapshot = { notes: {}, attachments: {}, folders: {}, errors: [] }
+const empty: Snapshot = { revision: '', notes: {}, attachments: {}, folders: {}, errors: [] }
 type State = {
   roots: string[]
   root: string
@@ -162,6 +167,26 @@ export function dismiss() {
 export const current = (path = state().active) => state().notes.find((note) => note.path === path)
 export const paths = () => state().notes.map((note) => note.path)
 export const files = () => [...paths(), ...Object.keys(state().snapshot.attachments)]
+let previousUsage:
+  | {
+      notes: Note[]
+      attachments: Snapshot['attachments']
+      references: Map<string, Note[]>
+      unused: string[]
+    }
+  | undefined
+export function attachmentUsage() {
+  const {
+    notes,
+    snapshot: { attachments },
+  } = state()
+  if (previousUsage?.notes !== notes || previousUsage.attachments !== attachments) {
+    const references = referenceIndex(notes, files())
+    const unused = Object.keys(attachments).filter((path) => !references.has(path))
+    previousUsage = { notes, attachments, references, unused }
+  }
+  return previousUsage
+}
 let previousTree:
   { notes: Note[]; folders: Snapshot['folders']; branches: ReturnType<typeof branches> } | undefined
 export function tree() {
@@ -386,7 +411,11 @@ async function writeDraft(path: string, draft: Drafts[string], before: string) {
   const info = await change(path, { kind: 'save', before, after: draft.text })
   const { snapshot, drafts } = state()
   patch({
-    snapshot: { ...snapshot, notes: { ...snapshot.notes, [path]: { ...info, text: draft.text } } },
+    snapshot: {
+      ...snapshot,
+      revision: '',
+      notes: { ...snapshot.notes, [path]: { ...info, text: draft.text } },
+    },
   })
   if (drafts[path]?.text === draft.text) dropDraft(path)
   else if (drafts[path]) {
@@ -521,6 +550,7 @@ export async function switchLibrary(root: string) {
   await flush()
   await serial(async () => {
     for (const path of scheduledSaves.keys()) cancelSave(path)
+    previousUsage = undefined
     patch({
       root,
       clip: '',
@@ -590,22 +620,61 @@ export function perform(operation: () => Promise<void>) {
 export function ensureSaved(path: string) {
   if (state().drafts[path]) throw Error(path + ': ' + t('Autosave paused'))
 }
+export function reviewAttachments() {
+  const { root } = state()
+  return serial(async () => {
+    if (root !== state().root) throw Error('Library changed')
+    for (const path of Object.keys(state().drafts)) {
+      await save(path)
+      ensureSaved(path)
+    }
+    if (!state().snapshot.revision) await reload()
+    const { snapshot } = state()
+    if (snapshot.errors.length) throw Error('Could not check all notes for attachment links.')
+    return { revision: snapshot.revision, ...attachmentUsage() }
+  })
+}
+
+function changeAttachments(revision: string, operation: (root: string) => Promise<void>) {
+  const { root } = state()
+  return perform(async () => {
+    if (root !== state().root || revision !== state().snapshot.revision)
+      throw Error('Library changed. Review the attachments again.')
+    for (const path of Object.keys(state().drafts)) ensureSaved(path)
+    await operation(root)
+  })
+}
+export function trashAttachments(paths: string[], revision: string) {
+  return changeAttachments(revision, (root) => invoke('trash_attachments', { root, paths, revision }))
+}
+function linkUpdates(mapping: Map<string, string>, renames: PathRename[] = []) {
+  const original = files()
+  return state()
+    .notes.map((note) => {
+      const linked = rewrite(note, original, mapping)
+      const after = renames.length ? renameTags(note, renames, linked) : linked
+      return { path: note.path, before: note.text, after }
+    })
+    .filter((update) => update.before !== update.after)
+}
+export async function renameAttachment(path: string, value: string, revision: string) {
+  const filename = value.trim()
+  if (!validFilename(filename) || /[#\]`]/.test(filename)) throw Error('Invalid name')
+  if (filename === name(path)) return
+  await changeAttachments(revision, async (root) => {
+    const updates = linkUpdates(new Map([[path, join(parent(path), filename)]]))
+    await invoke('rename_attachment', { root, path, name: filename, revision, updates })
+  })
+}
 export async function relocate(
   mapping: Map<string, string>,
   operation: () => Promise<unknown>,
   renames: PathRename[] = [],
 ) {
   const { notes, prefs, active, clip } = state()
-  const before = files()
   const next = (path: string) => mapping.get(path) ?? path
-  const updates = notes
-    .map((note) => {
-      const linked = rewrite(note, before, mapping)
-      const text = renames.length ? renameTags(note, renames, linked) : linked
-      return { note, text }
-    })
-    .filter(({ note, text }) => note.text !== text)
-  for (const path of [...mapping.keys(), ...updates.map((item) => item.note.path)]) ensureSaved(path)
+  const updates = linkUpdates(mapping, renames)
+  for (const path of [...mapping.keys(), ...updates.map((item) => item.path)]) ensureSaved(path)
   await operation()
   patch({
     notes: notes.map((note) => (mapping.has(note.path) ? parseNote(next(note.path), note.text) : note)),
@@ -620,11 +689,13 @@ export async function relocate(
   })
   patch({ active: next(active), clip: next(clip) })
   const failures = []
-  for (const { note, text } of updates)
+  for (const update of updates)
     try {
-      const path = next(note.path)
-      await change(path, { kind: 'save', before: note.text, after: text })
-      patch({ notes: state().notes.map((item) => (item.path === path ? parseNote(path, text) : item)) })
+      const path = next(update.path)
+      await change(path, { kind: 'save', before: update.before, after: update.after })
+      patch({
+        notes: state().notes.map((item) => (item.path === path ? parseNote(path, update.after) : item)),
+      })
     } catch (error) {
       failures.push(error)
     }

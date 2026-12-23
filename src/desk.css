@@ -1173,11 +1173,12 @@ nav [data-tag].dropTarget {
   border-top: 1px solid var(--separator, var(--line));
   margin: 5px 6px;
 }
-#actions :is([data-action='deleteNote'], [data-action='deleteFolder']),
+#actions :is([data-action^='delete'], [data-action='clearAttachments']),
 #noteForm [role='alert'] {
   color: var(--danger);
 }
-#actions :is([data-action='deleteNote'], [data-action='deleteFolder']):is(:hover, :focus-visible) {
+#actions
+  :is([data-action^='delete'], [data-action='clearAttachments']):enabled:is(:hover, :focus-visible) {
   background: var(--deleteHover, var(--warnBg));
 }
 #noteForm :is(input:not([type='checkbox']), textarea) {
@@ -1277,10 +1278,10 @@ nav [data-tag].dropTarget {
   color: white;
   padding-inline: 16px;
 }
-#noteForm [type='submit'].danger {
+:is(#noteForm, #attachmentAction) [type='submit'].danger {
   background: var(--destructive, #873e2e);
 }
-#noteForm [type='submit']:hover {
+:is(#noteForm, #attachmentAction) [type='submit']:hover {
   filter: brightness(0.9);
 }
 .noteBody {

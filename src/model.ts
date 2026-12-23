@@ -4,6 +4,7 @@ import { splitNoteText } from './noteText'
 export type Info = { created: number | null; modified: number | null; size: number }
 export type Inventory = { notes: number; folders: number; others: number; revision: string }
 export type Snapshot = {
+  revision: string
   notes: Record<string, Info & { text: string }>
   attachments: Record<string, Info>
   folders: Record<string, Inventory>
@@ -94,17 +95,12 @@ export const inDotFolder = (path: string) =>
   parent(path)
     .split('/')
     .some((part) => part.startsWith('.'))
+export const validFilename = (part: string) =>
+  !!part.trim() &&
+  !/[/\\:*?"<>|\x00-\x1F]|[. ]$/.test(part) &&
+  !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part)
 export const validPath = (path: string) =>
-  !inDotFolder(path) &&
-  path
-    .split('/')
-    .every(
-      (part) =>
-        !!part.trim() &&
-        !/[\\:*?"<>|\x00-\x1F]|[. ]$/.test(part) &&
-        !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part),
-    ) &&
-  !/^attachments(\/|$)/i.test(path)
+  !inDotFolder(path) && path.split('/').every(validFilename) && !/^attachments(\/|$)/i.test(path)
 export const validTag = (tag: string) =>
   !!tag && tag.split('/').every(Boolean) && !/[#,\[\]\n]/.test(tag)
 export function reordered<Item>(items: Item[], from: number, to: number) {

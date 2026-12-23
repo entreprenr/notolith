@@ -21,10 +21,12 @@ import {
   perform,
   preference,
   relocate,
+  reviewAttachments,
   select,
   state,
   switchLibrary,
   t,
+  trashAttachments,
   tree,
   turn,
   type Dialog,
@@ -142,7 +144,10 @@ export function target(element: Element | null): Partial<Dialog> {
     directory,
     section,
     chip: !!chip,
-    origin: element?.closest<HTMLElement>('button,input,[contenteditable]') ?? row,
+    origin:
+      element?.closest<HTMLElement>('button,input,[contenteditable]') ??
+      row.querySelector<HTMLElement>('[data-file]') ??
+      row,
   }
 }
 export function context(element: HTMLElement, x?: number, y?: number) {
@@ -229,6 +234,19 @@ export async function exportPdf(request: PdfRequest, options: PdfOptions) {
     notice(error)
   }
 }
+async function attachmentAction(id: string, { path, origin }: Partial<Dialog>) {
+  const { revision, references, unused, attachments } = await reviewAttachments()
+  if (id === 'clearAttachments') {
+    if (unused.length) dialog(id, { paths: unused, origin, revision })
+    return
+  }
+  if (!path || !attachments[path]) throw Error('Missing file')
+  if (id === 'rename' || id === 'renameAttachment')
+    return dialog('renameAttachment', { path, origin, revision })
+  const sources = references.get(path)
+  if (!sources) return trashAttachments([path], revision)
+  dialog('deleteAttachment', { path, paths: sources.map((note) => note.path), origin, revision })
+}
 export function run(id: string, options: Partial<Dialog> = {}) {
   const { root, roots, prefs, active, files, section } = state()
   const path = options.path || (!files ? active : '')
@@ -272,6 +290,12 @@ export function run(id: string, options: Partial<Dialog> = {}) {
   if (id === 'chat' && eligible() && !files) return patch({ clip: 'chat' })
   if (['bookmarks', 'recent', 'all'].includes(id)) return focusSection(id)
   if (id === 'files') return patch({ files: true })
+  if (
+    options.section === 'files' &&
+    (id === 'clearAttachments' ||
+      (options.path && ['renameAttachment', 'deleteAttachment', 'rename'].includes(id)))
+  )
+    return attachmentAction(id, options).catch(notice)
   if (id === 'clear') return membership('recent', [])
   if (id === 'forget')
     return membership(

@@ -126,19 +126,35 @@ function relative(source: string, target: string) {
   }
   return '../'.repeat(from.length) + to.join('/')
 }
+
+function markdownPath(path: string) {
+  return encodeURI(path).replaceAll('#', '%23').replaceAll('(', '%28').replaceAll(')', '%29')
+}
+
+function attachmentReference(link: Link, path: string, source: string, files: string[]) {
+  const prefix = link.path.slice(0, link.path.lastIndexOf('/') + 1)
+  const candidate = prefix + (link.wiki ? name(path) : markdownPath(name(path)))
+  if (resolve({ path: candidate, wiki: link.wiki }, source, files) === path) return candidate
+  return link.wiki ? path : markdownPath(relative(source, path))
+}
+
 export function rewrite(note: Note, files: string[], mapping: Map<string, string>) {
   const moved = (path: string) => mapping.get(path) ?? path
   const updated = files.map(moved)
+  const source = moved(note.path)
   let body = note.body
   for (const link of links(body).reverse()) {
     const target = resolve(link, note.path, files)
-    if (!target || !link.path || resolve(link, moved(note.path), updated) === moved(target)) continue
+    if (!target || !link.path) continue
     const path = moved(target)
-    const reference = link.wiki
-      ? path.startsWith('Attachments/')
-        ? path
-        : shortest(path, updated) + (/\.md$/i.test(link.path) ? path.slice(-3) : '')
-      : encodeURI(relative(moved(note.path), path)).replaceAll('#', '%23')
+    const attachment = /^attachments\//i.test(path)
+    const renamedAttachment = attachment && target !== path
+    if (!renamedAttachment && resolve(link, source, updated) === path) continue
+    const reference = attachment
+      ? attachmentReference(link, path, source, updated)
+      : link.wiki
+        ? shortest(path, updated) + (/\.md$/i.test(link.path) ? path.slice(-3) : '')
+        : markdownPath(relative(source, path))
     body = body.slice(0, link.start) + reference + body.slice(link.end)
   }
   return note.prefix + body

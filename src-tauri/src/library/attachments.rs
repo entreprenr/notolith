@@ -1,4 +1,4 @@
-use super::{invalid, move_path, resolve};
+use super::{info, invalid, move_path, resolve, save_note, scan, trash, Snapshot};
 use same_file::Handle;
 use std::{
     collections::HashSet,
@@ -188,11 +188,310 @@ pub fn from_file(root: &Path, note: &str, source: &Path, cut: bool) -> io::Resul
     copy_file(&directory, &name, &source, cut)
 }
 
+fn reviewed_library(root: &Path, revision: &str) -> io::Result<Snapshot> {
+    let snapshot = scan(root)?;
+    if !snapshot.errors.is_empty() {
+        return Err(invalid("Could not check all notes for attachment links."));
+    }
+    if revision != snapshot.revision {
+        return Err(invalid("Library changed. Review the attachments again."));
+    }
+    Ok(snapshot)
+}
+
+fn reviewed_file(root: &Path, relative: &str, snapshot: &Snapshot) -> io::Result<PathBuf> {
+    let expected = snapshot
+        .attachments
+        .get(relative)
+        .ok_or_else(|| invalid("Missing file"))?;
+    let path = resolve(root, relative, true)?;
+    let metadata = path.symlink_metadata()?;
+    if !metadata.is_file() || info(&metadata) != *expected {
+        return Err(invalid("File changed on disk"));
+    }
+    Ok(path)
+}
+
+pub fn trash_attachments(root: &Path, paths: &[String], revision: &str) -> io::Result<()> {
+    trash_reviewed(root, paths, revision, trash::move_to_trash)
+}
+
+fn trash_reviewed(
+    root: &Path,
+    paths: &[String],
+    revision: &str,
+    move_to_trash: impl Fn(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    let snapshot = reviewed_library(root, revision)?;
+    let mut unique = HashSet::new();
+    for path in paths {
+        if !unique.insert(path) {
+            return Err(invalid("Duplicate attachment"));
+        }
+        reviewed_file(root, path, &snapshot)?;
+    }
+    let mut failures = Vec::new();
+    for path in paths {
+        let file = reviewed_file(root, path, &snapshot)?;
+        if let Err(error) = move_to_trash(&file) {
+            failures.push(format!("{path}: {error}"));
+        }
+    }
+    if !failures.is_empty() {
+        return Err(io::Error::other(failures.join("\n")));
+    }
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+pub struct LinkUpdate {
+    path: String,
+    before: String,
+    after: String,
+}
+
+impl LinkUpdate {
+    fn write(&self, root: &Path, recovery: &Path, undo: bool) -> io::Result<()> {
+        let path = resolve(root, &self.path, false)?;
+        let (before, after) = if undo {
+            (&self.after, &self.before)
+        } else {
+            (&self.before, &self.after)
+        };
+        save_note(root, &self.path, &path, before, after, recovery)
+            .map_err(|error| io::Error::other(format!("{}: {error}", self.path)))
+    }
+}
+
+pub fn rename(
+    root: &Path,
+    relative: &str,
+    name: &str,
+    revision: &str,
+    updates: &[LinkUpdate],
+    recovery: &Path,
+) -> io::Result<()> {
+    if attachment_name(name)? != name || name.chars().any(char::is_control) {
+        return Err(invalid("Invalid name"));
+    }
+    let snapshot = reviewed_library(root, revision)?;
+    let source = reviewed_file(root, relative, &snapshot)?;
+    let (folder, original) = relative.rsplit_once('/').unwrap();
+    let requested = key(name);
+    for entry in fs::read_dir(source.parent().unwrap())? {
+        let entry = entry?.file_name();
+        if entry != original && key(&entry.to_string_lossy()) == requested {
+            return Err(invalid("Already exists"));
+        }
+    }
+    let destination = resolve(root, &format!("{folder}/{name}"), true)?;
+    for update in updates {
+        if !snapshot
+            .notes
+            .get(&update.path)
+            .is_some_and(|note| note.text == update.before)
+        {
+            return Err(invalid("File changed on disk"));
+        }
+    }
+    move_path(&source, &destination)?;
+    for (index, update) in updates.iter().enumerate() {
+        if let Err(error) = update.write(root, recovery, false) {
+            let mut errors = vec![error.to_string()];
+            for previous in updates[..index].iter().rev() {
+                if let Err(restore) = previous.write(root, recovery, true) {
+                    errors.push(format!("Could not restore {restore}"));
+                }
+            }
+            if let Err(restore) = move_path(&destination, &source) {
+                errors.push(format!("Could not restore {relative}: {restore}"));
+            }
+            return Err(io::Error::other(errors.join("\n")));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::{Duration, UNIX_EPOCH};
     use tempfile::tempdir;
+
+    #[test]
+    fn rename_changes_only_the_filename_and_reviewed_notes() -> io::Result<()> {
+        let library = tempdir()?;
+        let root = library.path().canonicalize()?;
+        let old = "attachments/Plans/Trip.md";
+        let bytes = [0, 255, 24];
+        fs::create_dir_all(root.join("attachments/Plans"))?;
+        fs::write(root.join(old), bytes)?;
+        fs::write(root.join("attachments/Plans/New.md"), "other")?;
+        fs::write(root.join("List.md"), "[[Trip.md]]")?;
+        let updates = [LinkUpdate {
+            path: "List.md".into(),
+            before: "[[Trip.md]]".into(),
+            after: "[[My trip.md]]".into(),
+        }];
+        let revision = scan(&root)?.revision;
+        let rename_file = |name| {
+            rename(
+                &root,
+                old,
+                name,
+                &revision,
+                &updates,
+                &root.join(".recovery"),
+            )
+        };
+        for name in [
+            "../New.md",
+            "New.md",
+            "NEW.md",
+            "Bad#anchor",
+            "x]y",
+            "x/y",
+            ".",
+        ] {
+            assert!(rename_file(name).is_err());
+        }
+        assert_eq!(fs::read_to_string(root.join("List.md"))?, "[[Trip.md]]");
+        rename_file("My trip.md")?;
+        assert!(!root.join(old).exists());
+        assert_eq!(fs::read(root.join("attachments/Plans/My trip.md"))?, bytes);
+        assert_eq!(fs::read(root.join("attachments/Plans/New.md"))?, b"other");
+        assert_eq!(fs::read_to_string(root.join("List.md"))?, "[[My trip.md]]");
+        Ok(())
+    }
+
+    #[test]
+    fn failed_link_update_restores_the_file_and_previous_notes() -> io::Result<()> {
+        let library = tempdir()?;
+        let root = library.path().canonicalize()?;
+        let path = from_bytes(&root, "Map.png", b"map")?;
+        let updates = ["First.md", "Second.md"].map(|note| LinkUpdate {
+            path: note.into(),
+            before: "[[Map.png]]".into(),
+            after: "[[Site.png]]".into(),
+        });
+        for update in &updates {
+            fs::write(root.join(&update.path), &update.before)?;
+        }
+        let locked = root.join("Second.md");
+        let mut permissions = locked.metadata()?.permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&locked, permissions)?;
+        let revision = scan(&root)?.revision;
+        let result = rename(
+            &root,
+            &path,
+            "Site.png",
+            &revision,
+            &updates,
+            &root.join(".recovery"),
+        );
+        assert!(result.unwrap_err().to_string().contains("Second.md"));
+        assert_eq!(fs::read(root.join(path))?, b"map");
+        assert!(!root.join("Attachments/Site.png").exists());
+        for update in updates {
+            assert_eq!(fs::read_to_string(root.join(update.path))?, update.before);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn trash_validates_the_entire_selection_before_moving_any_files() -> io::Result<()> {
+        let library = tempdir()?;
+        let root = library.path().canonicalize()?;
+        let first = from_bytes(&root, "Example.txt", b"first")?;
+        let second = from_bytes(&root, "Example.md", b"second")?;
+        fs::write(root.join("Note.md"), "note")?;
+        fs::create_dir(root.join("Attachments/.hidden"))?;
+        fs::write(root.join("Attachments/.hidden/File.txt"), "private")?;
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(root.join("Note.md"), root.join("Attachments/Link"))?;
+        let revision = scan(&root)?.revision;
+        for invalid in [
+            "Note.md",
+            "Attachments",
+            "Attachments/Link",
+            "Attachments/../Note.md",
+            "Attachments/.hidden/File.txt",
+            &first,
+        ] {
+            let paths = [first.clone(), invalid.into()];
+            assert!(
+                trash_reviewed(&root, &paths, &revision, |_| panic!("unexpected trash")).is_err()
+            );
+        }
+        let trash = tempdir()?;
+        trash_reviewed(&root, &[first, second], &revision, |file| {
+            fs::rename(file, trash.path().join(file.file_name().unwrap()))
+        })?;
+        assert!(scan(&root)?.attachments.is_empty());
+        assert_eq!(fs::read(trash.path().join("Example.txt"))?, b"first");
+        assert_eq!(fs::read(trash.path().join("Example.md"))?, b"second");
+        assert_eq!(fs::read(root.join("Note.md"))?, b"note");
+        assert_eq!(
+            fs::read(root.join("Attachments/.hidden/File.txt"))?,
+            b"private"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn unavailable_trash_preserves_the_failed_file_and_reports_its_path() -> io::Result<()> {
+        let library = tempdir()?;
+        let root = library.path().canonicalize()?;
+        let unavailable = from_bytes(&root, "Offline.pdf", b"keep")?;
+        let other = from_bytes(&root, "Map.png", b"map")?;
+        let revision = scan(&root)?.revision;
+        let trash = tempdir()?;
+        let result = trash_reviewed(&root, &[unavailable.clone(), other], &revision, |file| {
+            if file == root.join(&unavailable) {
+                return Err(ErrorKind::Unsupported.into());
+            }
+            fs::rename(file, trash.path().join("Map.png"))
+        });
+        assert!(result.unwrap_err().to_string().contains(&unavailable));
+        assert_eq!(fs::read(root.join(unavailable))?, b"keep");
+        assert_eq!(fs::read(trash.path().join("Map.png"))?, b"map");
+        Ok(())
+    }
+
+    #[test]
+    fn attachment_actions_stop_on_new_links_changed_files_and_unreadable_notes() -> io::Result<()> {
+        let library = tempdir()?;
+        let root = library.path().canonicalize()?;
+        let path = from_bytes(&root, "Example.txt", b"before")?;
+        let check = |revision: &str| {
+            assert!(
+                trash_reviewed(&root, std::slice::from_ref(&path), revision, |_| panic!(
+                    "unexpected trash"
+                ))
+                .is_err()
+            );
+            assert!(rename(
+                &root,
+                &path,
+                "New.txt",
+                revision,
+                &[],
+                &root.join(".recovery")
+            )
+            .is_err());
+        };
+        let initial = scan(&root)?.revision;
+        fs::write(root.join("Plan.md"), "[[Example.txt]]")?;
+        check(&initial);
+        let revised = scan(&root)?.revision;
+        fs::write(root.join(&path), "replacement")?;
+        check(&revised);
+        fs::write(root.join("Plan.md"), [255])?;
+        check(&scan(&root)?.revision);
+        assert_eq!(fs::read(root.join(path))?, b"replacement");
+        Ok(())
+    }
 
     #[test]
     fn copies_bytes_without_replacing_files_or_directories() {

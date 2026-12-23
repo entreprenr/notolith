@@ -48,6 +48,20 @@ export const french: typeof german = {
   'Ask a question…': 'Posez une question…',
   'Ask your library': 'Interroger la bibliothèque',
   Attachments: 'Pièces jointes',
+  'Rename attachment': 'Renommer la pièce jointe',
+  'Delete attachment': 'Supprimer la pièce jointe',
+  'Clear unreferenced attachments': 'Supprimer les pièces jointes sans lien',
+  'Links to this attachment will be updated in all notes.':
+    'Les liens vers cette pièce jointe seront mis à jour dans toutes les notes.',
+  'Deleting this attachment will break links in these notes.':
+    'Si vous supprimez cette pièce jointe, les liens dans ces notes ne fonctionneront plus.',
+  'Move all unreferenced attachments in this library to the trash?':
+    'Mettre à la corbeille toutes les pièces jointes sans lien de cette bibliothèque ?',
+  'Move to trash': 'Mettre à la corbeille',
+  'Library changed. Review the attachments again.':
+    'La bibliothèque a changé. Vérifiez à nouveau les pièces jointes.',
+  'Could not check all notes for attachment links.':
+    'Impossible de vérifier les liens vers les pièces jointes dans toutes les notes.',
   'Automatic Updates': 'Mises à jour automatiques',
   'Autosave paused': 'Enregistrement automatique suspendu',
   'Unsaved notes': 'Notes non enregistrées',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import {
   ArrowDown,
@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  attachmentUsage,
   countLabel,
   date,
   dialog,
@@ -32,7 +33,6 @@ import {
 } from './store'
 import { fullscreen, hint } from './commands'
 import { name, parent } from './model'
-import { referenceIndex } from './links'
 import { image, loadImage, openFile } from './markdown'
 import { arrow } from './Sidebar'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -62,7 +62,7 @@ function navigateAttachments(event: React.KeyboardEvent) {
 }
 
 export function Attachments() {
-  const { snapshot, notes } = useDesk()
+  const { snapshot } = useDesk()
   const [query, setQuery] = useState(''),
     [order, setOrder] = useState<(typeof sortColumns)[number]['id']>('name'),
     [direction, setDirection] = useState(1)
@@ -76,10 +76,7 @@ export function Attachments() {
           : (attachments[a][order] ?? 0) - (attachments[b][order] ?? 0)
       return direction * (compare || a.localeCompare(b))
     })
-  const indexByPath = useMemo(
-    () => referenceIndex(notes, [...Object.keys(snapshot.notes), ...Object.keys(attachments)]),
-    [notes, snapshot],
-  )
+  const { references } = attachmentUsage()
   return (
     <>
       <div id="fileBar" data-tauri-drag-region>
@@ -102,7 +99,7 @@ export function Attachments() {
       </div>
       <section>
         <div className="filePageShade" aria-hidden="true" />
-        <div id="fileBrowser">
+        <div id="fileBrowser" data-section="files">
           <table id="fileTable">
             <colgroup>
               <col className="typeCol" />
@@ -135,12 +132,14 @@ export function Attachments() {
             </thead>
             <tbody onKeyDown={navigateAttachments}>
               {files.map((path, index) => {
-                const sources = (indexByPath.get(path) ?? []).map((note) => note.path)
+                const sources = (references.get(path) ?? []).map((note) => note.path)
                 const { size, created, modified } = attachments[path]
                 const description = countLabel(sources.length, 'note', 'notes')
                 return (
                   <tr
                     key={path}
+                    data-section="files"
+                    data-path={path}
                     onClick={(event) => {
                       event.currentTarget.querySelector('button')?.focus()
                       openFile(path)

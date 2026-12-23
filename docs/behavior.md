@@ -159,7 +159,7 @@ Names match case-insensitively after Unicode normalization and trimming around s
 
 Merge prompts focus **Cancel**. Cancelling returns to the typed name. Folder operations recheck the relevant directory revisions. In-app moves remap reading positions, bookmarks, home, recent paths, the active note and clip, and attempt to repair resolved links. **A move can succeed even when a later link or tag rewrite fails.** Review reported files before retrying.
 
-Deleting a note or a nonempty folder requires confirmation. Folder counts include hidden contents, subdirectories and other files. A change to the reviewed inventory can stop deletion. An empty folder can be removed immediately. Deletion uses filesystem removal, bypasses the trash and can leave broken references. Removing a folder does not erase matching tags from surviving notes.
+Deleting a note or a nonempty folder requires confirmation. Folder counts include hidden contents, subdirectories and other files. A change to the reviewed inventory can stop deletion. An empty folder can be removed immediately. Note and folder deletion bypasses the trash and can leave broken references. Removing a folder does not erase matching tags from surviving notes.
 
 ## Links and embeds
 
@@ -253,7 +253,17 @@ Drag files from your file manager into the note body to copy them into `Attachme
 - Existing files stay intact. Repeated names become `map (1).png`, `map (2).png` and so on. Characters that conflict with Wikilinks or library paths, such as `#` and `]`, become underscores.
 - Cutting moves the file and preserves its timestamps on the same filesystem. Across filesystems, creation time depends on platform support. If the copy succeeds but the original cannot be removed, Notolith inserts the link and shows a warning. Undo restores the note text and leaves the files in `Attachments`.
 
-The sidebar shows the total number of attachments in the active library. Filtering by path updates the count in the table header and leaves the sidebar total unchanged. Sort by **Name**, **Created**, **Modified** or **Size**. Click the same header again to reverse the order. Dates come from the filesystem. An em dash (—) marks a missing timestamp. On very narrow screens, scroll horizontally to see all columns. With a file focused, press **Right Arrow** to reach its links and **Left Arrow** to return to the filename. The link icon opens referring notes. An unused indicator means no recognized incoming reference was found.
+The sidebar counts all attachments. Filtering by path changes the table count. Click **Name**, **Created**, **Modified** or **Size** to sort and click again to reverse the order. An em dash (—) marks a missing timestamp. On narrow screens, scroll horizontally to see all columns. The link icon opens referring notes. Use **Right Arrow** to reach it and **Left Arrow** to return to the filename.
+
+Right-click an attachment or focus it and press **Shift+F10** to open its menu.
+
+- **Rename attachment** (**F2**) keeps the file in its folder. Edit the filename, including the extension if needed. Notolith updates resolved Wikilinks, embeds and Markdown links across the library, preserving labels, image widths and anchors.
+- **Delete attachment** sends an unused file straight to the system trash. For a linked file, review the list of referring notes first. **Move to trash** leaves the links in those notes unchanged.
+- **Clear unreferenced attachments** lists every unused file in the library, including files outside the current filter. Check the paths before choosing **Move to trash**. The command is disabled when every attachment has a reference.
+
+The unused indicator and cleanup use the same [link rules](#links-and-embeds). Ambiguous paths, code examples, front matter and notes in excluded folders do not count as references. Notolith checks for changes before acting. If the OS cannot move a file to the trash, Notolith reports the error and leaves that file in place. Other files in the batch may already be in the trash.
+
+### Viewing and exporting
 
 - `.txt` opens as plain text. PNG, GIF, JPEG, WebP, AVIF, BMP and SVG open in the image viewer. At 100% an image fits the viewer.
 - PDFs start in **Fit width**. **Fit page** shows the entire page. Both follow resizing and page changes until manual zoom or reset. Reset uses 100%. Left and right arrows change pages. The page counter shows the current page and total and cannot be selected. An out-of-range integer page is clamped to the document.

@@ -291,6 +291,34 @@ async fn paste_attachment(
 }
 
 #[tauri::command]
+async fn trash_attachments(
+    desk: State<'_, Desk>,
+    root: String,
+    paths: Vec<String>,
+    revision: String,
+) -> Result<()> {
+    desk.with_library(&root, |folder| {
+        attachments::trash_attachments(folder, &paths, &revision).map_err(message)
+    })
+}
+
+#[tauri::command]
+async fn rename_attachment(
+    app: AppHandle,
+    desk: State<'_, Desk>,
+    root: String,
+    path: String,
+    name: String,
+    revision: String,
+    updates: Vec<attachments::LinkUpdate>,
+) -> Result<()> {
+    let recovery = storage(&app)?.join("recovery");
+    desk.with_library(&root, |folder| {
+        attachments::rename(folder, &path, &name, &revision, &updates, &recovery).map_err(message)
+    })
+}
+
+#[tauri::command]
 async fn attachment(
     desk: State<'_, Desk>,
     root: String,
@@ -465,6 +493,8 @@ fn main() {
             clipboard_files,
             paste_files,
             paste_attachment,
+            trash_attachments,
+            rename_attachment,
             attachment,
             show_file,
             recover,

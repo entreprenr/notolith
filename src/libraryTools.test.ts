@@ -9,6 +9,7 @@ beforeEach(() => vi.mocked(invoke).mockReset())
 const path = 'Deep/Folder/Plan.md'
 const attachment = 'Attachments/Sub/Plan.md'
 const snapshot: Snapshot = {
+  revision: '1',
   notes: {},
   folders: { Empty: { notes: 0, folders: 0, others: 0, revision: '1' } },
   attachments: { [attachment]: { size: 12, modified: null, created: null } },

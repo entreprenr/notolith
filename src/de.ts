@@ -47,6 +47,20 @@ export const german = {
   'Ask a question…': 'Frage stellen…',
   'Ask your library': 'Bibliothek fragen',
   Attachments: 'Anhänge',
+  'Rename attachment': 'Anhang umbenennen',
+  'Delete attachment': 'Anhang löschen',
+  'Clear unreferenced attachments': 'Nicht verlinkte Anhänge entfernen',
+  'Links to this attachment will be updated in all notes.':
+    'Links zu diesem Anhang werden in allen Notizen aktualisiert.',
+  'Deleting this attachment will break links in these notes.':
+    'Wenn du diesen Anhang löschst, funktionieren die Links in diesen Notizen nicht mehr.',
+  'Move all unreferenced attachments in this library to the trash?':
+    'Alle nicht verlinkten Anhänge dieser Bibliothek in den Papierkorb verschieben?',
+  'Move to trash': 'In den Papierkorb verschieben',
+  'Library changed. Review the attachments again.':
+    'Die Bibliothek hat sich geändert. Überprüfe die Anhänge erneut.',
+  'Could not check all notes for attachment links.':
+    'Nicht alle Notizen konnten auf Links zu Anhängen geprüft werden.',
   'Automatic Updates': 'Automatische Updates',
   'Autosave paused': 'Automatisches Speichern pausiert',
   'Unsaved notes': 'Ungespeicherte Notizen',

@@ -1,4 +1,5 @@
 pub mod attachments;
+mod trash;
 
 use crate::recovery::Backup;
 use serde::{Deserialize, Serialize};
@@ -13,12 +14,13 @@ use tempfile::NamedTempFile;
 
 #[derive(Serialize, Default, Debug)]
 pub struct Snapshot {
+    pub revision: String,
     pub notes: BTreeMap<String, Note>,
     pub attachments: BTreeMap<String, Info>,
     pub folders: BTreeMap<String, Inventory>,
     pub errors: Vec<String>,
 }
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, PartialEq)]
 pub struct Info {
     size: u64,
     modified: Option<u64>,
@@ -224,7 +226,7 @@ pub fn scan(root: &Path) -> io::Result<Snapshot> {
         return Err(invalid("Library moved"));
     }
     let mut snapshot = Snapshot::default();
-    visit(root, "", Visit::Notes, &mut snapshot)?;
+    snapshot.revision = visit(root, "", Visit::Notes, &mut snapshot)?.revision;
     Ok(snapshot)
 }
 

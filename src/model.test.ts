@@ -406,6 +406,45 @@ describe('links', () => {
     )
     expect(shortest('Work/New.md', ['Work/New.md', 'Other/New.md'])).toBe('Work/New')
   })
+  it('renames attachment targets without touching labels, sizes, anchors, code or front matter', () => {
+    const original = 'attachments/Maps/Old map.pdf'
+    const renamed = 'attachments/Maps/New (2).pdf'
+    const prefix = '\uFEFF---\r\nsource: "[[Old map.pdf]]"\r\n---\r\n'
+    const examples = '\r\n`[[Old map.pdf]]`\r\n```\r\n![[Old map.pdf]]\r\n```'
+    const note = parseNote(
+      'Work/Plan.md',
+      prefix +
+        '![[Old map.pdf|320]] [[Maps/Old map.pdf#page=3|Route]] [[attachments/Maps/Old map.pdf]]\r\n' +
+        '[Guide](../attachments/Maps/Old%20map.pdf#page=2) ![Map](</attachments/Maps/Old map.pdf>)' +
+        examples,
+    )
+    const text = rewrite(note, [note.path, original], new Map([[original, renamed]]))
+    expect(text).toBe(
+      prefix +
+        '![[New (2).pdf|320]] [[Maps/New (2).pdf#page=3|Route]] [[attachments/Maps/New (2).pdf]]\r\n' +
+        '[Guide](../attachments/Maps/New%20%282%29.pdf#page=2) ![Map](</attachments/Maps/New%20%282%29.pdf>)' +
+        examples,
+    )
+    const body = parseNote(note.path, text).body
+    expect(links(body).map((link) => resolve(link, note.path, [note.path, renamed]))).toEqual(
+      Array(5).fill(renamed),
+    )
+  })
+  it('qualifies both attachment names when a rename would make short links ambiguous', () => {
+    const note = parseNote('Plan.md', '[[Old.md|Report]] [[New.md]]')
+    const original = 'Attachments/Maps/Old.md'
+    const other = 'Attachments/Archive/New.md'
+    const renamed = 'Attachments/Maps/New.md'
+    const text = rewrite(note, [note.path, original, other], new Map([[original, renamed]]))
+    expect(text).toBe('[[Attachments/Maps/New.md|Report]] [[Attachments/Archive/New.md]]')
+  })
+  it('updates attachment spelling on a case-only rename and ignores ambiguous sources', () => {
+    const note = parseNote('Plan.md', '[[Map.png]] [[Maps/map.png]] [Map](Attachments/Maps/map.png)')
+    const original = 'Attachments/Maps/map.png'
+    const files = [note.path, original, 'Attachments/Archive/Map.png']
+    const text = rewrite(note, files, new Map([[original, 'Attachments/Maps/MAP.png']]))
+    expect(text).toBe('[[Map.png]] [[Maps/MAP.png]] [Map](Attachments/Maps/MAP.png)')
+  })
   it('identifies repeated headings by offset, nested anchors and blocks', () => {
     const body = '## First\n\n#### Second\n\nTask ^id\n\n## First\n\n```\n## Skip\n```'
     expect(headings(body).map((item) => item.text)).toEqual(['First', 'Second', 'First'])
