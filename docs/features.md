@@ -37,7 +37,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Attachments and export
 
-- Paste copied or cut files into a note. Images fit the page width. Other files appear as Wikilinks. A selection supplies the link label or image description.
+- Paste files at the caret or drop them anywhere in the note body. Images preview immediately within the page width. Other files appear as Wikilinks. Selected text supplies the link label or image description.
 - Browse the library’s `Attachments` tree, filter by path, sort by name, creation time, modification time or size, identify unreferenced files and open referring notes.
 - View plain text, images and PDFs. Zoom images and PDF pages, navigate PDFs by page and fit to width or page. Open other formats with the system application.
 - Export notes with selectable text, syntax highlighting in labeled code blocks and intact lines across page breaks. Choose whether to include the note title, folder and tags, a linked table of contents, properties (including Created and Modified) and page numbers. Notolith remembers your choices and the last export folder.

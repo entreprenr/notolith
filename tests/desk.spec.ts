@@ -149,6 +149,7 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem('downloads', String(Number(sessionStorage.getItem('downloads')) + 1))
           return 43
         case 'plugin:resources|close':
+          sessionStorage.setItem('closedResource', String(parameters.rid))
           return
         case 'plugin:updater|install':
           if (parameters.updateRid !== 42 || parameters.bytesRid !== 43) throw Error('Wrong update')
@@ -430,6 +431,8 @@ test.beforeEach(async ({ page }) => {
           const headers = options!.headers
           if (decodeURIComponent(headers.root) !== '/Notes') throw Error('Library changed')
           const path = 'Attachments/' + decodeURIComponent(headers.name)
+          const attachments = JSON.parse(sessionStorage.getItem('attachmentFiles') ?? '{}')
+          sessionStorage.setItem('attachmentFiles', JSON.stringify({ ...attachments, [path]: info }))
           sessionStorage.setItem('testFile', path)
           sessionStorage.setItem('testData', new TextDecoder().decode(parameters))
           return path
@@ -458,6 +461,7 @@ test.beforeEach(async ({ page }) => {
       locked,
       saveAttempts,
       notifyLibraryChange: () => listeners['library-change']({}),
+      notifyFileDrop: (payload: object) => listeners['attachment-drop']({ payload }),
       libraries,
       folders,
     })
@@ -5651,7 +5655,30 @@ async function pasteIntoEditor(page: Page, text: string, file?: { name: string; 
   )
 }
 
-test('pasting an image embeds it at the caret, fits the page and supports undo', async ({ page }) => {
+async function dropFilesAt(
+  container: Locator,
+  word: string,
+  ...files: { name: string; data: string }[]
+) {
+  const position = await textPosition(container, word)
+  await container.page().evaluate(
+    ({ x, y, files }) => {
+      const dataTransfer = new DataTransfer()
+      for (const file of files) dataTransfer.items.add(new File([file.data], file.name))
+      const options = { clientX: x, clientY: y, bubbles: true, cancelable: true, dataTransfer }
+      const target = document.elementFromPoint(x, y)!
+      if (target.dispatchEvent(new DragEvent('dragover', options))) throw Error('Drop not accepted')
+      const caret = document.querySelector('.fileDropCaret')?.getBoundingClientRect()
+      if (!caret || Math.abs(caret.left - x) > 2 || y < caret.top || y > caret.bottom)
+        throw Error('Missing drop caret at the pointer')
+      target.dispatchEvent(new DragEvent('drop', options))
+      if (document.querySelector('.fileDropCaret')) throw Error('Drop caret still visible')
+    },
+    { ...position, files },
+  )
+}
+
+test('pasting an image shows it immediately, fits the page and supports undo', async ({ page }) => {
   await page.locator('.rendered h2').click()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('AB')
@@ -5662,16 +5689,18 @@ test('pasting an image embeds it at the caret, fits the page and supports undo',
   }
   await pasteIntoEditor(page, 'ignored', image)
   const line = page.locator('.cm-activeLine')
-  await expect(line).toHaveText('A![[Wide map.SVG]]B')
+  const preview = page.locator('.cm-content img')
+  await expect(preview).toBeVisible()
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await expect(line).toHaveText('B')
   await page.keyboard.type('C')
-  await expect(line).toHaveText('A![[Wide map.SVG]]CB')
+  await expect(line).toHaveText('CB')
   await page.keyboard.press('ControlOrMeta+z')
   await page.keyboard.press('ControlOrMeta+z')
   await expect(line).toHaveText('AB')
+  await expect(preview).toHaveCount(0)
   await page.keyboard.press((await isMac(page)) ? 'Meta+Shift+z' : 'Control+y')
-  await expect(line).toHaveText('A![[Wide map.SVG]]B')
-  await page.keyboard.press('Escape')
-  const preview = page.locator('.cm-content img')
+  await expect(line).toHaveText('B')
   await expect(preview).toBeVisible()
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(3000)
   for (const width of [1280, 480]) {
@@ -5688,7 +5717,72 @@ test('pasting an image embeds it at the caret, fits the page and supports undo',
   }
   await expect
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
-    .toBe('---\ntags: [Strategy]\nAuthor: Maya\n---\nA![[Wide map.SVG]]B')
+    .toBe('---\ntags: [Strategy]\nAuthor: Maya\n---\nA![[Wide map.SVG]]\nB')
+})
+
+test('dropping files into a preview uses the pointer position and ignores the clipboard', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['Earlier', '', 'LeftRight'])
+  await page.evaluate(() => sessionStorage.setItem('nativePaste', 'Attachments/Clipboard.txt'))
+  const editor = page.locator('.cm-content')
+  await dropFilesAt(
+    editor.locator('p').last(),
+    'Right',
+    { name: 'Key.pdf', data: 'key' },
+    { name: 'Map.svg', data: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"></svg>' },
+  )
+  await expect(editor.locator('img')).toBeVisible()
+  await expect(editor).toBeFocused()
+  await expect(editor.locator('.cm-activeLine')).toHaveText('Right')
+  await page.keyboard.type('X')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain('Earlier\n\nLeft[[Key.pdf]]\n![[Map.svg]]\nXRight')
+  expect(await page.evaluate(() => sessionStorage.getItem('testFile'))).toBe('Attachments/Map.svg')
+})
+
+test('a file drop in source only uses the selection as a label when dropped on it', async ({ page }) => {
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Keep this here')
+  const line = page.locator('.cm-activeLine')
+  await clickPreviewText(line, 'this')
+  await page.keyboard.press('Shift+Home')
+  await dropFilesAt(line, 'here', { name: 'Report.pdf', data: 'file' })
+  await expect(line).toHaveText('Keep this [[Report.pdf]]here')
+  await page.keyboard.type('X')
+  await expect(line).toHaveText('Keep this [[Report.pdf]]Xhere')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Read more')
+  await page.keyboard.press('Shift+Home')
+  await dropFilesAt(line, 'more', { name: 'Guide.txt', data: 'guide' })
+  await expect(line).toHaveText('[[Guide.txt|Read more]]')
+})
+
+test('native file drops use the note body and release files dropped outside it', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('nativePaste', 'Attachments/Guide (1).pdf')
+  })
+  await page.reload()
+  const title = await textPosition(page.locator('.noteTitle'), 'A')
+  await page.evaluate(
+    (position) => (window as any).notifyFileDrop({ ...position, selection: 43 }),
+    title,
+  )
+  expect(await page.evaluate(() => sessionStorage.getItem('closedResource'))).toBe('43')
+  expect(await page.evaluate(() => sessionStorage.getItem('attachmentFiles'))).toBeNull()
+
+  const paragraph = await textPosition(page.locator('.cm-content p').first(), 'library')
+  await page.evaluate(
+    (position) => (window as any).notifyFileDrop({ ...position, selection: 42 }),
+    paragraph,
+  )
+  await expect(page.locator('.cm-activeLine')).toHaveText(
+    'A short paragraph about the [[Guide (1).pdf]]library.',
+  )
+  expect(await page.evaluate(() => sessionStorage.getItem('closedResource'))).toBe('43')
 })
 
 test('native file paste uses the final name and selected text, and a failed paste leaves the selection intact', async ({
@@ -5750,17 +5844,20 @@ test('selected text becomes the image description or web link label and plain pa
   await page.keyboard.press('ControlOrMeta+e')
   await expect(page.locator('.cm-content')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+a')
-  await pasteIntoEditor(page, 'Landscape')
-  await page.keyboard.press('Shift+Home')
+  await pasteIntoEditor(page, 'Landscape\nNext')
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.press('Shift+End')
   await pasteIntoEditor(page, '', {
     name: 'View.svg',
     data: '<svg xmlns="http://www.w3.org/2000/svg"/>',
   })
-  await expect(page.locator('.cm-activeLine')).toHaveText('![[View.svg|Landscape]]')
-  await pasteIntoEditor(page, url)
-  await expect(page.locator('.cm-activeLine')).toHaveText('![[View.svg|Landscape]]' + url)
-  await page.keyboard.press('Escape')
   await expect(page.locator('.cm-content img')).toHaveAttribute('alt', 'Landscape')
+  await expect(page.locator('.cm-activeLine')).toHaveText('Next')
+  await pasteIntoEditor(page, url)
+  await expect(page.locator('.cm-activeLine')).toHaveText(url + 'Next')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain('![[View.svg|Landscape]]\n' + url + 'Next')
 })
 
 test('Wikilink suggestions distinguish paths and support keyboard selection', async ({ page }) => {

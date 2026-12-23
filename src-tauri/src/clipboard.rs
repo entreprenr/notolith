@@ -34,6 +34,61 @@ fn gnome_files(data: &str) -> Option<Files> {
     })
 }
 
+/// WebKitGTK can hide files from DataTransfer. Match the local URIs received
+/// during the drag to the GTK context that actually completes the drop.
+#[cfg(target_os = "linux")]
+pub fn enable_file_drops(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use gtk::{gdk, prelude::*};
+    use std::{cell::Cell, rc::Rc};
+    use tauri::{Emitter, Manager};
+
+    #[derive(Clone, serde::Serialize)]
+    struct FileDrop {
+        selection: tauri::ResourceId,
+        x: i32,
+        y: i32,
+    }
+
+    let app = window.app_handle().clone();
+    window.with_webview(move |platform| {
+        let webview = platform.inner();
+        let uri_list = gdk::Atom::intern("text/uri-list");
+        let pending = Rc::new(Cell::new(None));
+        let received = pending.clone();
+        webview.connect_drag_data_received(move |_, context, _, _, data, _, _| {
+            if data.target() == uri_list {
+                let paths = data
+                    .uris()
+                    .iter()
+                    .filter_map(|uri| local_file(uri))
+                    .collect::<Vec<_>>();
+                received.set(Some((context.downgrade(), paths)));
+            }
+        });
+        webview.connect_drag_drop(move |_, context, x, y, time| {
+            let Some((drag, paths)) = pending.take() else {
+                return false;
+            };
+            if drag.upgrade().as_ref() != Some(context) || paths.is_empty() {
+                return false;
+            }
+            let Some(window) = app.get_webview_window("main") else {
+                return false;
+            };
+            let selection = window.resources_table().add(Files {
+                paths,
+                ..Files::default()
+            });
+            let sent = window.emit("attachment-drop", FileDrop { selection, x, y });
+            if sent.is_err() {
+                let _ = window.resources_table().close(selection);
+            }
+            context.drag_finish(sent.is_ok(), false, time);
+            true
+        });
+    })
+}
+
 #[cfg(target_os = "linux")]
 pub fn read(_move_files: bool) -> Result<Files> {
     use gtk::{gdk, Clipboard};

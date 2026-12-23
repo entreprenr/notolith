@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri, Resource } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
@@ -302,16 +302,30 @@ async function uploadAttachments(root: string, files: File[]) {
   return results
 }
 
-export function pasteFiles(note: string, clipboardFiles: File[], moveFiles: boolean) {
+export type FileDrop = { x: number; y: number; selection: number }
+
+function deliverDrop({ payload }: { payload: FileDrop }) {
+  const target = document.elementFromPoint(payload.x, payload.y)
+  const event = new CustomEvent('attachment-drop', { detail: payload, bubbles: true, cancelable: true })
+  if (!target || target.dispatchEvent(event)) void new Resource(payload.selection).close().catch(notice)
+}
+
+export type FileSource = { clipboard: File[]; moveFiles: boolean } | { drop: File[] | number }
+
+export function importFiles(note: string, source: FileSource) {
   const { root } = state()
-  const captured = invoke<number | null>('clipboard_files', { moveFiles }).catch(notice)
+  const captured =
+    'drop' in source
+      ? source.drop
+      : invoke<number | null>('clipboard_files', { moveFiles: source.moveFiles })
+          .then((selection) => selection ?? source.clipboard)
+          .catch(notice)
   return serial(async () => {
     const selection = await captured
     if (selection === undefined) return []
-    const results =
-      selection === null
-        ? await uploadAttachments(root, clipboardFiles)
-        : await invoke<PasteResult[]>('paste_files', { root, note, selection })
+    const results = Array.isArray(selection)
+      ? await uploadAttachments(root, selection)
+      : await invoke<PasteResult[]>('paste_files', { root, note, selection })
     if (!results.length) return
     const paths: string[] = []
     const errors: string[] = []
@@ -674,6 +688,7 @@ export async function startup() {
         await closeWindow().catch(notice)
       })
       await listen('library-change', scheduleScan)
+      await listen<FileDrop>('attachment-drop', deliverDrop)
       patch({ version: await (await import('@tauri-apps/api/app')).getVersion() })
       setInterval(scheduleScan, 60000)
     }

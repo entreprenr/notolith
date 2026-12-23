@@ -606,6 +606,12 @@ footer .ask {
 .noteBody .selectionCaret {
   border-left: 2px solid currentColor;
 }
+.fileDropCaret {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  border-left: 2px solid var(--ink);
+}
 .cm-editor .cm-scroller {
   font: inherit;
   overflow: visible;

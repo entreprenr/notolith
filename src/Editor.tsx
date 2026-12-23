@@ -562,8 +562,7 @@ class Preview extends WidgetType {
   }
 }
 
-function pointerPosition(view: EditorView, event: MouseEvent) {
-  const { clientX: x, clientY: y } = event
+function pointerPosition(view: EditorView, { x, y }: { x: number; y: number }) {
   const block = document.elementFromPoint(x, y)?.closest<HTMLElement>('.cm-content > .rendered')
   if (block && view.contentDOM.contains(block)) {
     const start = view.posAtDOM(block)
@@ -761,7 +760,7 @@ export function Editor({ note }: { note: Note }) {
         ),
         markdown({ addKeymap: false }),
         history(),
-        pasteLinks(note.path),
+        pasteLinks(note.path, pointerPosition),
         previews(note.path),
         highlightSource,
         previewSelection,

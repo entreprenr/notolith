@@ -246,10 +246,10 @@ Exact, prefix and partial note titles take priority in filename-aware searches. 
 
 ## Attachments and PDF export
 
-Copy or cut files in your file manager and paste them into the note body with **Ctrl+V**. On macOS, copy in Finder and use **Cmd+V** to copy or **Cmd+Option+V** to move. Notolith creates the top-level `Attachments` folder if needed. You can also put files there directly.
+Drag files from your file manager into the note body to copy them into `Attachments` and insert links where you drop them. To insert at the caret, copy or cut files and press **Ctrl+V**. On macOS, copy in Finder and use **Cmd+V** to copy or **Cmd+Option+V** to move. Notolith creates the top-level `Attachments` folder if needed.
 
-- Images appear at the caret as `![[map.png]]` and fit within the note width. Other files use Wikilinks such as `[[report.pdf]]`. A longer path disambiguates duplicate names.
-- Select text first to use it as the link label, as in `[[report.pdf|Read the report]]`, or as the image description, as in `![[map.png|Walking route]]`.
+- Images use embeds such as `![[map.png]]` and fit within the note width. The caret moves to the next line so you can see the image immediately. Other files use Wikilinks such as `[[report.pdf]]`. A longer path disambiguates duplicate names.
+- Paste or drop onto selected text to use it as the link label, as in `[[report.pdf|Read the report]]`, or as the image description, as in `![[map.png|Walking route]]`. A drop elsewhere leaves that text intact.
 - Existing files stay intact. Repeated names become `map (1).png`, `map (2).png` and so on. Characters that conflict with Wikilinks or library paths, such as `#` and `]`, become underscores.
 - Cutting moves the file and preserves its timestamps on the same filesystem. Across filesystems, creation time depends on platform support. If the copy succeeds but the original cannot be removed, Notolith inserts the link and shows a warning. Undo restores the note text and leaves the files in `Attachments`.
 

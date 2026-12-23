@@ -359,6 +359,8 @@ pub fn create(app: &App) -> tauri::Result<()> {
     let builder = builder.data_directory(crate::data::webview_profile(app)?);
     let window = builder.build()?;
     #[cfg(target_os = "linux")]
+    crate::clipboard::enable_file_drops(&window)?;
+    #[cfg(target_os = "linux")]
     wait_for_webview_paint(&window)?;
     #[cfg(target_os = "linux")]
     if let Err(error) = window.set_icon(tauri::include_image!("icons/128x128.png")) {
