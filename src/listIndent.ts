@@ -1,8 +1,16 @@
 import { ensureSyntaxTree } from '@codemirror/language'
 import { isolateHistory } from '@codemirror/commands'
-import type { EditorState, TransactionSpec } from '@codemirror/state'
+import type { ChangeSet, ChangeSpec, EditorState, TransactionSpec } from '@codemirror/state'
 
-function listItemAt(state: EditorState, position: number) {
+export function offsetChanges(changes: ChangeSet, offset: number) {
+  const result: ChangeSpec[] = []
+  changes.iterChanges((from, to, _newFrom, _newTo, insert) => {
+    result.push({ from: offset + from, to: offset + to, insert })
+  })
+  return result
+}
+
+export function listItemAt(state: EditorState, position: number) {
   const line = state.doc.lineAt(position)
   if (!line.text.trim()) return
   const tree = ensureSyntaxTree(state, line.to)
@@ -12,7 +20,7 @@ function listItemAt(state: EditorState, position: number) {
   }
 }
 
-type ListItem = NonNullable<ReturnType<typeof listItemAt>>
+export type ListItem = NonNullable<ReturnType<typeof listItemAt>>
 
 function previousItem(item: ListItem) {
   let previous = item.prevSibling

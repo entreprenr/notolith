@@ -1,7 +1,8 @@
 import { boundCommand, chord } from './commands'
 import { formatMarkdown, isFormattingCommand } from './formatting'
 import { pasteLinks } from './paste'
-import { indentList } from './listIndent'
+import { indentList, offsetChanges, type ListItem } from './listIndent'
+import { startTaskDrag } from './taskDrag'
 import { withBody } from './noteText'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
@@ -23,7 +24,6 @@ import {
   StateEffect,
   StateField,
   Text as EditorText,
-  type ChangeSpec,
   type StateCommand,
   type Range as DecorationRange,
   Transaction,
@@ -280,13 +280,9 @@ function listCommand(command: StateCommand) {
     return command({
       state,
       dispatch(transaction) {
-        const changes: ChangeSpec[] = []
-        transaction.changes.iterChanges((start, end, _newStart, _newEnd, insert) => {
-          changes.push({ from: from + start, to: from + end, insert })
-        })
         const { anchor, head } = transaction.newSelection.main
         view.dispatch({
-          changes,
+          changes: offsetChanges(transaction.changes, from),
           selection: { anchor: from + anchor, head: from + head },
           userEvent: transaction.annotation(Transaction.userEvent),
           annotations: isolateHistory.of('full'),
@@ -512,26 +508,28 @@ function enableTasks(view: EditorView, block: HTMLElement, source: string) {
     (input) => input.closest('.rendered') === block,
   )
   if (!inputs.length) return
-  const tasks: { from: number; to: number; marker: number }[] = []
+  const tasks: { item: ListItem; marker: number }[] = []
   markdownLanguage.parser.parse(source).iterate({
     enter(node) {
       if (node.name !== 'ListItem') return
-      const marker = node.node.getChild('Task')?.getChild('TaskMarker')
-      if (marker) tasks.push({ from: node.from, to: node.to, marker: marker.from + 1 })
+      const item = node.node
+      const marker = item.getChild('Task')?.getChild('TaskMarker')
+      if (marker) tasks.push({ item, marker: marker.from + 1 })
     },
   })
   if (tasks.length !== inputs.length) return
   inputs.forEach((input, index) => {
-    const task = tasks[index]
+    const { item, marker } = tasks[index]
     input.disabled = false
+    input.onpointerdown = (event) => startTaskDrag(event, view, block, source, item)
     input.onchange = () => {
-      const from = view.posAtDOM(block) + task.marker
+      const from = view.posAtDOM(block) + marker
       view.dispatch({ changes: { from, to: from + 1, insert: input.checked ? 'x' : ' ' } })
     }
     if (input.checked)
       addRemoveTaskButton(input, () => {
         const start = view.posAtDOM(block)
-        removeTask(view, start + task.from, start + task.to)
+        removeTask(view, start + item.from, start + item.to)
       })
   })
 }

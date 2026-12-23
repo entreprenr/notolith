@@ -87,7 +87,11 @@ In bulleted, numbered and checkbox lists, **Tab** nests an item under the preced
 
 Moving numbered items renumbers the affected levels in the Markdown. A new nested list starts at 1. Existing lists keep their starting numbers. Undo reverses the indentation and numbering together.
 
-Checking a task in the main preview changes its Markdown marker. Each task has its own strikethrough, so checking a parent leaves open subtasks readable. Use the **×** after a checked task to remove the entire item, including any nested list. The button disappears while you edit the list source. Clipped and embedded content is read-only.
+In the main preview, drag a checkbox up or down to reorder tasks. Drag right to nest the task under the item immediately above its current position, or left to move it out of its parent. To move a subtask between parents in one drag, pull it left, move it just below the new parent, then pull it right. Its siblings stay with the original parent.
+
+The task moves immediately with its continuation lines and children. Release to keep the change or press **Escape** to cancel. One undo reverses the whole drag.
+
+Click a checkbox to toggle just that task. Checking a parent leaves open subtasks readable. Use **×** after a checked task to remove it and its children. Clipped and embedded content is read-only.
 
 Trailing spaces on the last list item stay editable without adding a blank line in preview. In the preview, checkboxes take the place of bullets. Task text, including wrapped lines and additional paragraphs, starts at the same position as ordinary list text. Long items can still wrap differently while editing.
 

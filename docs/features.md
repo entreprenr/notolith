@@ -16,7 +16,8 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 - The book adapts to the space beside the sidebar. On one page, scroll past the note to see tags, backlinks and properties. On two pages, the facing page shows these details and a clickable table of contents. Clip a read-only note there for reference while editing another.
 - [Resize or collapse the sidebar](behavior.md#layout-and-controls), enter fullscreen and zoom the pages from 60% to 200%.
-- Edit Markdown in place with line wrapping, undo and redo. Preview headings, emphasis, strikethrough, horizontal rules, quotations, code, tables and nested lists. Separate lists with a blank line. Check off tasks and remove completed items in the preview.
+- Edit Markdown in place with line wrapping, undo and redo. Preview headings, emphasis, strikethrough, horizontal rules, quotations, code, tables and nested lists. Separate lists with a blank line.
+- In the preview, click a checkbox to complete a task or [drag it to reorder, indent or outdent the task](behavior.md#editing-and-metadata) with its children. Remove completed tasks with **×**.
 - Create notes with an optional folder and tags, rename or move them, copy a relative or absolute path and reveal the file in the system file manager.
 - [Autosave](behavior.md#autosave-and-conflicts) retries locked files in the background. Review unsaved notes together, retry individual files and keep local drafts when closing.
 - Pick up external changes, resolve competing edits and reveal a recovery copy of the discarded version.

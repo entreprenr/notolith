@@ -6881,6 +6881,203 @@ test('checking a parent strikes only its own label and keeps nested tasks indepe
   await expect(children.last().getByRole('checkbox')).toBeChecked()
 })
 
+test('dragging a checkbox moves its whole task live and undoes the drag in one step', async ({
+  page,
+}) => {
+  const parent = ['- [X] Parent', '  continued', '  - [ ] Child', '    - Detail']
+  const siblings = ['- [ ] Middle', '- [ ] Last']
+  await replaceNoteBody(page, ['Before', '', ...parent, ...siblings, '', 'After'])
+  const items = page.locator('.cm-content .rendered > ul > li')
+  const checkbox = (name: string) => items.getByRole('checkbox', { name })
+  const family = /Parent.*continued.*Child.*Detail/s
+  await checkbox('Parent').hover()
+  await page.mouse.down()
+  await checkbox('Middle').hover({ force: true })
+  await expect(items).toHaveText(['Middle', family, 'Last'])
+  await expect(page.locator('.orderPreview')).toHaveCount(0)
+  await checkbox('Last').hover({ force: true })
+  await expect(items).toHaveText(['Middle', 'Last', family])
+  await page.mouse.up()
+  await expect(checkbox('Parent')).toBeChecked()
+  await expect(checkbox('Child')).not.toBeChecked()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain(['Before', '', ...siblings, ...parent, '', 'After'].join('\n'))
+  await page.keyboard.press('ControlOrMeta+e')
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('Escape')
+  await expect(items).toHaveText([family, 'Middle', 'Last'])
+})
+
+test('dragging a nested checkbox up reorders siblings within its parent', async ({ page }) => {
+  const before = ['- [ ] Separate', '', '- [ ] Parent']
+  const first = '  - [x] First'
+  const second = '  - [ ] Second'
+  const last = '- [ ] Last'
+  await replaceNoteBody(page, [...before, first, second, last])
+  const children = page.locator('.cm-content ul ul > li')
+  const secondTask = children.getByRole('checkbox', { name: 'Second' })
+  await secondTask.hover()
+  await page.mouse.down()
+  await children.getByRole('checkbox', { name: 'First' }).hover({ force: true })
+  await expect(children).toHaveText(['Second', 'First'])
+  await page.mouse.up()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain([...before, second, first, last].join('\n'))
+  await secondTask.check()
+  await expect(secondTask).toBeChecked()
+})
+
+test('dragging a checkbox right nests its subtree and dragging the only child left restores it', async ({
+  page,
+}) => {
+  const task = ['- [X] Move', '  continued', '  - [ ] Detail']
+  const original = ['- [X] Parent', ...task, '- [ ] Last']
+  const nested = ['- [X] Parent', ...task.map((line) => '  ' + line), '- [ ] Last']
+  await replaceNoteBody(page, original)
+  const editor = page.locator('.cm-content')
+  const items = editor.locator('.rendered > ul > li')
+  const handle = editor.getByRole('checkbox', { name: 'Move' })
+  const detail = editor.getByRole('checkbox', { name: 'Detail' })
+  const saved = () => page.evaluate(() => (window as any).libraries['/Notes']['A.md'])
+  async function dragToLevel(reference: Locator) {
+    await handle.hover()
+    const { y, height } = (await handle.boundingBox())!
+    const { x, width } = (await reference.boundingBox())!
+    await page.mouse.down()
+    await page.mouse.move(x + width / 2, y + height / 2, { steps: 4 })
+  }
+  await dragToLevel(detail)
+  await expect(items).toHaveCount(2)
+  await expect(items.first()).toHaveCSS('text-decoration-line', 'none')
+  await expect(items.first().locator(':scope > ul > li > ul > li')).toHaveText('Detail')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(items).toHaveCount(3)
+  await expect(handle).toHaveCSS('cursor', 'pointer')
+  await dragToLevel(detail)
+  await page.mouse.up()
+  await expect.poll(saved).toContain(nested.join('\n'))
+  await dragToLevel(editor.getByRole('checkbox', { name: 'Parent' }))
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(1).locator('ul > li')).toHaveText('Detail')
+  await page.mouse.up()
+  await expect.poll(saved).toContain(original.join('\n'))
+  await expect(handle).toBeChecked()
+  await expect(detail).not.toBeChecked()
+})
+
+for (const nested of [false, true]) {
+  const start = nested ? 'a nested task left' : 'a top-level task'
+  test(`dragging ${start} then up several rows and right nests it at the new position`, async ({
+    page,
+  }) => {
+    const rows = ['- [ ] Target', '- [ ] Next', '- [ ] Later', '- [ ] Previous']
+    const task = ['- [x] Move', '  - [ ] Child']
+    const indented = task.map((line) => '  ' + line)
+    await replaceNoteBody(page, [...rows, ...(nested ? indented : task)])
+    const editor = page.locator('.cm-content')
+    const items = editor.locator('.rendered > ul > li')
+    const checkbox = (name: string) => editor.getByRole('checkbox', { name })
+    const handle = checkbox('Move')
+    await handle.hover()
+    const target = (await checkbox('Next').boundingBox())!
+    const level = (await checkbox(nested ? 'Move' : 'Child').boundingBox())!
+    const x = target.x + target.width / 2
+    const y = target.y + target.height / 2
+    await page.mouse.down()
+    if (nested) {
+      await page.mouse.move(x, level.y + level.height / 2, { steps: 4 })
+      await expect(items).toHaveCount(rows.length + 1)
+    }
+    await page.mouse.move(x, y, { steps: 10 })
+    await expect(items).toHaveText(['Target', /Move.*Child/s, 'Next', 'Later', 'Previous'])
+    await page.mouse.move(level.x + level.width / 2, y, { steps: 4 })
+    await expect(items).toHaveText([/Target.*Move.*Child/s, 'Next', 'Later', 'Previous'])
+    await page.mouse.up()
+    await expect
+      .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+      .toContain([rows[0], ...indented, ...rows.slice(1)].join('\n'))
+  })
+}
+
+test('a diagonal drag outdents and reorders a task without moving its siblings', async ({ page }) => {
+  await selectTheme(page, 'Medieval')
+  const parent = '- [ ] Parent'
+  const sibling = '  - [ ] Stay'
+  const last = '- [ ] Last'
+  await replaceNoteBody(page, [parent, '  - [x] Move', sibling, last])
+  const editor = page.locator('.cm-content')
+  const items = editor.locator('.rendered > ul > li')
+  const handle = editor.getByRole('checkbox', { name: 'Move' })
+  await handle.hover()
+  await expect(handle).toHaveCSS('cursor', 'pointer')
+  await page.mouse.down()
+  await editor.getByRole('checkbox', { name: 'Last' }).hover({ force: true })
+  await expect(items).toHaveText([/Parent.*Stay/s, 'Last', 'Move'])
+  await expect(handle).toHaveCSS('cursor', 'grabbing')
+  await page.mouse.up()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain([parent, sibling, last, '- [x] Move'].join('\n'))
+  await page.keyboard.press('ControlOrMeta+e')
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('Escape')
+  await expect(items.first().locator('ul > li')).toHaveText(['Move', 'Stay'])
+})
+
+test('a checkbox click tolerates jitter and a drag back to its starting point does not toggle', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['- [ ] First', '- [ ] Second'])
+  const items = page.locator('.cm-content li')
+  const first = items.getByRole('checkbox', { name: 'First' })
+  const bounds = (await first.boundingBox())!
+  const x = bounds.x + bounds.width / 2
+  const y = bounds.y + bounds.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 1, y + 1)
+  await page.mouse.up()
+  await expect(first).toBeChecked()
+  await first.hover()
+  await expect(first).toHaveCSS('cursor', 'pointer')
+  await page.mouse.down()
+  await expect(first).toHaveCSS('cursor', 'pointer')
+  await items.getByRole('checkbox', { name: 'Second' }).hover({ force: true })
+  await expect(items).toHaveText(['Second', 'First'])
+  await expect(first).toHaveCSS('cursor', 'grabbing')
+  await page.mouse.move(x, y)
+  await page.mouse.up()
+  await expect(first).toHaveCSS('cursor', 'pointer')
+  await expect(items).toHaveText(['First', 'Second'])
+  await expect(first).toBeChecked()
+})
+
+test('dragging a checkbox scrolls a long list and Escape restores the original order', async ({
+  page,
+}) => {
+  const tasks = Array.from({ length: 60 }, (_, index) => '- [ ] Task ' + index)
+  await replaceNoteBody(page, tasks)
+  const paper = page.locator('.paper.reading')
+  const items = paper.locator('.cm-content li')
+  const first = items.getByRole('checkbox', { name: 'Task 0' })
+  await first.hover()
+  const handle = (await first.boundingBox())!
+  const bounds = (await paper.boundingBox())!
+  const scrollTop = () => paper.evaluate((element) => element.scrollTop)
+  const initial = await scrollTop()
+  await page.mouse.down()
+  await page.mouse.move(handle.x, bounds.y + bounds.height - 8)
+  await expect.poll(scrollTop).toBeGreaterThan(initial + 50)
+  await expect(items.first()).toHaveText('Task 1')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(items.first()).toHaveText('Task 0')
+  await expect(first).not.toBeChecked()
+})
+
 test('only checked tasks in preview can be removed, including their nested lists', async ({ page }) => {
   const tasks = ['- [ ] Keep', '- [X] Finish', '  continued', '  - [ ] Child', '- [ ] Later']
   await replaceNoteBody(page, ['Before', '', ...tasks, '', 'After'])

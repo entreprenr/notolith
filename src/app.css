@@ -793,6 +793,14 @@ html[data-mode='dark'] .paper {
   font: inherit;
   margin: 0;
 }
+#root .cm-content .rendered li input[type='checkbox']:enabled {
+  touch-action: none;
+  cursor: var(--taskCursor, pointer);
+}
+.cm-content .taskDrag {
+  --taskCursor: grabbing;
+  cursor: grabbing;
+}
 .rendered :is(li, .taskLabel):has(> input[type='checkbox']:checked),
 .rendered li:has(> p > input[type='checkbox']:checked) > p {
   text-decoration: line-through;
