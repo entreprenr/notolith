@@ -18,7 +18,7 @@ Choose a package from [GitHub Releases](https://github.com/entreprenr/notolith/r
 
 Only proceed with downloads you trust. [App updates](docs/behavior.md#settings-and-updates) are signed separately. Check manually in **Settings → General → App updates**.
 
-Open **Settings → Libraries → Add library** and choose a folder of Markdown files. Keep backups, especially in synced folders. [Review backlinks or folder contents](docs/behavior.md#renames-merges-and-deletion) before moving items to the system trash. Notolith [retries failed saves and checks for interrupted saves at startup](docs/behavior.md#autosave-and-conflicts).
+Open **Settings → Libraries → Add library** and choose a folder of Markdown files. Keep backups, especially in synced folders. [Review affected links](docs/behavior.md#renames-merges-and-deletion) before moving notes or folders to the system trash. Notolith [retries failed saves and checks for interrupted saves at startup](docs/behavior.md#autosave-and-conflicts).
 
 ## Develop
 

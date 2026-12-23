@@ -79,7 +79,7 @@ import { Search, Replace } from './Search'
 import { Viewer } from './Attachments'
 import { clearChat, proofread } from './assistant'
 import { correctedBody, parseCorrections, type Correction } from './proofreading'
-import { headings, label as noteLabel, references, retargetWikilink } from './links'
+import { folderReferences, headings, label as noteLabel, references, retargetWikilink } from './links'
 
 export function Heading({ text }: { text: string }) {
   return (
@@ -412,10 +412,13 @@ function ReviewPaths({ paths }: { paths: string[] }) {
 function Action({ item }: { item: Dialog }) {
   const { kind, path = '', tag = '', directory = '', wikilink } = item
   const { snapshot, prefs, root, section, notes, dialogs, paused } = useDesk()
-  const referringNotes = useMemo(
-    () => (kind === 'delete' ? references(path, notes, files()).map((note) => note.path) : []),
-    [kind, path, notes, snapshot.attachments],
-  )
+  const referringNotes = useMemo(() => {
+    if (kind !== 'delete' && kind !== 'deleteFolder') return []
+    const sources = directory
+      ? folderReferences(directory, notes, files())
+      : references(path, notes, files())
+    return sources.map((note) => note.path)
+  }, [kind, directory, path, notes, snapshot.attachments])
   const [value, setValue] = useState(() => {
     if (wikilink) return title(wikilink.link.path)
     if (kind === 'rename') return title(path)
@@ -806,7 +809,11 @@ function Action({ item }: { item: Dialog }) {
           {referringNotes.length > 0 && (
             <>
               <br />
-              {t('Deleting this note will break links in these notes.')}
+              {t(
+                directory
+                  ? 'Deleting this folder will break links in these notes.'
+                  : 'Deleting this note will break links in these notes.',
+              )}
             </>
           )}
         </p>

@@ -159,6 +159,8 @@ export const german = {
   'Move this note to the trash?': 'Diese Notiz in den Papierkorb verschieben?',
   'Deleting this note will break links in these notes.':
     'Wenn du diese Notiz löschst, funktionieren die Links in den folgenden Notizen nicht mehr.',
+  'Deleting this folder will break links in these notes.':
+    'Wenn du diesen Ordner löschst, funktionieren die Links in den folgenden Notizen nicht mehr.',
   'Move this folder and all its contents to the trash?':
     'Diesen Ordner mit allen Inhalten in den Papierkorb verschieben?',
   'The deletion may sync to other devices.':

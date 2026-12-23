@@ -159,7 +159,7 @@ Names match case-insensitively after Unicode normalization and trimming around s
 
 Merge prompts focus **Cancel**. Cancelling returns to the typed name. Folder operations recheck the relevant directory revisions. In-app moves remap reading positions, bookmarks, home, recent paths, the active note and clip, and attempt to repair resolved links. **A move can succeed even when a later link or tag rewrite fails.** Review reported files before retrying.
 
-Deleting a note or a nonempty folder requires confirmation. If other notes link to the selected note, the dialog warns that those links will break and lists each referring note’s path once. The list follows the [backlink rules](#links-and-embeds) and refreshes when Notolith rescans the library. For folders, review the counts of notes, subfolders and other files, including hidden contents.
+Deleting a note or a nonempty folder requires confirmation. The dialog warns about broken links and lists each referring note’s path once. For a folder, the list includes only notes **outside the folder** that link to notes inside it or its subfolders. The list follows the [backlink rules](#links-and-embeds) and refreshes when Notolith rescans the library. Folder counts include hidden contents, subfolders and other files.
 
 **Move to trash** sends the note or the entire folder to the system trash. If the selected note or folder contents change or the trash is unavailable, Notolith stops and reports the error. Empty folders are removed immediately without using the trash. Deletions can sync to other devices. Links and tags in surviving notes stay unchanged.
 

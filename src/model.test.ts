@@ -24,6 +24,7 @@ import {
   anchorRange,
   attachmentTarget,
   displayLabel,
+  folderReferences,
   headings,
   linkLabel,
   links,
@@ -376,6 +377,23 @@ describe('links', () => {
       files[0],
     ])
     expect(references(files[0], [parseNote('A.md', source)], files)).toHaveLength(1)
+  })
+  it('finds only references crossing into the selected physical folder and its descendants', () => {
+    const sibling = parseNote('Work/Plans old/List.md', '[Map](../Plans/Archive/Site%20map.md)')
+    const tagged = parseNote(
+      'Index.md',
+      '---\ntags: [Work/Plans]\n---\n![[Site map#Legend]] [[Work/Plans/Guide|Intro]]',
+    )
+    const notes = [
+      parseNote('Work/Plans/Guide.md', '[[Site map]]'),
+      parseNote('Work/Plans/Archive/Site map.md', '[[Work/Plans/Guide]]'),
+      parseNote('Work/Plans old/Guide.md', ''),
+      parseNote('Other.md', '[[Guide]] [[Work/Plans old/Guide]] `[[Site map]]`'),
+      sibling,
+      tagged,
+    ]
+    const files = notes.map((note) => note.path)
+    expect(folderReferences('Work/Plans', notes, files)).toEqual([sibling, tagged])
   })
   it('finishes a typed Wikilink exactly once when accepting the suggested title', () => {
     const [link] = links('[[Workshop]]')

@@ -25,7 +25,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 - Create physical folders and assign nested YAML tags. Complete paths with the keyboard, use tag and folder chips, or drop a note on a branch to tag or move it.
 - Rename and merge branches, convert tags to folders with optional note moves and convert empty folders back to virtual tags.
-- Review referring notes or folder contents before moving a note or nonempty folder to the system trash.
+- Review referring notes before moving a note or nonempty folder to the system trash. Folder previews show content counts and links from outside the folder.
 - Configure and reorder property names for each library. Edit scalar front matter, open URLs in values, view structured fields and inspect file creation and modification times.
 - Follow Markdown links, Wikilinks, aliases, headings, block references, PDF page links and web links. Complete note, alias, attachment, heading and block references. Wrap selected text as a Wikilink or paste a web address over it to make a labeled link.
 - Create a missing Wikilink target, embed notes or excerpts, size inline images, follow incoming references and update resolved links when moving notes or folders.

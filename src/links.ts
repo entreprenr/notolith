@@ -209,6 +209,14 @@ export function referenceIndex(notes: Note[], files: string[]) {
 export function references(target: string, notes: Note[], files: string[]) {
   return referenceIndex(notes, files).get(target) ?? []
 }
+export function folderReferences(directory: string, notes: Note[], files: string[]) {
+  const prefix = directory + '/'
+  return notes.filter(
+    (note) =>
+      !note.path.startsWith(prefix) &&
+      links(note.body).some((link) => resolve(link, note.path, files)?.startsWith(prefix)),
+  )
+}
 export function label(path: string, files: string[]) {
   return files.filter((file) => name(file) === name(path)).length > 1 ? path : title(path)
 }

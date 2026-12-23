@@ -1337,6 +1337,41 @@ test('moving a folder to trash previews hidden contents and requires confirmatio
   await expect(page.locator('[data-section="all"] .count')).toHaveText('2')
 })
 
+test('folder deletion lists only notes outside the folder that link into its tree', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('nativeWindow', 'yes')
+    sessionStorage.setItem('nestedBranches', 'yes')
+  })
+  await page.reload()
+  await page.locator('nav [data-tag="Team Work"]').click({ button: 'right' })
+  await page.locator('[data-action="deleteFolder"]').click()
+  const warning = page.locator('#noteForm')
+  const sources = warning.getByRole('listitem')
+  await expect(warning).toContainText('Deleting this folder will break links in these notes.')
+  await expect(sources).toHaveText(['A.md'])
+
+  await page.evaluate(() => {
+    const desk = window as any
+    const notes = desk.libraries['/Notes']
+    notes['Team Work/Plan.md'] = '[[Brief]]'
+    notes['Team Work/Alpha/Brief.md'] = '[[Plan]]'
+    notes['A.md'] += '\n\n![[Brief]] [[Plan|Agenda]]'
+    notes['Team Work Archive/Review.md'] = '[Read](../Team%20Work/Alpha/Brief.md)'
+    notes['Z.md'] = '[[Team Work Archive/Review]]'
+    desk.notifyLibraryChange()
+  })
+  await expect(sources).toHaveText(['A.md', 'Team Work Archive/Review.md'])
+  await page.evaluate(() => {
+    const desk = window as any
+    const notes = desk.libraries['/Notes']
+    notes['A.md'] = 'No links'
+    notes['Team Work Archive/Review.md'] = 'No links'
+    desk.notifyLibraryChange()
+  })
+  await expect(sources).toHaveCount(0)
+  await expect(warning).not.toContainText('will break links')
+})
+
 test('an empty folder can still be removed when trash is unavailable', async ({ page }) => {
   const folder = page.locator('nav [data-tag="Empty"]')
   await page.evaluate(() => (window as any).locked.add('Empty'))

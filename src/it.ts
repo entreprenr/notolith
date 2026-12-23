@@ -159,6 +159,8 @@ export const italian: typeof german = {
   'Move this note to the trash?': 'Spostare questa nota nel cestino?',
   'Deleting this note will break links in these notes.':
     'Se elimini questa nota, i collegamenti nelle seguenti note non funzioneranno più.',
+  'Deleting this folder will break links in these notes.':
+    'Se elimini questa cartella, i collegamenti nelle seguenti note non funzioneranno più.',
   'Move this folder and all its contents to the trash?':
     'Spostare questa cartella e tutto il suo contenuto nel cestino?',
   'The deletion may sync to other devices.':
