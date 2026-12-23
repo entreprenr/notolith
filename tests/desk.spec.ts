@@ -282,6 +282,23 @@ test.beforeEach(async ({ page }) => {
           return
         }
         case 'change':
+          if (['delete', 'deleteDirectory'].includes(change.kind) && locked.has(path))
+            throw Error('Trash unavailable')
+          if (change.kind === 'deleteDirectory') {
+            if (change.revision !== 'full') throw Error('Directory changed on disk')
+            for (const entries of [folders, notes]) {
+              for (const source of Object.keys(entries)) {
+                if (source === path || source.startsWith(path + '/')) delete entries[source]
+              }
+            }
+            return null
+          }
+          if (change.kind === 'removeEmpty') {
+            if (folders[path].notes || folders[path].folders || folders[path].others)
+              throw Error('Directory not empty')
+            delete folders[path]
+            return null
+          }
           if (change.kind === 'save') {
             saveAttempts.push(path)
             if (locked.has(path)) throw path + ': Access is denied. (os error 5)'
@@ -333,7 +350,7 @@ test.beforeEach(async ({ page }) => {
             return null
           }
           if (change.kind === 'create' && notes[path] !== undefined) throw Error('Collision')
-          if (change.kind === 'save' && change.before !== notes[path])
+          if (['save', 'delete'].includes(change.kind) && change.before !== notes[path])
             throw Error('File changed on disk')
           if (change.kind === 'move') {
             notes[change.destination] = notes[path]
@@ -1248,12 +1265,45 @@ test('a stale folder rename leaves tags and links untouched', async ({ page }) =
   expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
 })
 
-test('folder deletion previews hidden contents without listing them in All notes', async ({ page }) => {
-  await page.locator('nav [data-tag="Team Work"]').click({ button: 'right' })
+test('a failed move to trash preserves the selected note and allows retry', async ({ page }) => {
+  const note = page.locator('nav [data-path="Z.md"]')
+  await page.evaluate(() => (window as any).locked.add('Z.md'))
+  await note.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Delete note/ }).click()
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  const confirm = page.getByRole('button', { name: 'Move to trash' })
+  await confirm.click()
+  await expect(page.locator('#noteForm [role="alert"]')).toContainText('Trash unavailable')
+  expect(await page.evaluate(() => (window as any).libraries['/Notes']['Z.md'])).toBe('Last page.')
+  await page.evaluate(() => (window as any).locked.clear())
+  await confirm.click()
+  await expect(page.locator('#noteForm')).toHaveCount(0)
+  await expect(note).toHaveCount(0)
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+})
+
+test('moving a folder to trash previews hidden contents and requires confirmation', async ({ page }) => {
+  const folder = page.locator('nav [data-tag="Team Work"]')
+  await folder.click({ button: 'right' })
   await page.locator('[data-action="deleteFolder"]').click()
   await expect(page.locator('#noteForm')).toContainText('2 notes · 1 folder · 3 other files')
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.locator('[data-section="all"] .count')).toHaveText('3')
+  await folder.click({ button: 'right' })
+  await page.locator('[data-action="deleteFolder"]').click()
+  await page.getByRole('button', { name: 'Move to trash' }).click()
+  await expect(folder).toHaveCount(0)
+  await expect(page.locator('[data-section="all"] .count')).toHaveText('2')
+})
+
+test('an empty folder can still be removed when trash is unavailable', async ({ page }) => {
+  const folder = page.locator('nav [data-tag="Empty"]')
+  await page.evaluate(() => (window as any).locked.add('Empty'))
+  await folder.click({ button: 'right' })
+  await page.locator('[data-action="deleteFolder"]').click()
+  await expect(folder).toHaveCount(0)
+  await expect(page.locator('#noteForm')).toHaveCount(0)
 })
 
 test('sidebar lists direct notes and counts descendants for folders and virtual tags', async ({

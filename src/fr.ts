@@ -156,8 +156,11 @@ export const french: typeof german = {
   Delete: 'Supprimer',
   'Delete folder': 'Supprimer le dossier',
   'Delete note…': 'Supprimer la note…',
-  'Deletion removes the file or folder and all its contents and may sync to colleagues.':
-    'Le fichier ou le dossier et tout son contenu seront supprimés. Cette suppression peut se répercuter sur les appareils de vos collègues lors de la synchronisation.',
+  'Move this note to the trash?': 'Mettre cette note à la corbeille ?',
+  'Move this folder and all its contents to the trash?':
+    'Mettre ce dossier et tout son contenu à la corbeille ?',
+  'The deletion may sync to other devices.':
+    'La suppression peut être synchronisée sur d’autres appareils.',
   Disconnect: 'Déconnecter',
   'Downloading update…': 'Téléchargement de la mise à jour…',
   'Add bookmark': 'Ajouter un signet',

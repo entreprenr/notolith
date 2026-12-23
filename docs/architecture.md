@@ -72,6 +72,8 @@ At startup [Recovery.tsx](../src/Recovery.tsx) checks for interrupted saves befo
 
 Files without a readable birth time and files with multiple hard links use atomic replacement. This avoids changing other paths through a hard link. On Windows and macOS, replacement copies the note’s creation timestamp when available. Settings and drafts retain atomic replacement on all platforms.
 
+Before deletion, Rust checks the note text or the full folder inventory revision. It passes the note or whole folder to the same [system trash integration](../src-tauri/src/library/trash.rs) as attachments. A trash error stops deletion. Empty-folder removal uses `remove_dir`, which fails if the folder has gained contents.
+
 Moves use platform-specific no-replace operations. Same-depth folder renames proceed deepest first. A folder merge checks visible and full revisions for source and destination, plans collisions before moving and attempts to roll back failed filesystem steps. `relocate` then remaps preferences and applies individual link and tag edits. These later writes are outside the directory rollback. Bulk replacement and tag changes use `batch`, returning separate successful and skipped paths. There is no library-wide transaction.
 
 ## Editing and rendering

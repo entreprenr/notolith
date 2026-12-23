@@ -595,7 +595,7 @@ pub fn change(
         Change::RemoveEmpty => fs::remove_dir(path)?,
         Change::DeleteDirectory { revision } => {
             verify_directory(&path, &revision, Visit::Deletion)?;
-            fs::remove_dir_all(path)?;
+            trash::move_to_trash(&path)?;
         }
         Change::MoveDirectory {
             merge,
@@ -615,7 +615,7 @@ pub fn change(
         }
         Change::Delete { before } => {
             verify(&path, &before)?;
-            fs::remove_file(path)?;
+            trash::move_to_trash(&path)?;
         }
         Change::Move {
             before,
@@ -777,6 +777,14 @@ mod tests {
         assert!(change(
             &root,
             "x.md",
+            Change::Delete {
+                before: "one".into()
+            }
+        )
+        .is_err());
+        assert!(change(
+            &root,
+            "x.md",
             Change::Save {
                 before: "one".into(),
                 after: "two".into()
@@ -800,20 +808,16 @@ mod tests {
         let folder = tempdir().unwrap();
         let root = folder.path().canonicalize().unwrap();
         fs::create_dir_all(root.join("A/B")).unwrap();
-        let revision = || scan(&root).unwrap().folders.remove("A").unwrap().revision;
+        let revision = || deletion_inventory(&root, "A").unwrap().revision;
         let initial = revision();
         fs::write(root.join("A/B/.hidden"), "a").unwrap();
         assert!(change(&root, "A", Change::DeleteDirectory { revision: initial }).is_err());
         assert!(root.join("A/B/.hidden").exists());
-        change(
-            &root,
-            "A",
-            Change::DeleteDirectory {
-                revision: revision(),
-            },
-        )
-        .unwrap();
-        assert!(!root.join("A").exists());
+        verify_directory(&root.join("A"), &revision(), Visit::Deletion).unwrap();
+        assert!(change(&root, "A", Change::RemoveEmpty).is_err());
+        fs::create_dir(root.join("Empty")).unwrap();
+        change(&root, "Empty", Change::RemoveEmpty).unwrap();
+        assert!(!root.join("Empty").exists());
     }
     #[cfg(unix)]
     #[test]

@@ -475,8 +475,8 @@ function Action({ item }: { item: Dialog }) {
     move: 'Move',
     rename: 'Rename',
     branch: merge ? (directory ? 'Merge folders' : 'Merge tags') : 'Rename',
-    delete: 'Delete',
-    deleteFolder: 'Delete',
+    delete: 'Move to trash',
+    deleteFolder: 'Move to trash',
     convert: names.convert,
   }
   const target = destination(tag)
@@ -783,7 +783,12 @@ function Action({ item }: { item: Dialog }) {
           {(directory ? prefs.home.startsWith(directory + '/') : prefs.home === path) && (
             <strong>{t('Home note')} · </strong>
           )}
-          {t('Deletion removes the file or folder and all its contents and may sync to colleagues.')}
+          {t(
+            directory
+              ? 'Move this folder and all its contents to the trash?'
+              : 'Move this note to the trash?',
+          )}{' '}
+          {t('The deletion may sync to other devices.')}
         </p>
       )}
       {kind === 'conflict' && conflict && (

@@ -17,14 +17,15 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 - The book adapts to the space beside the sidebar. On one page, scroll past the note to see tags, backlinks and properties. On two pages, the facing page shows these details and a clickable table of contents. Clip a read-only note there for reference while editing another.
 - Collapse the sidebar, enter fullscreen and zoom the pages from 60% to 200%.
 - Edit Markdown in place with line wrapping, undo and redo. Preview headings, emphasis, strikethrough, horizontal rules, quotations, code, tables and nested lists. Separate lists with a blank line. Check off tasks and remove completed items in the preview.
-- Create notes with an optional folder and tags, rename from the title or menu, move, delete, preview and copy a relative or absolute path and reveal the file in the system file manager.
+- Create notes with an optional folder and tags, rename or move them, copy a relative or absolute path and reveal the file in the system file manager.
 - [Autosave](behavior.md#autosave-and-conflicts) retries locked files in the background. Review unsaved notes together, retry individual files and keep local drafts when closing.
 - Pick up external changes, resolve competing edits and reveal a recovery copy of the discarded version.
 
 ## Organization and links
 
 - Create physical folders and assign nested YAML tags. Complete paths with the keyboard, use tag and folder chips, or drop a note on a branch to tag or move it.
-- Rename and merge branches, convert tags to folders with optional note moves, convert empty folders back to virtual tags and review nonempty folder deletions.
+- Rename and merge branches, convert tags to folders with optional note moves and convert empty folders back to virtual tags.
+- Send notes and nonempty folders to the system trash after reviewing the selection.
 - Configure and reorder property names for each library. Edit scalar front matter, open URLs in values, view structured fields and inspect file creation and modification times.
 - Follow Markdown links, Wikilinks, aliases, headings, block references, PDF page links and web links. Complete note, alias, attachment, heading and block references. Wrap selected text as a Wikilink or paste a web address over it to make a labeled link.
 - Create a missing Wikilink target, embed notes or excerpts, size inline images, follow incoming references and update resolved links when moving notes or folders.

@@ -156,8 +156,11 @@ export const german = {
   Delete: 'Löschen',
   'Delete folder': 'Ordner löschen',
   'Delete note…': 'Notiz löschen…',
-  'Deletion removes the file or folder and all its contents and may sync to colleagues.':
-    'Die Datei oder der Ordner mit allen Inhalten wird gelöscht. Dies kann auch bei Kollegen synchronisiert werden.',
+  'Move this note to the trash?': 'Diese Notiz in den Papierkorb verschieben?',
+  'Move this folder and all its contents to the trash?':
+    'Diesen Ordner mit allen Inhalten in den Papierkorb verschieben?',
+  'The deletion may sync to other devices.':
+    'Die Löschung kann mit anderen Geräten synchronisiert werden.',
   Disconnect: 'Trennen',
   'Downloading update…': 'Update wird heruntergeladen…',
   'Add bookmark': 'Lesezeichen setzen',
