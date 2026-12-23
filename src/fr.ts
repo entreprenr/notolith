@@ -418,6 +418,7 @@ export const french: typeof german = {
   Regex: 'Regex',
   'Release notes on GitHub': 'Notes de version sur GitHub',
   Remove: 'Retirer',
+  'Remove tag': 'Retirer l’étiquette',
   'Remove task': 'Supprimer la tâche',
   'Remove bookmark': 'Retirer le signet',
   'Remove bookmark and unpin': 'Retirer le signet et détacher la note d’accueil',
@@ -431,8 +432,8 @@ export const french: typeof german = {
   'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.':
     'Déplacer tout le contenu, y compris les éléments masqués, dans le dossier existant ? Les sous-dossiers de même nom seront fusionnés. La fusion s’arrêtera si elle risque d’écraser un fichier.',
   Rename: 'Renommer',
-  'Rename folder': 'Renommer le dossier',
   'Rename folder…': 'Renommer le dossier…',
+  'Rename note…': 'Renommer la note…',
   'Rename tag…': 'Renommer l’étiquette…',
   'Rename…': 'Renommer…',
   Replace: 'Remplacer',

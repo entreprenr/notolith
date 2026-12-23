@@ -415,6 +415,7 @@ export const german = {
   Regex: 'Regex',
   'Release notes on GitHub': 'Versionshinweise auf GitHub',
   Remove: 'Entfernen',
+  'Remove tag': 'Tag entfernen',
   'Remove task': 'Aufgabe entfernen',
   'Remove bookmark': 'Lesezeichen entfernen',
   'Remove bookmark and unpin': 'Lesezeichen und Fixierung entfernen',
@@ -428,8 +429,8 @@ export const german = {
   'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.':
     'Alle Inhalte einschließlich versteckter Einträge in den vorhandenen Ordner verschieben? Gleichnamige Unterordner werden zusammengeführt. Falls eine Datei überschrieben würde, wird der Vorgang abgebrochen.',
   Rename: 'Umbenennen',
-  'Rename folder': 'Ordner umbenennen',
   'Rename folder…': 'Ordner umbenennen…',
+  'Rename note…': 'Notiz umbenennen…',
   'Rename tag…': 'Tag umbenennen…',
   'Rename…': 'Umbenennen…',
   Replace: 'Ersetzen',

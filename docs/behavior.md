@@ -144,11 +144,13 @@ Names match case-insensitively after Unicode normalization and trimming around s
 - Right-click **All notes** or a physical folder for **Add folder**. Enter one new segment. A duplicate branch, dot folder, reserved root `Attachments` or invalid filename is rejected. Use conversion for an existing virtual tag.
 - Use **Add tag** on a note or enter tags in **Add note**. Type `KB/Guides` to assign the child. Empty segments and `#`, commas, square brackets or newlines inside a tag are invalid. A leading `#` is stripped from input.
 - Arrow keys highlight suggestions. Tab fills a highlighted path, or the first match for typed input, with a trailing slash. Enter assigns a tag. The current folder and already assigned tags are offered as prefixes only. **Add note** reserves three tag rows and floats suggestions next to the field.
-- Under **Tags**, click the folder and choose **Rename folder** or **Move note…**. Click a manual tag to rename or remove it.
+- Under **Tags**, click the folder for **Rename folder…** or **Move note…**. A manual tag offers **Rename tag…** and **Remove tag**. Removing a tag affects only the current note.
 - While dragging from recent notes or bookmarks, hover over **All notes** to reveal branches. Drop a note on a physical branch to move the file, or on a virtual branch to add a manual tag. Multiple matching directories prompt for a destination. Cross-library drops are ignored.
 - **Convert to folder** creates the path and can move root notes explicitly tagged with that exact path. The move is off by default. Nested notes stay in place and manual tags remain. **Convert to virtual tag** removes an empty directory. An unused branch then disappears.
 
 ### Renames, merges and deletion
+
+Choose **Rename note…** in a note’s context menu to change its filename. Renaming a tag or folder can affect multiple notes.
 
 | Operation | Effect |
 | --- | --- |

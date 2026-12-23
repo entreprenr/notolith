@@ -157,6 +157,7 @@ function Menu({ item }: { item: Dialog }) {
   }, [copy, kind, position])
   const folders = tree().get(key(tag))?.folders ?? []
   const actions = menuActions(item, folders)
+  const isFolder = chip ? !!item.directory : folders.length > 0
   const names: Record<string, string> = {
     ...attachmentActions,
     addFolder: 'Add folder',
@@ -168,14 +169,13 @@ function Menu({ item }: { item: Dialog }) {
         : prefs.bookmarks.includes(path)
           ? 'Remove bookmark'
           : 'Add bookmark',
-    remove: 'Remove',
+    rename: !tag ? 'Rename note…' : isFolder ? 'Rename folder…' : 'Rename tag…',
+    remove: 'Remove tag',
     deleteFolder: 'Delete folder',
     forget: 'Remove from recent notes',
     clear: 'Clear recent notes',
     convert: folders.length ? 'Convert to virtual tag' : 'Convert to folder',
   }
-  if (chip) names.rename = item.directory ? 'Rename folder' : 'Rename'
-  else if (tag) names.rename = folders.length ? 'Rename folder…' : 'Rename tag…'
   const { relative, absolute } = copyPaths(root, path, navigator.platform.startsWith('Win'))
   async function copyPath(value: string) {
     try {
@@ -409,7 +409,7 @@ function ReviewPaths({ paths }: { paths: string[] }) {
   )
 }
 
-function Action({ item }: { item: Dialog }) {
+function Action({ item, heading }: { item: Dialog; heading: string }) {
   const { kind, path = '', tag = '', directory = '', wikilink } = item
   const { snapshot, prefs, root, section, notes, dialogs, paused } = useDesk()
   const referringNotes = useMemo(() => {
@@ -473,18 +473,7 @@ function Action({ item }: { item: Dialog }) {
   }, [kind, conflict, busy, dialogs, item])
   const danger = ['clearChat', 'deleteFolder', 'delete', 'conflict', 'convert'].includes(kind)
   const mergeTitle = directory ? 'Merge folders?' : 'Merge tags?'
-  const names: Record<string, string> = {
-    clearChat: 'Clear chat?',
-    addFolder: 'Add folder',
-    add: 'Add note',
-    move: 'Move note…',
-    deleteFolder: 'Delete folder',
-    delete: 'Delete note…',
-    branch: merge ? mergeTitle : directory ? 'Rename folder…' : 'Rename tag…',
-    rename: 'Rename…',
-    conflict: 'Note changed on disk',
-    convert: directory ? 'Convert to virtual tag' : 'Convert to folder',
-  }
+  const formTitle = merge ? t(mergeTitle) : kind === 'clearChat' ? t('Clear chat?') : heading
   const submitText: Record<string, string> = {
     clearChat: 'Clear chat',
     add: 'Create note',
@@ -494,7 +483,6 @@ function Action({ item }: { item: Dialog }) {
     branch: merge ? (directory ? 'Merge folders' : 'Merge tags') : 'Rename',
     delete: 'Move to trash',
     deleteFolder: 'Move to trash',
-    convert: names.convert,
   }
   const target = destination(tag)
   const directories =
@@ -654,7 +642,7 @@ function Action({ item }: { item: Dialog }) {
         if (kind !== 'conflict') void submit(apply)
       }}
     >
-      <Heading text={t(names[kind])} />
+      <Heading text={formTitle} />
       {!merge && ['add', 'addFolder', 'branch', 'rename'].includes(kind) && (
         <label>
           {t(kind === 'addFolder' || kind === 'branch' ? 'Name' : 'Title')}
@@ -856,7 +844,7 @@ function Action({ item }: { item: Dialog }) {
         </button>
         {kind !== 'conflict' && (
           <button className="ask" disabled={busy || (kind === 'deleteFolder' && !inventory)}>
-            {t(submitText[kind])}
+            {kind === 'convert' ? heading : t(submitText[kind])}
           </button>
         )}
       </div>
@@ -1298,6 +1286,7 @@ function Modal({ item }: { item: Dialog }) {
     ...attachmentActions,
     addFolder: 'Add folder',
     branch: item.directory ? 'Rename folder…' : 'Rename tag…',
+    rename: 'Rename note…',
     choose: 'Choose a folder',
     clearChat: 'Clear chat',
     conflict: 'Note changed on disk',
@@ -1308,6 +1297,7 @@ function Modal({ item }: { item: Dialog }) {
     unsaved: 'Unsaved notes',
     viewer: 'Attachment viewer',
   }
+  const heading = (titles[kind] ? t(titles[kind]) : label(kind)).replace(/(?:…|\.{3})$/, '')
   const ids: Record<string, string> = {
     add: 'addNote',
     cycleNotes: 'noteSwitcher',
@@ -1338,7 +1328,7 @@ function Modal({ item }: { item: Dialog }) {
   return (
     <dialog
       data-tauri-drag-region={menu ? undefined : true}
-      aria-label={titles[kind] ? t(titles[kind]) : label(kind)}
+      aria-label={heading}
       role={kind === 'unsaved' ? 'alertdialog' : undefined}
       aria-describedby={attachmentAction ? 'attachmentDescription' : descriptions[kind]}
       className={menu ? 'popup' : ''}
@@ -1392,7 +1382,7 @@ function Modal({ item }: { item: Dialog }) {
           ))}
         </div>
       ) : (
-        <Action item={item} />
+        <Action item={item} heading={heading} />
       )}
     </dialog>
   )
