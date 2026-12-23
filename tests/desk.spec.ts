@@ -6633,6 +6633,48 @@ test('Tab and Shift+Tab renumber both levels in one undo step and save the numbe
     .toContain(nested.join('\n'))
 })
 
+test('Medieval task checkboxes toggle without changing the list line height', async ({ page }) => {
+  await replaceNoteBody(page, ['- Ordinary', '- [ ] Review'])
+  const items = page.locator('.cm-content li')
+  const task = page.getByRole('checkbox', { name: 'Review' })
+  await expect(task).not.toHaveCSS('appearance', 'none')
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    await page.evaluate(() => document.fonts.ready)
+    const height = await items.first().evaluate((item) => getComputedStyle(item).height)
+    await expect(task).toHaveCSS('appearance', 'none')
+    const frame = await task.evaluate((input) => getComputedStyle(input, '::before').maskImage)
+    expect(frame).toContain('checkbox.svg')
+    await expect(items.last()).toHaveCSS('height', height)
+    const empty = await task.evaluate((input) => getComputedStyle(input).backgroundImage)
+    await task.check()
+    await expect(task).not.toHaveCSS('background-image', empty)
+    await expect(items.last()).toHaveCSS('height', height)
+    await task.uncheck()
+    await expect(task).toHaveCSS('background-image', empty)
+  }
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(task).not.toHaveCSS('appearance', 'none')
+})
+
+test('Medieval Select all distinguishes partial and full selections', async ({ page }) => {
+  await selectTheme(page, 'Medieval', 'Dark')
+  await pressShortcut(page, 'replace')
+  await page.getByRole('radio', { name: 'All notes' }).check()
+  await page.locator('#find').fill('a')
+  const selectAll = page.getByRole('checkbox', { name: 'Select all' })
+  const background = () => selectAll.evaluate((input) => getComputedStyle(input).backgroundImage)
+  await expect(selectAll).toHaveCSS('appearance', 'none')
+  const empty = await background()
+  await page.locator('#rpRows input').first().check()
+  await expect(selectAll).toBeChecked({ indeterminate: true })
+  const partial = await background()
+  expect(partial).not.toBe(empty)
+  await selectAll.press('Space')
+  await expect(selectAll).toBeChecked()
+  expect([empty, partial]).not.toContain(await background())
+})
+
 test('checking a parent strikes only its own label and keeps nested tasks independent', async ({
   page,
 }) => {

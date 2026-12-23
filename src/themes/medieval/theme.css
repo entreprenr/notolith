@@ -134,6 +134,48 @@
   background-blend-mode: multiply;
 }
 
+@media screen and (not (forced-colors: active)) {
+  html[data-theme='medieval'] :where(#root) input[type='checkbox'] {
+    width: 1em;
+    height: 1em;
+  }
+  html[data-theme='medieval'] #root input[type='checkbox'] {
+    --checkboxFill: linear-gradient(var(--stamp) 0 0) center / 76% 76% no-repeat;
+    appearance: none;
+    flex: none;
+    vertical-align: middle;
+    border: 0;
+    background: transparent;
+  }
+  html[data-theme='medieval'] #root input[type='checkbox']::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--ornament);
+    mask: url('./checkbox.svg?no-inline') center / contain no-repeat;
+  }
+  html[data-theme='medieval'] #root input[type='checkbox']:checked {
+    background:
+      url('./checkmark.svg') center / 76% no-repeat,
+      var(--checkboxFill);
+  }
+  html[data-theme='medieval'] #root input[type='checkbox']:indeterminate {
+    background:
+      linear-gradient(var(--onPrimary) 0 0) center / 52% 2px no-repeat,
+      var(--checkboxFill);
+  }
+  html[data-theme='medieval'] #root input[type='checkbox']:enabled {
+    cursor: pointer;
+  }
+  html[data-theme='medieval'] #root input[type='checkbox']:enabled:hover::before {
+    background: var(--accent);
+  }
+  html[data-theme='medieval'] #root input[type='checkbox']:disabled {
+    filter: saturate(0.35);
+  }
+}
+
 @media screen {
   html[data-theme='medieval'] body {
     background:
