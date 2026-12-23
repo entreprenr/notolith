@@ -61,9 +61,22 @@ export function resolve(link: Pick<Link, 'path' | 'wiki'>, source: string, files
   )
   if (alternatives.length === 1) return alternatives[0]
 }
-export function attachmentTarget(path: string, source: string, files: string[]) {
+export function attachmentLink(
+  path: string,
+  source: string,
+  files: string[],
+  selected: string,
+  embed: boolean,
+) {
   const filename = name(path)
-  return resolve({ path: filename, wiki: true }, source, files) === path ? filename : path
+  const target = resolve({ path: filename, wiki: true }, source, files) === path ? filename : path
+  const prefix = embed ? '!' : ''
+  if (/[#\]`|\r\n]/.test(target)) {
+    const label = linkLabel(selected || filename, embed)
+    return `${prefix}[${label}](${markdownPath(relative(source, path))})`
+  }
+  const label = selected ? '|' + linkLabel(selected, embed) : ''
+  return `${prefix}[[${target}${label}]]`
 }
 
 export function linkLabel(text: string, image = false) {

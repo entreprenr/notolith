@@ -22,7 +22,7 @@ import {
 } from './model'
 import {
   anchorRange,
-  attachmentTarget,
+  attachmentLink,
   displayLabel,
   folderReferences,
   headings,
@@ -350,9 +350,22 @@ describe('discovery and metadata', () => {
 describe('links', () => {
   it('uses short attachment names only when they point to the pasted file', () => {
     const path = 'Attachments/Photo.png'
-    expect(attachmentTarget(path, 'Notes/A.md', [path])).toBe('Photo.png')
+    expect(attachmentLink(path, 'Notes/A.md', [path], '', true)).toBe('![[Photo.png]]')
     for (const other of ['Attachments/Old/photo.png', 'Photo.png.md', 'Notes/Photo.png.md'])
-      expect(attachmentTarget(path, 'Notes/A.md', [path, other])).toBe(path)
+      expect(attachmentLink(path, 'Notes/A.md', [path, other], '', true)).toBe(
+        '![[Attachments/Photo.png]]',
+      )
+  })
+  it('links existing attachments with Wikilink delimiters in their names', () => {
+    const source = 'Notes/A.md'
+    for (const path of ['Attachments/Trip/Plan #1.pdf', 'Attachments/Map [2].png']) {
+      const embed = path.endsWith('.png')
+      const markup = attachmentLink(path, source, [path], 'Trip [1]', embed)
+      const [link] = links(markup)
+      expect(link.embed).toBe(embed)
+      expect(displayLabel(link.label)).toBe('Trip [1]')
+      expect(resolve(link, source, [path])).toBe(path)
+    }
   })
   it('keeps selected text literal in pasted links, including numeric image descriptions', () => {
     const selected = 'Results [1] | `x`\n&#93;'

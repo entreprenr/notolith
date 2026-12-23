@@ -38,7 +38,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Attachments and export
 
-- Paste files at the caret or drop them anywhere in the note body. Images preview immediately within the page width. Other files appear as Wikilinks. Selected text supplies the link label or image description.
+- Paste files at the caret or drop them anywhere in the note body. Paste existing attachments to reuse them in place. Images fit the page width and scroll into view. Selected text supplies the link label or image description.
 - Browse the library’s `Attachments` tree, filter by path, sort by name, date or size and open referring notes.
 - Rename attachments and update links across notes. Review affected notes before deleting a linked file or send unused attachments to the system trash after reviewing the list.
 - View plain text, images and PDFs. Zoom images and PDF pages, navigate PDFs by page and fit to width or page. Open other formats with the system application.

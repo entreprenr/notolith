@@ -1,22 +1,41 @@
 import { isolateHistory } from '@codemirror/commands'
 import { type SelectionRange, EditorSelection, Prec } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
-import { attachmentTarget, linkLabel, webLink } from './links'
+import { attachmentLink, webLink } from './links'
 import { image } from './markdown'
 import { webAddress } from './model'
 import { type FileDrop, type FileSource, files, importFiles, mac, notice, state } from './store'
+
+function revealImage(view: EditorView, caret: number) {
+  const line = view.contentDOM.querySelector('.cm-activeLine')
+  const images = line?.previousElementSibling?.querySelectorAll('img')
+  const preview = images?.[images.length - 1]
+  if (!preview) return
+
+  const reveal = () => {
+    const selection = view.state.selection.main
+    if (!view.hasFocus || !selection.empty || selection.head !== caret || !preview.isConnected) return
+    preview.scrollIntoView({ block: 'nearest' })
+    view.dispatch({ scrollIntoView: true })
+  }
+  if (preview.naturalHeight) reveal()
+  else preview.addEventListener('load', reveal, { once: true })
+}
 
 function insertLink(view: EditorView, range: SelectionRange, text: string, nextLine = false) {
   const reuseBreak = nextLine && view.state.sliceDoc(range.to, range.to + 1) === '\n'
   const insert = view.state.toText(nextLine && !reuseBreak ? text + '\n' : text)
   const atCaret = view.state.selection.main.eq(range)
+  const anchor = range.from + insert.length + (reuseBreak ? 1 : 0)
+  const scrollIntoView = atCaret && view.hasFocus
   view.dispatch({
     changes: { from: range.from, to: range.to, insert },
-    selection: atCaret ? { anchor: range.from + insert.length + (reuseBreak ? 1 : 0) } : undefined,
-    scrollIntoView: atCaret && view.hasFocus,
+    selection: atCaret ? { anchor } : undefined,
+    scrollIntoView,
     userEvent: 'input.paste',
     annotations: isolateHistory.of('full'),
   })
+  if (nextLine && scrollIntoView) requestAnimationFrame(() => revealImage(view, anchor))
 }
 
 type Point = { x: number; y: number }
@@ -98,12 +117,7 @@ export function pasteLinks(source: string, pointerPosition: (view: EditorView, p
         return
       }
       const inventory = files()
-      const links = paths.map((path) => {
-        const reference = attachmentTarget(path, source, inventory)
-        const embed = image(path)
-        const label = selected ? '|' + linkLabel(selected, embed) : ''
-        return (embed ? '!' : '') + '[[' + reference + label + ']]'
-      })
+      const links = paths.map((path) => attachmentLink(path, source, inventory, selected, image(path)))
       if (links.length) insertLink(view, target.range, links.join('\n'), image(paths[paths.length - 1]))
     } finally {
       pending.delete(target)

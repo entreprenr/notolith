@@ -477,7 +477,8 @@ test.beforeEach(async ({ page }) => {
           const pasted = sessionStorage.getItem('nativePaste')
           if (!pasted) return []
           if (pasted === 'error') return [{ Err: 'Disk full' }]
-          sessionStorage.setItem('attachmentFiles', JSON.stringify({ [pasted]: info }))
+          const attachments = snapshot(root).attachments
+          sessionStorage.setItem('attachmentFiles', JSON.stringify({ ...attachments, [pasted]: info }))
           return [{ Ok: { path: pasted, retained: !!sessionStorage.getItem('retainedPaste') } }]
         }
         case 'paste_attachment': {
@@ -491,6 +492,11 @@ test.beforeEach(async ({ page }) => {
           return path
         }
         case 'attachment':
+          if (sessionStorage.getItem('holdImage')) {
+            await new Promise((resolve) =>
+              window.addEventListener('resume-image', resolve, { once: true }),
+            )
+          }
           if (path === sessionStorage.getItem('testFile'))
             return Uint8Array.from(sessionStorage.getItem('testData')!, (character) =>
               character.charCodeAt(0),
@@ -6317,6 +6323,65 @@ test('pasting an image shows it immediately, fits the page and supports undo', a
   await expect
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
     .toBe('---\ntags: [Strategy]\nAuthor: Maya\n---\nA![[Wide map.SVG]]\nB')
+})
+
+const mapImage = {
+  name: 'Map.svg',
+  data: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360"></svg>',
+}
+
+async function lastParagraphBeforeImageLoad(page: Page) {
+  await replaceNoteBody(page, [...Array(70).fill('Paragraph\n'), 'Last line'])
+  const paper = page.locator('.paper.reading')
+  await paper.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  await page.evaluate(() => sessionStorage.setItem('holdImage', 'yes'))
+  return page.locator('.cm-content p').filter({ hasText: 'Last line' })
+}
+
+async function expectLoadedImageInView(page: Page, target: string) {
+  await expect
+    .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
+    .toContain(`![[${target}]]\nLast line`)
+  await page.evaluate(() => {
+    sessionStorage.removeItem('holdImage')
+    window.dispatchEvent(new Event('resume-image'))
+  })
+  const preview = page.locator('.cm-content img')
+  await expect(preview).toHaveJSProperty('naturalHeight', 360)
+  await expect(preview).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.cm-activeLine')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.cm-activeLine')).toHaveText('Last line')
+}
+
+test('pasting a nested image uses its unambiguous path and scrolls it into view after loading', async ({
+  page,
+}) => {
+  const path = 'Attachments/Trips/Map.svg'
+  await page.evaluate(
+    ({ path, data }) => {
+      const info = { size: data.length, created: null, modified: 12345 }
+      sessionStorage.setItem('nativePaste', path)
+      sessionStorage.setItem('testFile', path)
+      sessionStorage.setItem('testData', data)
+      sessionStorage.setItem(
+        'attachmentFiles',
+        JSON.stringify({ [path]: info, 'Attachments/Map.svg': info }),
+      )
+    },
+    { path, data: mapImage.data },
+  )
+  await page.reload()
+  const last = await lastParagraphBeforeImageLoad(page)
+  await clickPreviewText(last, 'Last')
+  await pasteIntoEditor(page, '')
+  await expectLoadedImageInView(page, path)
+  await expect(page.locator('#attachmentToggle .count')).toHaveText('2')
+})
+
+test('dropping an image in a long note keeps the loaded preview and caret in view', async ({ page }) => {
+  const last = await lastParagraphBeforeImageLoad(page)
+  await dropFilesAt(last, 'Last', mapImage)
+  await expectLoadedImageInView(page, mapImage.name)
 })
 
 test('dropping files into a preview uses the pointer position and ignores the clipboard', async ({

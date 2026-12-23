@@ -154,9 +154,29 @@ fn copy_file(directory: &Path, name: &str, source: &Path, cut: bool) -> io::Resu
     Ok(Imported { path, retained })
 }
 
+fn existing_attachment(root: &Path, source: &Path) -> Option<String> {
+    let relative = source
+        .strip_prefix(root)
+        .ok()?
+        .to_str()?
+        .replace(std::path::MAIN_SEPARATOR, "/");
+    if !relative.contains('/') {
+        return None;
+    }
+    resolve(root, &relative, true).ok()?;
+    Some(relative)
+}
+
 pub fn from_file(root: &Path, note: &str, source: &Path, cut: bool) -> io::Result<Imported> {
     if !source.is_absolute() || !source.symlink_metadata()?.is_file() {
         return Err(invalid("Expected a regular file"));
+    }
+    let source = source.canonicalize()?;
+    if cut && source == root.join(note) {
+        return Err(invalid("Cannot move a note into itself."));
+    }
+    if let Some(path) = existing_attachment(root, &source) {
+        return Ok(Imported::saved(path));
     }
     let name = attachment_name(
         source
@@ -164,20 +184,8 @@ pub fn from_file(root: &Path, note: &str, source: &Path, cut: bool) -> io::Resul
             .and_then(|name| name.to_str())
             .ok_or_else(|| invalid("Invalid filename"))?,
     )?;
-    let source = source.canonicalize()?;
-    if cut && source == root.join(note) {
-        return Err(invalid("Cannot move a note into itself."));
-    }
     let directory = folder(root)?;
     if cut {
-        if source == directory.join(&name) {
-            let path = format!(
-                "{}/{}",
-                directory.file_name().unwrap().to_string_lossy(),
-                name
-            );
-            return Ok(Imported::saved(path));
-        }
         match place(&directory, &name, |destination| {
             move_path(&source, destination)
         }) {
@@ -512,6 +520,53 @@ mod tests {
         let snapshot = crate::library::scan(&root).unwrap();
         assert!(snapshot.notes.is_empty());
         assert_eq!(snapshot.attachments.len(), 2);
+    }
+
+    #[test]
+    fn copies_and_cuts_reuse_existing_attachments_in_place() -> io::Result<()> {
+        let library = tempdir()?;
+        let root = library.path().canonicalize()?;
+        fs::create_dir_all(root.join("attachments/Trip plans"))?;
+        let paths = [
+            "attachments/Map.png",
+            "attachments/Trip plans/Map.png",
+            "attachments/Trip plans/Plan #1.pdf",
+        ];
+        for path in paths {
+            fs::write(root.join(path), path)?;
+        }
+        let before = scan(&root)?;
+        for path in paths {
+            for cut in [false, true] {
+                let imported = from_file(&root, "Main.md", &root.join(path), cut)?;
+                assert_eq!(imported.path, path);
+                assert!(!imported.retained);
+            }
+        }
+        assert_eq!(scan(&root)?.revision, before.revision);
+        Ok(())
+    }
+
+    #[test]
+    fn files_outside_the_visible_attachment_tree_still_get_new_names() -> io::Result<()> {
+        let library = tempdir()?;
+        let root = library.path().canonicalize()?;
+        let other = tempdir()?;
+        let path = from_bytes(&root, "Map.png", b"map")?;
+        for (folder, number) in [
+            (other.path().join("Attachments"), 1),
+            (root.join("Notes/Attachments"), 2),
+            (root.join("Attachments/.hidden"), 3),
+        ] {
+            fs::create_dir_all(&folder)?;
+            let source = folder.join("Map.png");
+            fs::write(&source, b"map")?;
+            let imported = from_file(&root, "Main.md", &source, false)?;
+            assert_eq!(imported.path, format!("Attachments/Map ({number}).png"));
+            assert!(source.exists());
+        }
+        assert_eq!(fs::read(root.join(path))?, b"map");
+        Ok(())
     }
 
     #[test]

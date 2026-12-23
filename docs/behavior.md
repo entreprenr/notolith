@@ -254,12 +254,13 @@ Exact, prefix and partial note titles take priority in filename-aware searches. 
 
 ## Attachments and PDF export
 
-Drag files from your file manager into the note body to copy them into `Attachments` and insert links where you drop them. To insert at the caret, copy or cut files and press **Ctrl+V**. On macOS, copy in Finder and use **Cmd+V** to copy or **Cmd+Option+V** to move. Notolith creates the top-level `Attachments` folder if needed.
+Drag files from your file manager into the note body to insert links where you drop them. To insert at the caret, copy or cut files and press **Ctrl+V**. On macOS, copy in Finder and use **Cmd+V** to copy or **Cmd+Option+V** to move.
 
-- Images use embeds such as `![[map.png]]` and fit within the note width. The caret moves to the next line so you can see the image immediately. Other files use Wikilinks such as `[[report.pdf]]`. A longer path disambiguates duplicate names.
+- When the file manager supplies a path inside this library’s `Attachments` folder or its subfolders, Notolith links to the file in place, even if you cut it. It uses longer paths for duplicate names and encoded Markdown links for names containing characters such as `#` or `]`.
+- Images use embeds such as `![[map.png]]` and fit within the note width. Notolith scrolls the image into view when it loads and leaves the caret on the next line. Other files use links such as `[[report.pdf]]`.
 - Paste or drop onto selected text to use it as the link label, as in `[[report.pdf|Read the report]]`, or as the image description, as in `![[map.png|Walking route]]`. A drop elsewhere leaves that text intact.
-- Existing files stay intact. Repeated names become `map (1).png`, `map (2).png` and so on. Characters that conflict with Wikilinks or library paths, such as `#` and `]`, become underscores.
-- Cutting moves the file and preserves its timestamps on the same filesystem. Across filesystems, creation time depends on platform support. If the copy succeeds but the original cannot be removed, Notolith inserts the link and shows a warning. Undo restores the note text and leaves the files in `Attachments`.
+- Notolith copies external files and saves images without a source path in the top-level `Attachments` folder, creating it if needed. Repeated names become `map (1).png`, `map (2).png` and so on. Characters that conflict with Wikilinks or library paths become underscores.
+- Cutting an external file moves it and preserves its timestamps on the same filesystem. Across filesystems, creation time depends on platform support. If the copy succeeds but the original cannot be removed, Notolith inserts the link and shows a warning. Undo restores the note text and leaves the files in `Attachments`.
 
 The sidebar counts all attachments. Filtering by path changes the table count. Click **Name**, **Created**, **Modified** or **Size** to sort and click again to reverse the order. An em dash (—) marks a missing timestamp. On narrow screens, scroll horizontally to see all columns. The link icon opens referring notes. Use **Right Arrow** to reach it and **Left Arrow** to return to the filename.
 
