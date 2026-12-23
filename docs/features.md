@@ -28,7 +28,8 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 - Review referring notes before moving a note or nonempty folder to the system trash. Folder previews show content counts and links from outside the folder.
 - Configure and reorder property names for each library. Edit scalar front matter, open URLs in values, view structured fields and inspect file creation and modification times.
 - Follow Markdown links, Wikilinks, aliases, headings, block references, PDF page links and web links. Complete note, alias, attachment, heading and block references. Wrap selected text as a Wikilink or paste a web address over it to make a labeled link.
-- Create a missing Wikilink target, embed notes or excerpts, size inline images, follow incoming references and update resolved links when moving notes or folders.
+- Create a missing Wikilink target, embed notes or excerpts, and size inline images. [Edit links and images](behavior.md#links-and-embeds) with Ctrl+click or Alt+click, or click beside a full-width image.
+- Follow incoming references and update resolved links when moving notes or folders.
 
 ## Search and replace
 

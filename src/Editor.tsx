@@ -56,7 +56,7 @@ import {
 } from '@codemirror/autocomplete'
 import { current, edit, files, lang, paths, state, t } from './store'
 import { type Note, name, title } from './model'
-import { headings, resolve, shortest } from './links'
+import { headings, resolve, shortest, type Link } from './links'
 import { addLinkedNote, noteBlocks, renderMarkdown, validNoteTarget } from './markdown'
 import { highlightSource, languageSuggestions } from './codeHighlight'
 
@@ -536,6 +536,54 @@ function enableTasks(view: EditorView, block: HTMLElement, source: string) {
   })
 }
 
+export const editMargin = 12
+
+function enableLinkEditing(
+  view: EditorView,
+  button: HTMLButtonElement,
+  link: Link,
+  source: string,
+  offset: () => number,
+) {
+  const image = button.firstElementChild instanceof HTMLImageElement
+  if (image) button.classList.add('editableImage')
+  else markLinkEdges(button, link, source)
+
+  button.onmousedown = (event) => {
+    if (event.button !== 0) return
+    const besideImage = image && event.target === button
+    if (!besideImage && !event.ctrlKey && !event.metaKey && !event.altKey) return
+    event.preventDefault()
+    event.stopPropagation()
+    const start = offset()
+    const closing = link.wiki ? ']]' : source[link.start - 1] === '<' ? '>)' : ')'
+    const end = link.offset + link.raw.length - closing.length
+    view.dispatch({
+      selection: { anchor: start + link.start, head: start + end },
+      userEvent: 'select.pointer',
+      scrollIntoView: true,
+    })
+    view.focus()
+  }
+}
+
+function markLinkEdges(button: HTMLButtonElement, link: Link, source: string) {
+  button.dataset.linkStart = String(link.offset)
+  if (link.offset === 0 || source[link.offset - 1] === '\n') button.classList.add('leadingLink')
+  const end = link.offset + link.raw.length
+  const trailing = /^[ \t]*(?=\n|$)/.exec(source.slice(end))
+  if (trailing) button.dataset.lineEnd = String(end + trailing[0].length)
+}
+
+function linkEdge(button: HTMLElement, x: number, y: number) {
+  const { linkStart, lineEnd } = button.dataset
+  if (linkStart === undefined) return
+  const bounds = button.getBoundingClientRect()
+  if (y < bounds.top || y > bounds.bottom) return
+  if (x <= bounds.left && x >= Math.floor(bounds.left - editMargin)) return Number(linkStart)
+  if (lineEnd !== undefined && x >= Math.floor(bounds.right)) return Number(lineEnd)
+}
+
 class Preview extends WidgetType {
   constructor(
     readonly source: string,
@@ -548,11 +596,17 @@ class Preview extends WidgetType {
     return this.source === other.source && this.revision === other.revision
   }
   ignoreEvent(event: Event) {
-    return event.type !== 'mousedown' || !!(event.target as Element).closest('button,a,input')
+    if (event.type !== 'mousedown') return true
+    const control = (event.target as Element).closest<HTMLElement>('button,a,input')
+    if (!control) return false
+    const { x, y } = event as MouseEvent
+    return linkEdge(control, x, y) === undefined
   }
   toDOM(view: EditorView) {
+    const offset = (): number => view.posAtDOM(block)
     const block = renderMarkdown(this.source, this.path, {
-      offset: () => view.posAtDOM(block),
+      offset,
+      onLink: (button, link) => enableLinkEditing(view, button, link, this.source, offset),
     })
     enableTasks(view, block, this.source)
     alignCodePreview(block, this.source)
@@ -566,6 +620,10 @@ function pointerPosition(view: EditorView, { x, y }: { x: number; y: number }) {
   const block = document.elementFromPoint(x, y)?.closest<HTMLElement>('.cm-content > .rendered')
   if (block && view.contentDOM.contains(block)) {
     const start = view.posAtDOM(block)
+    for (const link of block.querySelectorAll<HTMLElement>('[data-link-start]')) {
+      const edge = linkEdge(link, x, y)
+      if (edge !== undefined) return start + edge
+    }
     const preview = view.lineBlockAt(start).widget
     const range = document.caretRangeFromPoint?.(x, y)
     if (preview instanceof Preview && range && block.contains(range.startContainer)) {

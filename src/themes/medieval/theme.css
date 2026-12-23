@@ -361,13 +361,13 @@
     font-size: clamp(14px, 1.08vw, 15px);
     line-height: 1.5;
     color: var(--ink);
-    padding: clamp(8px, 1.4cqh, 16px) clamp(12px, 1.5cqw, 26px) 8px;
+    padding: clamp(8px, 1.4cqh, 16px) max(var(--edit-margin), clamp(12px, 1.5cqw, 26px)) 8px;
     scrollbar-color: var(--rule) transparent;
     outline-offset: -2px;
     overscroll-behavior: contain;
   }
   html[data-theme='medieval'] article:only-child .paper {
-    padding-inline: max(2cqw, calc(50% - 39ch));
+    padding-inline: max(var(--edit-margin), 2cqw, calc(50% - 39ch));
   }
   html[data-theme='medieval'] .paper:focus-visible {
     outline: 2px solid var(--focus);
@@ -557,7 +557,7 @@
     [data-theme='medieval'] .paper {
       --heading-2-size: 19px;
       font-size: 14px;
-      padding: 8px 9px 4px;
+      padding: 8px max(9px, var(--edit-margin)) 4px;
     }
     html[data-theme='medieval'] .bookmark {
       height: clamp(28px, 9cqh, 45px);

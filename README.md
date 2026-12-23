@@ -4,7 +4,7 @@ Notolith is a desktop Markdown editor for local folders. Its [interface](docs/be
 
 - Edit offline with [shortcuts](docs/features.md#common-default-shortcuts), [live preview, automatic list renumbering and syntax highlighting](docs/behavior.md#editing-and-metadata).
 - [Resize the sidebar and read on one or two pages](docs/behavior.md#layout-and-controls). Switch between recent notes with **Ctrl+Tab**. Choose from [seven Modern palettes or the Medieval theme](docs/behavior.md#settings-and-updates) in light or dark mode for each library.
-- Organize notes with [folders and tags](docs/behavior.md#folders-and-tags), bookmarks, Wikilinks and backlinks. [Paste, reuse, rename or clean up attachments](docs/behavior.md#attachments-and-pdf-export).
+- Organize notes with [folders and tags](docs/behavior.md#folders-and-tags), bookmarks, [Wikilinks, embeds and backlinks](docs/behavior.md#links-and-embeds). [Paste, reuse, rename or clean up attachments](docs/behavior.md#attachments-and-pdf-export).
 - Search across a library and review replacements before applying them. [View PDFs and export notes with inline images, selectable text, highlighted code and a linked table of contents](docs/behavior.md#attachments-and-pdf-export).
 - [Proofread a note](docs/behavior.md#ai-proofreading) or [ask about notes and attachments](docs/behavior.md#ask-your-library) with Codex, Mistral, Claude or local Ollama. Chats stay separate by provider and library. Cloud clients download directly from their providers on first sign-in.
 

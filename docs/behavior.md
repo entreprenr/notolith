@@ -171,6 +171,12 @@ Deleting a note or a nonempty folder requires confirmation. The dialog warns abo
 
 ## Links and embeds
 
+Click a link to follow it or an image to open the viewer. In the note body, **Ctrl+click** or **Alt+click** either one to edit it (**Cmd+click** or **Option+click** on macOS). You can also click just outside either side of an image, within about 10 pixels, even when it fills the text column.
+
+The caret sits at the end of the selection. For Wikilinks and embeds, the selection includes everything inside `[[…]]`, including folders, headings, aliases, image descriptions and widths. For example, `![[Maps/Route.png|320]]` selects `Maps/Route.png|320`. For Markdown links and images like `![Route](Maps/Route.png)`, only the destination `Maps/Route.png` is selected.
+
+Click just left of a link to type before its opening brackets. When a link ends a line, click its right edge or the space after it to type after the closing brackets or parenthesis.
+
 Type `[[` to see titles, aliases and attachment names with their paths. Selecting an alias inserts the target and a display label. Typing `[` with text selected wraps it in double brackets. Paste an HTTP or HTTPS URL over selected text to turn it into a Markdown link such as `[Read more](https://example.org)`. With no selection, the URL stays plain text.
 
 | Example | Result |

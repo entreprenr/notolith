@@ -176,7 +176,7 @@ article + article {
   border-left: 1px solid var(--spineLine, var(--line));
 }
 .paper {
-  padding: clamp(18px, 2vw, 28px) clamp(18px, 2.2vw, 40px) 8px;
+  padding: clamp(18px, 2vw, 28px) max(var(--edit-margin), clamp(18px, 2.2vw, 40px)) 8px;
   overflow: auto;
   scrollbar-width: thin;
   flex: 1;
@@ -775,7 +775,7 @@ article:only-child {
   background: none;
 }
 article:only-child .paper {
-  padding-inline: max(clamp(16px, 4vw, 44px), calc(50% - 42ch));
+  padding-inline: max(var(--edit-margin), clamp(16px, 4vw, 44px), calc(50% - 42ch));
 }
 #heading {
   overflow: hidden;
@@ -3539,7 +3539,20 @@ article .paper.readingTitle > h1 {
   scrollbar-width: thin;
 }
 article .paper.reading {
+  /* Keep WebKit's expanding overlay scrollbar off the editable page margins. */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
   padding-top: calc(20px - var(--divider-overhang, 0px));
+}
+article .paper.reading::-webkit-scrollbar {
+  width: 8px;
+}
+article .paper.reading::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: var(--rule, color-mix(in srgb, var(--ink) 40%, transparent));
+}
+article .paper.reading::-webkit-scrollbar-thumb:hover {
+  background: var(--secondary);
 }
 .sideSheet .paper.clipText > h1 {
   margin-bottom: 20px;

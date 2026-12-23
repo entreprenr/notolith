@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { memo, useEffect, useLayoutEffect, useRef, useState, Fragment, useMemo } from 'react'
 import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, Trash2, X } from 'lucide-react'
-import { Editor } from './Editor'
+import { Editor, editMargin } from './Editor'
 import { positionDropdown } from './Dropdown'
 import { headings, label, references } from './links'
 import {
@@ -541,7 +541,8 @@ export function Sheet({ note }: { note?: Note }) {
 }
 export function Book() {
   const { wide, active, root, prefs, section, paused, clip, general } = useDesk()
-  const pageStyle = { zoom: general.zoom / 100 }
+  const zoom = general.zoom / 100
+  const pageStyle = { zoom, '--edit-margin': editMargin / zoom + 'px' }
   const note = current()
   const paper = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number; time: number } | null>(null)

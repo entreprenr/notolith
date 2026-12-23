@@ -3401,7 +3401,7 @@ test('deleting one unused attachment respects a trash failure and works on retry
   await expect(page.locator('[data-file]')).toHaveCount(2)
 })
 
-async function openAttachment(page: Page, filename: string, data: string) {
+async function prepareAttachment(page: Page, filename: string, data: string) {
   await page.evaluate(
     ({ filename, data }) => {
       sessionStorage.setItem('testFile', 'Attachments/' + filename)
@@ -3410,6 +3410,10 @@ async function openAttachment(page: Page, filename: string, data: string) {
     { filename, data },
   )
   await page.reload()
+}
+
+async function openAttachment(page: Page, filename: string, data: string) {
+  await prepareAttachment(page, filename, data)
   await page.locator('#attachmentToggle').click()
   const file = page.locator('[data-file]')
   await file.click()
@@ -7119,6 +7123,171 @@ async function textPosition(container: Locator, word: string) {
 async function clickPreviewText(container: Locator, word: string) {
   const position = await textPosition(container, word)
   await container.page().mouse.click(position.x, position.y)
+}
+
+const scrollbarTest = test.extend({
+  launchOptions: { executablePath: process.env.CHROME_PATH, ignoreDefaultArgs: ['--hide-scrollbars'] },
+})
+
+scrollbarTest(
+  'clicking beside a full-width image selects the embed contents while clicking it opens the viewer',
+  async ({ page }) => {
+    await prepareAttachment(
+      page,
+      'Maps/Travel map.svg',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="400"/>',
+    )
+    const line = '![[Attachments/Maps/Travel map.svg|1200]]'
+    await replaceNoteBody(page, ['Before', line, ...Array(30).fill('After\n')])
+    const editor = page.locator('.cm-content')
+    const image = editor.locator('img')
+    await image.click()
+    await expect(page.locator('#fileCanvas img')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#fileViewer')).toBeHidden()
+
+    for (const [theme, width, zoom] of [
+      ['Modern', 1100, 100],
+      ['Medieval', 1100, 100],
+      ['Medieval', 580, 60],
+    ] as const) {
+      await selectTheme(page, theme)
+      await page.setViewportSize({ width, height: 800 })
+      if (zoom === 60) {
+        for (let index = 0; index < 4; index++) await page.keyboard.press('Control+-')
+        await expect(page.locator('.pageZoom output')).toHaveText('60%')
+      }
+      await page.evaluate(() => document.fonts.ready)
+      const paper = page.locator('.paper.reading')
+      expect(await paper.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+      expect(
+        await paper.evaluate((element: HTMLElement) => element.offsetWidth - element.clientWidth),
+      ).toBeGreaterThan(0)
+      for (const side of ['left', 'right']) {
+        await expect(image).toHaveJSProperty('naturalWidth', 1800)
+        const bounds = (await image.boundingBox())!
+        expect(bounds.width).toBeCloseTo((await editor.boundingBox())!.width, 0)
+        const edge = side === 'left' ? bounds.x - 10 : bounds.x + bounds.width + 10
+        await page.mouse.click(edge, bounds.y + bounds.height / 2)
+        await expect(editor).toBeFocused()
+        await expect(editor.locator('.cm-activeLine')).toHaveText(line)
+        expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+          'Attachments/Maps/Travel map.svg|1200',
+        )
+        expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(line.indexOf(']]'))
+        await page.keyboard.press('Escape')
+      }
+    }
+  },
+)
+
+test('typing after an image edge click replaces the path and description inside the brackets', async ({
+  page,
+}) => {
+  await prepareAttachment(page, mapImage.name, mapImage.data)
+  const line = 'Route ![[Map.svg|Walking route]]'
+  await replaceNoteBody(page, ['![[Map.svg]]', line, 'Next'])
+  await expect(page.locator('.cm-content .rendered')).toContainText('Next')
+  const image = page.locator('.cm-content img[alt="Walking route"]')
+  await expect(image).toHaveJSProperty('naturalWidth', 240)
+  await image.scrollIntoViewIfNeeded()
+  const bounds = (await image.boundingBox())!
+  await page.mouse.click(bounds.x + bounds.width + 4, bounds.y + bounds.height / 2)
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Map.svg|Walking route')
+  expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(line.indexOf(']]'))
+  await page.keyboard.type('Other.svg')
+  await expect(page.locator('.cm-activeLine')).toHaveText('Route ![[Other.svg]]')
+  await expect(page.locator('.cm-content img')).toHaveCount(1)
+})
+
+test('clicking beside a Markdown image selects its destination and keeps the separate alt text', async ({
+  page,
+}) => {
+  await prepareAttachment(page, mapImage.name, mapImage.data)
+  await replaceNoteBody(page, ['![Route](Attachments/Map.svg)'])
+  const image = page.locator('.cm-content img[alt="Route"]')
+  await expect(image).toHaveJSProperty('naturalWidth', 240)
+  const bounds = (await image.boundingBox())!
+  await page.mouse.click(bounds.x - 5, bounds.y + bounds.height / 2)
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Attachments/Map.svg')
+  await page.keyboard.type('Other.svg')
+  await expect(page.locator('.cm-activeLine')).toHaveText('![Route](Other.svg)')
+})
+
+test('clicking just left of a link places the caret before its opening brackets', async ({ page }) => {
+  const wiki = '[[Team Work/Plan|Agenda]]'
+  const url = 'https://example.org/details'
+  const inline = `See [Details](${url}) here`
+  await replaceNoteBody(page, [wiki, '', 'Before', inline, 'After'])
+  const editor = page.locator('.cm-content')
+  const agenda = editor.getByRole('button', { name: 'Agenda' })
+  const details = editor.getByRole('button', { name: 'Details' })
+  for (const [link, line, distance] of [
+    [agenda, wiki, 10],
+    [details, inline, 1],
+  ] as const) {
+    const bounds = (await link.boundingBox())!
+    await page.mouse.click(bounds.x - distance, bounds.y + bounds.height / 2)
+    await expect(editor).toBeFocused()
+    await expect(editor.locator('.cm-activeLine')).toHaveText(line)
+    expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(line.indexOf('['))
+    await page.keyboard.press('Escape')
+  }
+  await details.click()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('openedUrl'))).toBe(url)
+})
+
+test('clicking just past a link or farther right places the caret after its closing syntax', async ({
+  page,
+}) => {
+  const wiki = '[[Team Work/Plan|Agenda]]'
+  const markdown = '[Read more](https://example.org/long/path)'
+  await replaceNoteBody(page, [wiki, '', 'Before', markdown, 'After'])
+  for (const [line, label] of [
+    [wiki, 'Agenda'],
+    [markdown, 'Read more'],
+  ]) {
+    for (const distance of [0, 1, 90]) {
+      const link = page.locator('.cm-content .link').filter({ hasText: label })
+      const bounds = (await link.boundingBox())!
+      await page.mouse.click(bounds.x + bounds.width + distance, bounds.y + bounds.height / 2)
+      await expect(page.locator('.cm-activeLine')).toHaveText(line)
+      expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(line.length)
+      await page.keyboard.press('Escape')
+    }
+  }
+})
+
+for (const modifier of ['ControlOrMeta', 'Alt'] as const) {
+  test(`${modifier}+click selects image and link destinations without opening them`, async ({
+    page,
+  }) => {
+    await prepareAttachment(page, mapImage.name, mapImage.data)
+    const editor = page.locator('.cm-content')
+    const examples = [
+      [editor.locator('img[alt="Walking route"]'), '![[', 'Attachments/Map.svg|Walking route', ']]'],
+      [editor.getByRole('button', { name: 'Agenda' }), 'See [[', 'Team Work/Plan|Agenda', ']]'],
+      [editor.locator('img[alt="Route"]'), '![Route](', 'Attachments/Map.svg', ')'],
+      [editor.getByRole('button', { name: 'Details' }), '[Details](<', 'https://example.org/#map', '>)'],
+    ] as const
+    await replaceNoteBody(
+      page,
+      examples.map(([, prefix, contents, suffix]) => prefix + contents + suffix),
+    )
+    for (const [target, prefix, contents, suffix] of examples) {
+      await target.click({ modifiers: [modifier] })
+      await expect(editor).toBeFocused()
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(contents)
+      expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(
+        prefix.length + contents.length,
+      )
+      await page.keyboard.type('Z')
+      await expect(editor.locator('.cm-activeLine')).toHaveText(prefix + 'Z' + suffix)
+    }
+    await expect(page.locator('#fileViewer')).toBeHidden()
+    await expect(page.locator('.noteTitle')).toHaveText('A')
+    expect(await page.evaluate(() => sessionStorage.getItem('openedUrl'))).toBeNull()
+  })
 }
 
 test('dragging from a preview selects Markdown across intervening blocks', async ({ page }) => {

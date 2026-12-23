@@ -65,9 +65,14 @@ type RenderOptions = {
   visited: string[]
   offset: () => number
   imageLifetime?: AbortSignal
+  onLink?: (button: HTMLButtonElement, link: Link) => void
 }
 
-function renderLink(link: Link, source: string, { visited, offset, imageLifetime }: RenderOptions) {
+function renderLink(
+  link: Link,
+  source: string,
+  { visited, offset, imageLifetime, onLink }: RenderOptions,
+) {
   const path = resolve(link, source, files())
   const note = current(path)
   if (link.embed && note && !visited.includes(note.path) && visited.length < 5) {
@@ -100,6 +105,7 @@ function renderLink(link: Link, source: string, { visited, offset, imageLifetime
     button.textContent = link.label
       ? displayLabel(link.label)
       : link.path + (link.anchors.length ? '#' + link.anchors.join('#') : '')
+  onLink?.(button, link)
   return button
 }
 
@@ -228,9 +234,9 @@ function configureTasks(container: HTMLElement) {
 export function renderMarkdown(
   markdown: string,
   path: string,
-  { visited = [path], offset = () => 0, imageLifetime }: Partial<RenderOptions> = {},
+  { visited = [path], offset = () => 0, imageLifetime, onLink }: Partial<RenderOptions> = {},
 ) {
-  const options = { visited, offset, imageLifetime }
+  const options = { visited, offset, imageLifetime, onLink }
   markdown = markdown.replaceAll('\r\n', '\n')
   const found = links(markdown)
   let cursor = 0

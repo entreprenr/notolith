@@ -829,6 +829,23 @@ html[data-mode='dark'] .paper {
 .rendered .link:has(> img) {
   display: inline-block;
 }
+.rendered :is(.editableImage, .leadingLink) {
+  position: relative;
+}
+:is(.editableImage, .leadingLink)::before,
+.editableImage::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: var(--edit-margin);
+  cursor: text;
+}
+:is(.editableImage, .leadingLink)::before {
+  right: 100%;
+}
+.editableImage::after {
+  left: 100%;
+}
 .rendered img {
   max-width: 100%;
   height: auto;
