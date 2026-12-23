@@ -155,6 +155,9 @@
   --stamp: oklch(72% 0.145 var(--bookmarkHue));
 }
 
+html[data-theme='modern'] nav .visibleNote {
+  background: color-mix(in srgb, var(--selected) 90%, var(--accent));
+}
 html[data-theme='modern'] section {
   box-shadow:
     0 3px var(--pageLayer),

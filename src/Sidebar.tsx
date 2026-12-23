@@ -19,9 +19,19 @@ import {
 } from 'lucide-react'
 import { Dropdown } from './Dropdown'
 import { OrderPreview, useOrderDrag } from './OrderPreview'
-import { useRef, useState, useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { drop, dropNote, external, hint, label, run } from './commands'
-import { listing, moveBookmark, openNote, patch, select, t, useDeskLayout, switchLibrary } from './store'
+import {
+  listing,
+  moveBookmark,
+  openNote,
+  patch,
+  select,
+  sidebarSection,
+  t,
+  useDeskLayout,
+  switchLibrary,
+} from './store'
 import { childBranches, key, name, parent, title, under } from './model'
 
 export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabled)') {
@@ -37,13 +47,17 @@ export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabl
 }
 
 export function Sidebar() {
-  const { closed, root, roots, active, section, prefs, files, branches, snapshot } = useDeskLayout()
+  const { closed, full, root, roots, active, prefs, files, branches, snapshot } = useDeskLayout()
+  const activeRow = useRef<HTMLButtonElement>(null)
   const [hover, setHover] = useState('')
   const [revealedTags, setRevealedTags] = useState<string[]>([])
   const timeout = useRef(0)
-  const selected = files ? '' : section
+  const selected = files ? '' : sidebarSection()
   const expanded = hover || selected
   const tag = expanded.startsWith('#') ? expanded.slice(1) : ''
+  useLayoutEffect(() => {
+    if (!closed && !full) activeRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [active, selected, closed, full])
   const { start, dragged, target, pointer } = useOrderDrag<{ root: string; path: string }>(
     (source, element) => {
       const destination = element.closest('button')?.dataset
@@ -101,6 +115,7 @@ export function Sidebar() {
         {paths.map((path, index) => (
           <button
             key={path}
+            ref={active === path ? activeRow : undefined}
             tabIndex={-1}
             data-path={path}
             title={path}
@@ -108,7 +123,7 @@ export function Sidebar() {
             className={active === path ? 'visibleNote on' : ''}
             data-drop={dropPosition(path, index)}
             onPointerDown={(event) => start(event, { root, path }, event.currentTarget.closest('nav')!)}
-            onClick={() => openNote(path, expanded !== 'recent')}
+            onClick={() => openNote(path, expanded)}
           >
             {reorderable ? (
               <span className="bookmarkHandle" title={t('Drag to reorder')} aria-hidden="true">

@@ -7,7 +7,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 ## Libraries and navigation
 
 - Register local folders, open them from a picker, cycle through them, change their order and remove them from Notolith. Reopen the last library on startup.
-- Browse a combined folder and tag tree with nested branches, note counts, direct matches and empty folders.
+- Browse a combined folder and tag tree with note counts and empty folders. The sidebar highlights the current note and reveals its bookmark or folder when you open it from elsewhere.
 - Page through all notes, one branch, recent notes or bookmarks. Use page controls, keyboard shortcuts or horizontal swipes. See the current section and position.
 - Revisit the ten most recent notes, forget an entry or clear the list. Bookmark notes, drag them into reading order and pin one as the library’s home.
 - Keep the title visible while scrolling and save each note’s scroll position. Add and reorder named web links in the sidebar.

@@ -212,6 +212,9 @@
     box-shadow: inset 3px 0 var(--accent);
     border-radius: 3px;
   }
+  html[data-theme='medieval'] nav .treeRow.on {
+    background: color-mix(in srgb, var(--rail), var(--selected));
+  }
   html[data-theme='medieval'] :is(#prefMenu h2, #prefBar h2, dialog .line h2) {
     font-family: var(--folio);
     font-weight: 700;

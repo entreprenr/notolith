@@ -253,7 +253,6 @@ export const italian: typeof german = {
   'Move matching notes from the library root':
     'Sposta le note corrispondenti dalla radice della biblioteca',
   'Move note…': 'Sposta nota…',
-  'Move…': 'Sposta…',
   Name: 'Nome',
   Next: 'Avanti',
   'Next library': 'Biblioteca successiva',
@@ -432,6 +431,7 @@ export const italian: typeof german = {
   'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.':
     'Spostare tutto il contenuto, inclusi gli elementi nascosti, nella cartella esistente? Le sottocartelle con lo stesso nome verranno unite. L’operazione si interromperà se rischia di sovrascrivere un file.',
   Rename: 'Rinomina',
+  'Rename folder': 'Rinomina cartella',
   'Rename folder…': 'Rinomina cartella…',
   'Rename tag…': 'Rinomina tag…',
   'Rename…': 'Rinomina…',

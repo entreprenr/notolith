@@ -777,6 +777,7 @@ test('a note context menu adds a tag to that note until the last use is removed'
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['Z.md']))
     .toContain('Strategy')
   await page.locator('.tagChip').click()
+  await expect(page.getByRole('menuitem', { name: /^Rename\s+F2$/ })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Remove' }).click()
   await expect(strategy.locator('.count')).toHaveText('1')
   await strategy.click()
@@ -1429,6 +1430,16 @@ test('page turns stay within direct matches except in All notes', async ({ page 
   await expect(page.locator('#position')).toHaveText('1 of 5')
   await page.locator('#next').click()
   await expect(title).toHaveText('Brief')
+  await expect(page.locator('nav [aria-current="page"]')).toHaveText('Brief')
+  await expect(page.locator('#position')).toHaveText('2 of 5')
+  await page.locator('#next').click()
+  await expect(title).toHaveText('Plan')
+  await page.locator('.bookmark').click()
+  await page.locator('#prev').click()
+  await page.locator('#next').click()
+  await expect(page.locator('nav [data-section="bookmarks"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('nav [aria-current="page"]')).toHaveText('Plan')
+  await expect(page.locator('#position')).toHaveText('3 of 5')
 })
 
 test('empty parents open the first child in sidebar order until a note or leaf', async ({ page }) => {
@@ -2748,6 +2759,58 @@ test('search opens notes by folder path, folder tag or manual tag', async ({ pag
   await search.fill('Strategy/')
   await results.click()
   await expect(page.locator('.noteTitle')).toHaveText('A')
+  await expect(page.locator('nav [data-section="all"]')).toHaveClass(/\bon\b/)
+  await expect(page.locator('nav [aria-current="page"]')).toHaveAttribute('data-path', 'A.md')
+})
+
+test('search reveals the physical folder or bookmark even for a note already open under a tag', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('nestedBranches', 'yes'))
+  await page.reload()
+  const current = page.locator('nav [aria-current="page"]')
+  const bookmarks = page.locator('nav [data-section="bookmarks"]')
+  const all = page.locator('nav [data-section="all"]')
+  const research = page.locator('nav [data-tag="Strategy/Research"]')
+  async function openBrief() {
+    await pressShortcut(page, 'search')
+    await page.getByRole('searchbox').fill('Brief')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.noteTitle')).toHaveText('Brief')
+  }
+
+  await page.locator('nav [data-tag="Strategy"]').click()
+  await research.click()
+  await openBrief()
+  await expect(all).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('nav [data-tag="Team Work"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('nav [data-tag="Team Work/Alpha"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(current).toHaveAttribute('data-path', 'Team Work/Alpha/Brief.md')
+
+  await page.locator('.bookmark').click()
+  await page.locator('nav [data-tag="Strategy"]').click()
+  await research.click()
+  await current.click()
+  await expect(research).toHaveAttribute('aria-expanded', 'true')
+  await expect(bookmarks).toHaveAttribute('aria-expanded', 'false')
+  await openBrief()
+  await expect(bookmarks).toHaveAttribute('aria-expanded', 'true')
+  await expect(all).toHaveAttribute('aria-expanded', 'false')
+  await expect(current).toHaveAttribute('data-path', 'Team Work/Alpha/Brief.md')
+})
+
+test('opening a search result scrolls its sidebar row into view without moving focus there', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('largeLibrary', 'yes'))
+  await page.reload()
+  await pressShortcut(page, 'search')
+  await page.getByRole('searchbox').fill('Item99')
+  await page.keyboard.press('Enter')
+  const row = page.locator('nav [aria-current="page"]')
+  await expect(row).toHaveAttribute('data-path', 'Folder/Item99.md')
+  await expect(row).toBeInViewport({ ratio: 1 })
+  await expect(row).not.toBeFocused()
 })
 
 test('search lists attachment filenames after notes and opens the selected file', async ({ page }) => {
@@ -3004,6 +3067,22 @@ async function browseLinkedAttachments(page: Page) {
   await page.reload()
   await page.locator('#attachmentToggle').click()
 }
+
+test('attachment references reveal the note in its folder or in Bookmarks', async ({ page }) => {
+  await browseLinkedAttachments(page)
+  const references = page.locator('[data-refs][aria-label="2 notes"]')
+  const plan = page.locator('#actions').getByRole('button', { name: 'Plan' })
+  await references.click()
+  await plan.click()
+  await expect(page.locator('nav [data-tag="Team Work"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('nav [aria-current="page"]')).toHaveText('Plan')
+  await page.locator('.bookmark').click()
+  await page.locator('#attachmentToggle').click()
+  await references.click()
+  await plan.click()
+  await expect(page.locator('nav [data-section="bookmarks"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('nav [aria-current="page"]')).toHaveText('Plan')
+})
 
 test('renaming a nested attachment updates Wikilinks and Markdown links while preserving code', async ({
   page,
@@ -3372,6 +3451,26 @@ test('Medieval light mode brightens only the parchment between the leather edges
   }
 })
 
+test('the selected sidebar note stands out more than its folder in both themes', async ({ page }) => {
+  await page.locator('nav [data-tag="Team Work"]').click()
+  for (const theme of ['Modern', 'Medieval']) {
+    for (const mode of ['Light', 'Dark']) {
+      await selectTheme(page, theme, mode)
+      const [rail, folder, note] = await page.evaluate(() => {
+        const context = document.createElement('canvas').getContext('2d')!
+        return ['aside', 'nav [data-tag="Team Work"]', 'nav [aria-current="page"]'].map((selector) => {
+          context.fillStyle = getComputedStyle(document.querySelector(selector)!).backgroundColor
+          context.fillRect(0, 0, 1, 1)
+          const [red, green, blue] = context.getImageData(0, 0, 1, 1).data
+          return red + green + blue
+        })
+      })
+      expect(folder).not.toBe(rail)
+      expect(Math.abs(note - rail)).toBeGreaterThan(Math.abs(folder - rail))
+    }
+  }
+})
+
 test('Modern palettes recolor the desk and preview without changing layout or syntax', async ({
   page,
 }) => {
@@ -3399,6 +3498,7 @@ test('Modern palettes recolor the desk and preview without changing layout or sy
           paper: style('main > section').backgroundColor,
           text: note.color,
           border: style('aside').borderRightColor,
+          selection: style('nav [aria-current="page"]').backgroundColor,
           button: style('.modePair input:checked + span').backgroundColor,
           bookmark: style('.bookmark.yes').backgroundColor,
           preview: style('.swatch.modern').backgroundColor,
@@ -3963,6 +4063,7 @@ test('Ctrl+Tab cycles through recent notes and switches only on Control release'
   await page.keyboard.up('Control')
   await expect(dialog).toBeHidden()
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
+  await expect(page.locator('nav [data-tag="Team Work"]')).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('.noteTitle')).toBeFocused()
   await page.keyboard.press('Control+Tab')
   await expect(page.locator('.noteTitle')).toHaveText('Z')
@@ -4060,6 +4161,9 @@ test('following a backlink updates history even with Recent notes open', async (
   const titles = page.locator('nav .inlineNotes .treeLabel')
   await expect(titles).toHaveText(['A', 'Plan'])
   await page.locator('.backlinks button').click()
+  await expect(page.locator('nav [data-tag="Team Work"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('nav [aria-current="page"]')).toHaveText('Plan')
+  await page.locator('[data-section="recent"]').click()
   await expect(titles).toHaveText(['Plan', 'A'])
 })
 
@@ -5254,7 +5358,11 @@ test('folder defaults, task toggles and path-only moves', async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('Draft')
   expect(await page.evaluate(() => (window as any).libraries['/Notes']['Team Work/Draft.md'])).toBe('')
   await page.locator('.tagChip').click()
-  await page.getByRole('menuitem', { name: /Move/ }).click()
+  await page.getByRole('menuitem', { name: /^Rename folder\s+F2$/ }).click()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Team Work')
+  await page.keyboard.press('Escape')
+  await page.locator('.tagChip').click()
+  await page.getByRole('menuitem', { name: /^Move note…/ }).click()
   await expect(page.locator('#noteForm label:has(select)')).toHaveCSS('text-decoration-line', 'none')
   const folder = page.getByRole('combobox', { name: 'Folder' })
   await expect(folder).toBeFocused()

@@ -23,6 +23,7 @@ import {
   relocate,
   reviewAttachments,
   select,
+  sidebarSection,
   state,
   switchLibrary,
   t,
@@ -248,7 +249,7 @@ async function attachmentAction(id: string, { path, origin }: Partial<Dialog>) {
   dialog('deleteAttachment', { path, paths: sources.map((note) => note.path), origin, revision })
 }
 export function run(id: string, options: Partial<Dialog> = {}) {
-  const { root, roots, prefs, active, files, section } = state()
+  const { root, roots, prefs, active, files } = state()
   const path = options.path || (!files ? active : '')
   const tag = options.tag
   if (id === 'previous' || id === 'next') {
@@ -304,6 +305,7 @@ export function run(id: string, options: Partial<Dialog> = {}) {
     )
   if (id === 'addFolder' && options.section === 'all') return dialog(id)
   if (id === 'add') {
+    const section = sidebarSection()
     const selected =
       tag ?? (options.section === 'all' || files ? '' : section.startsWith('#') ? section.slice(1) : '')
     const branch = tree().get(key(selected))
@@ -345,7 +347,7 @@ export function run(id: string, options: Partial<Dialog> = {}) {
   if (id === 'clip' && state().wide) return patch({ clip: path })
   if (id === 'property' || id === 'tag') {
     if (files) return
-    if (active !== path) openNote(path)
+    if (active !== path) openNote(path, options.origin?.closest('nav') ? sidebarSection() : undefined)
     patch({ clip: '' })
     if (id === 'tag')
       return requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.addTag')?.click())

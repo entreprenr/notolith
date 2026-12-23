@@ -173,9 +173,9 @@ function Menu({ item }: { item: Dialog }) {
     forget: 'Remove from recent notes',
     clear: 'Clear recent notes',
     convert: folders.length ? 'Convert to virtual tag' : 'Convert to folder',
-    rename: chip ? 'Rename' : tag ? (folders.length ? 'Rename folder…' : 'Rename tag…') : 'Rename…',
-    move: chip ? 'Move…' : 'Move note…',
   }
+  if (chip) names.rename = item.directory ? 'Rename folder' : 'Rename'
+  else if (tag) names.rename = folders.length ? 'Rename folder…' : 'Rename tag…'
   const { relative, absolute } = copyPaths(root, path, navigator.platform.startsWith('Win'))
   async function copyPath(value: string) {
     try {
@@ -536,8 +536,7 @@ function Action({ item }: { item: Dialog }) {
         if (update) edit(update.path, update.text)
       })
       const branch = folder || (tag && final.includes(tag) ? tag : '')
-      select(branch ? '#' + branch : 'all', path)
-      openNote(path)
+      openNote(path, branch ? '#' + branch : 'all')
       requestAnimationFrame(() => focus('.cm-content'))
     }
     if (kind === 'move') {

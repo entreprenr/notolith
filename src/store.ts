@@ -61,6 +61,7 @@ type State = {
   paused: Record<string, string>
   dialogs: Dialog[]
   section: string
+  pagingAll: boolean
   active: string
   property: string
   clip: string
@@ -88,6 +89,7 @@ export const useDesk = create<State>(() => ({
   paused: {},
   dialogs: [],
   section: 'all',
+  pagingAll: false,
   active: '',
   property: '',
   clip: '',
@@ -217,19 +219,32 @@ function readingPosition(section: string, index = 0): Pick<State, 'section' | 'a
 }
 export function select(section: string, path?: string) {
   const position = path ? { section, active: path } : readingPosition(section)
-  patch({ ...position, files: false, property: '' })
+  patch({ ...position, pagingAll: false, files: false, property: '' })
 }
-export function openNote(path: string, remember = true) {
+function noteSection(path: string) {
+  if (state().prefs.bookmarks.includes(path)) return 'bookmarks'
+  const folder = parent(path)
+  const branch = folder && tree().get(key(folder))
+  return branch ? '#' + branch.path : 'all'
+}
+export function sidebarSection() {
+  const { active, section, pagingAll } = state()
+  return pagingAll && active ? noteSection(active) : section
+}
+export function openNote(path: string, section = noteSection(path)) {
   if (!current(path)) return
-  select(listing().includes(path) ? state().section : 'all', path)
-  if (remember) preference({ recent: recent([path, ...state().prefs.recent], paths()) })
+  select(section, path)
+  if (section !== 'recent') preference({ recent: recent([path, ...state().prefs.recent], paths()) })
   if (narrow.matches) patch({ closed: true })
   if (!state().wide && state().clip === 'chat') patch({ clip: '' })
 }
 export function turn(delta: number) {
   const list = listing()
-  const path = list[list.indexOf(state().active) + delta]
-  if (path) openNote(path, state().section !== 'recent')
+  const { active, section } = state()
+  const path = list[list.indexOf(active) + delta]
+  if (!path) return
+  openNote(path, section)
+  if (section === 'all') patch({ pagingAll: true })
 }
 export function membership(field: 'recent' | 'bookmarks', values: string[], home = state().prefs.home) {
   const { active, section, prefs } = state()
@@ -560,6 +575,7 @@ export async function switchLibrary(root: string) {
       prefs: preferences(root),
       active: '',
       section: 'all',
+      pagingAll: false,
       snapshot: empty,
       notes: [],
       dialogs: [],

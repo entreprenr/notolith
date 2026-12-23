@@ -254,7 +254,6 @@ export const french: typeof german = {
   'Move matching notes from the library root':
     'Déplacer les notes correspondantes situées à la racine de la bibliothèque',
   'Move note…': 'Déplacer la note…',
-  'Move…': 'Déplacer…',
   Name: 'Nom',
   Next: 'Suivant',
   'Next library': 'Bibliothèque suivante',
@@ -432,6 +431,7 @@ export const french: typeof german = {
   'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.':
     'Déplacer tout le contenu, y compris les éléments masqués, dans le dossier existant ? Les sous-dossiers de même nom seront fusionnés. La fusion s’arrêtera si elle risque d’écraser un fichier.',
   Rename: 'Renommer',
+  'Rename folder': 'Renommer le dossier',
   'Rename folder…': 'Renommer le dossier…',
   'Rename tag…': 'Renommer l’étiquette…',
   'Rename…': 'Renommer…',

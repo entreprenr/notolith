@@ -253,7 +253,6 @@ export const german = {
   'Move down': 'Nach unten verschieben',
   'Move matching notes from the library root': 'Passende Notizen aus dem Bibliotheksordner verschieben',
   'Move note…': 'Notiz verschieben…',
-  'Move…': 'Verschieben…',
   Name: 'Name',
   Next: 'Weiter',
   'Next library': 'Nächste Bibliothek',
@@ -429,6 +428,7 @@ export const german = {
   'Move all contents, including hidden items, into the existing folder? Matching subfolders will be combined. If a file would be overwritten, the merge will stop.':
     'Alle Inhalte einschließlich versteckter Einträge in den vorhandenen Ordner verschieben? Gleichnamige Unterordner werden zusammengeführt. Falls eine Datei überschrieben würde, wird der Vorgang abgebrochen.',
   Rename: 'Umbenennen',
+  'Rename folder': 'Ordner umbenennen',
   'Rename folder…': 'Ordner umbenennen…',
   'Rename tag…': 'Tag umbenennen…',
   'Rename…': 'Umbenennen…',
