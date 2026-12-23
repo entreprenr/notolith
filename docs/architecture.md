@@ -30,7 +30,7 @@ Notolith runs a React application in a Tauri desktop window. The library folder 
 | [store.ts](../src/store.ts) | Zustand state, selectors, dialog stack, serialized file work, autosave, reconciliation and path remapping |
 | [model.ts](../src/model.ts), [noteText.ts](../src/noteText.ts) | Note parsing, YAML updates, path and tag rules, branch construction and search ranking |
 | [commands.ts](../src/commands.ts) | Command names and bindings, focused targets, menu actions, navigation and drops |
-| [Sidebar.tsx](../src/Sidebar.tsx), [OrderPreview.tsx](../src/OrderPreview.tsx) | Library navigation, note drag targets and reordering feedback |
+| [Sidebar.tsx](../src/Sidebar.tsx), [OrderPreview.tsx](../src/OrderPreview.tsx) | Sidebar resizing, library navigation, note drag targets and reordering feedback |
 | [formatting.ts](../src/formatting.ts) | Markdown formatting commands and selection updates in CodeMirror |
 | [Book.tsx](../src/Book.tsx), [Editor.tsx](../src/Editor.tsx) | Reading pages, details, clips, scroll restoration, CodeMirror and completion |
 | [Dialogs.tsx](../src/Dialogs.tsx), [Dropdown.tsx](../src/Dropdown.tsx) | Modal focus, action forms, confirmations and choice navigation |

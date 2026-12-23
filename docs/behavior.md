@@ -45,13 +45,15 @@ On Windows, macOS and Linux with X11 or XWayland, Notolith requests the saved po
 
 On native Wayland, GNOME and KDE choose the position. [GTK cannot read global window coordinates on Wayland](https://docs.gtk.org/gtk3/method.Window.get_position.html). Notolith limits the requested size to fit any connected display and leaves placement to the desktop. It keeps the previous X11 position for future X11 sessions.
 
-The book uses the space beside the sidebar. Two pages appear when that space is wider than it is tall and at least 520 pixels wide. A square or taller viewer shows one page. Toggling the sidebar or fullscreen also updates the layout.
+Drag the sidebar’s right edge to resize it. For 10-pixel steps, focus the divider with **Tab** and use **Left** and **Right**. The sidebar starts at 260 pixels and supports widths from 202 to 600 pixels. Notolith remembers your choice across restarts and temporarily narrows the sidebar when needed to leave 420 pixels for the viewer.
+
+At a window width of 680 pixels or less, the sidebar collapses. Opening it overlays the book until you choose a note or dismiss the sidebar. Widening the window restores the previous sidebar state and width as space allows.
+
+The book uses the space beside the sidebar. Two pages appear when that space is wider than it is tall and at least 520 pixels wide. A square or taller viewer shows one page, as does a window 680 pixels wide or narrower.
 
 The note title and its divider stay visible as you scroll. In two-page view, the note is on the left and its details are on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. In single-page view, Tags, Backlinks and Properties appear below the note body. Chat overlays the page and closes when opening a note.
 
 In Medieval, a gold frame surrounds the first character of each note title on the page and in clipped notes. The initial uses [UnifrakturMaguntia](https://fonts.google.com/specimen/UnifrakturMaguntia), a blackletter font bundled for offline use. While you rename a note, the title uses a uniform typeface and keeps its original height so the text below stays in place.
-
-At a window width of 680 pixels or less, the book stays on one page and the sidebar collapses. Opening the sidebar overlays the book until you choose a note or dismiss the sidebar. Widening the window past 680 pixels restores the previous sidebar setting, even during rapid resizing.
 
 Page zoom starts at 100% and changes in ten-point steps. It scales both pages independently of the surrounding controls. The attachment viewer has separate zoom controls. The reading page restores its saved scroll position for each library and path.
 
@@ -290,7 +292,7 @@ The unused indicator and cleanup use the same [link rules](#links-and-embeds). A
 
 In **Settings → General → Language**, each language appears under its own name — **English**, **Deutsch**, **Français** or **Italiano**. The default **System** option follows the system language, including regional variants, and falls back to English for unsupported languages. Changes apply immediately across libraries and leave your notes untouched.
 
-Shortcut overrides, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings also apply across libraries.
+Shortcut overrides, sidebar width, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings also apply across libraries.
 
 In **Settings → Keyboard shortcuts**, the **Note editor** group contains the editing toggle and Markdown formatting and insertion commands. Notolith checks for shortcut conflicts across **Reading desk** and **Note editor** together. It checks **Search** modes separately.
 

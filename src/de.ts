@@ -441,6 +441,7 @@ export const german = {
   Reset: 'Zurücksetzen',
   'Reset all': 'Alle zurücksetzen',
   'Reset zoom': 'Zoom zurücksetzen',
+  'Resize sidebar': 'Breite der Seitenleiste ändern',
   Resolve: 'Konflikt lösen',
   'Restore window': 'Fenster wiederherstellen',
   Retry: 'Erneut versuchen',

@@ -565,7 +565,7 @@ footer .ask {
     min-height: 42px;
   }
 }
-@media (max-width: 460px) {
+@container viewer (max-width: 400px) {
   #position {
     position: static;
     transform: none;
@@ -975,6 +975,8 @@ html[data-mode='dark'] .paper {
   html[data-native] main {
     --controls: 99px;
   }
+}
+@container viewer (max-width: 520px) {
   header button {
     font-size: 0;
     gap: 0;

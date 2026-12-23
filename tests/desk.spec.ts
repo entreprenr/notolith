@@ -2581,6 +2581,126 @@ test('plain arrows keep their editing and attachment navigation behavior', async
   await expect(title).toHaveText('A')
 })
 
+test('dragging either side of the divider resizes the book and saves the width across libraries', async ({
+  page,
+}) => {
+  const sidebar = page.locator('aside')
+  const divider = page.getByRole('separator', { name: 'Resize sidebar' })
+  await expect(sidebar).toHaveCSS('width', '260px')
+  await expect(divider).toHaveCSS('cursor', 'col-resize')
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await expect(sidebar).toHaveCSS('width', '260px')
+  await expect(page.locator('article')).toHaveCount(2)
+  await page.locator('.rendered h2').click()
+  await page.mouse.move(255, 400)
+  await page.mouse.down()
+  await page.mouse.move(365, 400)
+  await expect(sidebar).toHaveCSS('width', '370px')
+  await expect(page.locator('article')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.mouse.move(375, 400)
+  await page.mouse.down()
+  await page.mouse.move(345, 400)
+  await page.mouse.up()
+  await expect(sidebar).toHaveCSS('width', '340px')
+  await pressShortcut(page, 'nextLibrary')
+  await expect(page.locator('.noteTitle')).toHaveText('Private')
+  await expect(sidebar).toHaveCSS('width', '340px')
+  await page.reload()
+  await expect(sidebar).toHaveCSS('width', '340px')
+})
+
+test('the first divider drag works when WebKit reports a press as pointermove after a window drag', async ({
+  page,
+}) => {
+  await page.locator('.rendered h2').click()
+  const divider = page.getByRole('separator', { name: 'Resize sidebar' })
+  await divider.hover()
+  await page.evaluate(() => {
+    window.addEventListener(
+      'pointerdown',
+      (event) => {
+        event.stopPropagation()
+        event.target!.dispatchEvent(new PointerEvent('pointermove', event))
+      },
+      { capture: true, once: true },
+    )
+  })
+  await page.mouse.down()
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+  await page.mouse.move(330, 400)
+  await page.mouse.up()
+  await expect(page.locator('aside')).toHaveCSS('width', '330px')
+  await expect(page.locator('.cm-content')).toBeFocused()
+})
+
+test('crossing the divider with the mouse button held leaves the sidebar alone', async ({ page }) => {
+  await page.mouse.move(280, 400)
+  await page.mouse.down()
+  await page.mouse.move(260, 400)
+  await page.mouse.move(190, 400)
+  await page.mouse.up()
+  await expect(page.locator('aside')).toHaveCSS('width', '260px')
+})
+
+test('sidebar limits and temporary collapse preserve the chosen width', async ({ page }) => {
+  const sidebar = page.locator('aside')
+  const divider = page.getByRole('separator', { name: 'Resize sidebar' })
+  await divider.press('ArrowRight')
+  await expect(sidebar).toHaveCSS('width', '270px')
+  await expect(page.locator('.noteTitle')).toHaveText('A')
+  await divider.press('ArrowLeft')
+  await expect(sidebar).toHaveCSS('width', '260px')
+  await page.mouse.move(260, 100)
+  await page.mouse.down()
+  await page.mouse.move(10, 100)
+  await page.mouse.up()
+  await divider.press('ArrowLeft')
+  await expect(sidebar).toHaveCSS('width', '202px')
+  const tools = sidebar.locator('.tools button')
+  await expect(tools).toHaveCount(4)
+  for (const button of await tools.all()) await button.click({ trial: true })
+  await divider.hover()
+  await page.mouse.down()
+  await page.mouse.move(1100, 100)
+  await page.mouse.up()
+  await divider.press('ArrowRight')
+  await expect(sidebar).toHaveCSS('width', '600px')
+  await page.locator('#sidebar').click()
+  await expect(divider).toBeHidden()
+  await page.locator('#sidebar').click()
+  await expect(sidebar).toHaveCSS('width', '600px')
+  await page.setViewportSize({ width: 800, height: 800 })
+  await expect(page.locator('main')).toHaveCSS('width', '420px')
+  await divider.click()
+  await page.setViewportSize({ width: 680, height: 800 })
+  await expect(sidebar).toHaveClass('closed')
+  await page.locator('#sidebar').click()
+  await expect(page.locator('#shade')).toBeVisible()
+  await expect(divider).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(sidebar).toHaveCSS('width', '600px')
+})
+
+test('a wide sidebar leaves room for the page counter and attachment filter', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'yes'))
+  await page.setViewportSize({ width: 1020, height: 800 })
+  await page.reload()
+  const divider = page.getByRole('separator', { name: 'Resize sidebar' })
+  await divider.hover()
+  await page.mouse.down()
+  await page.mouse.move(600, 400)
+  await page.mouse.up()
+  await expect(page.locator('aside')).toHaveCSS('width', '600px')
+  const zoom = (await page.locator('.pageZoom').boundingBox())!
+  const position = (await page.locator('#position').boundingBox())!
+  expect(zoom.x + zoom.width).toBeLessThan(position.x)
+  await page.locator('#attachmentToggle').click()
+  const filter = (await page.locator('#fileFilter').boundingBox())!
+  expect(filter.width).toBeGreaterThan(100)
+})
+
 test('the book uses the viewer beside the sidebar and keeps the active note and clip', async ({
   page,
 }) => {
@@ -2590,11 +2710,11 @@ test('the book uses the viewer beside the sidebar and keeps the active note and 
   await page.locator('#next').click()
   await expect(page.locator('.noteTitle')).toHaveText('Z')
   await expect(page.locator('.clipText > h1')).toHaveText('A')
-  await page.setViewportSize({ width: 1000, height: 790 })
+  await page.setViewportSize({ width: 1050, height: 790 })
   const viewer = (await page.locator('main').boundingBox())!
   expect(viewer.width).toBe(viewer.height)
   await expect(page.locator('article')).toHaveCount(1)
-  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.setViewportSize({ width: 1050, height: 800 })
   await expect(page.locator('article')).toHaveCount(1)
   await page.locator('#sidebar').click()
   await expect(page.locator('.clipText > h1')).toHaveText('A')

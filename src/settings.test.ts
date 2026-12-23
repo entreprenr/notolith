@@ -74,6 +74,30 @@ it('rejects invalid zoom levels without overwriting the settings file', async ()
   expect(invoke).toHaveBeenCalledTimes(1)
 })
 
+it.each([
+  [{}, 260],
+  [{ sidebarWidth: 202 }, 202],
+  [{ sidebarWidth: 360 }, 360],
+  [{ sidebarWidth: 600 }, 600],
+])('loads the sidebar width from %j, using the default for older settings', async (general, width) => {
+  const value = { ...settings.value, general }
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ value, revision: '1' })
+    .mockResolvedValueOnce({ value: {}, revision: '1' })
+  await loadSettings()
+  expect(settings.value.general.sidebarWidth).toBe(width)
+})
+
+it.each([201, 601, 260.5, '260', null])(
+  'rejects invalid sidebar width %j without overwriting settings',
+  async (sidebarWidth) => {
+    const value = { ...settings.value, general: { sidebarWidth } }
+    vi.mocked(invoke).mockResolvedValueOnce({ value, revision: '1' })
+    await expect(loadSettings()).rejects.toThrow('Invalid settings.json')
+    expect(invoke).toHaveBeenCalledTimes(1)
+  },
+)
+
 it.each([{ enabled: 'false' }, { oauth: 'true' }, { reconnect: 1 }])(
   'rejects malformed MCP permissions %j without overwriting settings',
   async (invalid) => {

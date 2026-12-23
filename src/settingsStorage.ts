@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { defaults, palettes, providers, type Preferences, type Provider } from './model'
 
 export const pageZoom = { minimum: 60, maximum: 200, step: 10, initial: 100 }
+export const sidebarWidth = { minimum: 202, maximum: 600, initial: 260 }
 
 const defaultPdfOptions = {
   title: true,
@@ -26,6 +27,7 @@ export type General = {
   ollamaUrl: string
   provider: Provider
   zoom: number
+  sidebarWidth: number
 }
 export type Latest = { version: string; time: number; tag: string }
 export type Drafts = Record<string, { base: string; text: string; review?: boolean }>
@@ -56,6 +58,7 @@ function defaultSettings(): Settings {
       ollamaUrl: 'http://127.0.0.1:11434',
       provider: 'Codex',
       zoom: pageZoom.initial,
+      sidebarWidth: sidebarWidth.initial,
     },
     lastLibrary: '',
     preferences: {},
@@ -110,6 +113,9 @@ function validateSettings(value: Settings) {
     !Number.isInteger(zoom) ||
     zoom < pageZoom.minimum ||
     zoom > pageZoom.maximum ||
+    !Number.isInteger(value.general.sidebarWidth) ||
+    value.general.sidebarWidth < sidebarWidth.minimum ||
+    value.general.sidebarWidth > sidebarWidth.maximum ||
     typeof value.lastLibrary !== 'string' ||
     typeof value.codex !== 'boolean' ||
     typeof value.mistral !== 'boolean' ||

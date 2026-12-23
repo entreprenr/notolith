@@ -42,13 +42,27 @@ svg {
   vertical-align: middle;
 }
 aside {
-  width: clamp(202px, 21vw, 280px);
+  position: relative;
   background: var(--rail);
   padding: 18px 14px 0;
   display: flex;
   flex-direction: column;
   flex: none;
   border-right: 1px solid var(--railLine, var(--line));
+}
+.sidebarDivider {
+  position: absolute;
+  inset: 0 -7px 0 auto;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.sidebarDivider:is(:hover, :active, :focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0 5px;
+  background: var(--sidebarFocus, var(--focus));
 }
 header,
 footer,
@@ -123,6 +137,7 @@ kbd {
 }
 main {
   flex: 1;
+  container: viewer / inline-size;
   min-width: 0;
   padding: 0 2.4vw;
   display: grid;
@@ -780,10 +795,12 @@ header button,
 #shade {
   display: none;
 }
-@media (max-width: 1000px) {
+@container viewer (max-width: 680px) {
   footer .note {
     display: none;
   }
+}
+@media (max-width: 1000px) {
   .eyebrow {
     margin-right: 18px;
   }
@@ -1507,7 +1524,7 @@ main.browsing #fileBar {
     height: 46px;
   }
 }
-@media (max-width: 760px) {
+@container viewer (max-width: 680px) {
   main.browsing #fileBar {
     grid-template-columns: auto auto 1fr;
     gap: 6px;

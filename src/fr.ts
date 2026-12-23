@@ -444,6 +444,7 @@ export const french: typeof german = {
   Reset: 'Réinitialiser',
   'Reset all': 'Tout réinitialiser',
   'Reset zoom': 'Réinitialiser le zoom',
+  'Resize sidebar': 'Redimensionner la barre latérale',
   Resolve: 'Résoudre',
   'Restore window': 'Restaurer la fenêtre',
   Retry: 'Réessayer',

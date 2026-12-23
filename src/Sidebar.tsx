@@ -21,9 +21,12 @@ import { Dropdown } from './Dropdown'
 import { OrderPreview, useOrderDrag } from './OrderPreview'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { drop, dropNote, external, hint, label, run } from './commands'
+import { sidebarWidth } from './settingsStorage'
 import {
+  general,
   listing,
   moveBookmark,
+  narrow,
   openNote,
   patch,
   select,
@@ -44,6 +47,100 @@ export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabl
       buttons.length) %
       buttons.length
   ]?.focus()
+}
+
+function maximumSidebarWidth() {
+  const minimumViewerWidth = 420
+  return Math.min(sidebarWidth.maximum, window.innerWidth - minimumViewerWidth)
+}
+
+function SidebarFrame({ children, reset }: { children: React.ReactNode; reset: () => void }) {
+  const { closed, full, general: settings } = useDeskLayout()
+  const [maximum, setMaximum] = useState(maximumSidebarWidth)
+  const drag = useRef<{ pointerId: number; offset: number } | null>(null)
+  const [preview, setPreview] = useState<number>()
+  const resizable = !closed && !full && !narrow.matches
+  const savedWidth = Math.min(settings.sidebarWidth, maximum)
+  const width = Math.min(preview ?? savedWidth, maximum)
+
+  function cancelDrag() {
+    drag.current = null
+    setPreview(undefined)
+  }
+
+  useLayoutEffect(() => {
+    if (!resizable) return cancelDrag()
+    function resize() {
+      setMaximum(maximumSidebarWidth())
+    }
+    resize()
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [resizable])
+
+  function limit(value: number) {
+    return Math.max(sidebarWidth.minimum, Math.min(maximum, Math.round(value)))
+  }
+
+  function save(value: number) {
+    const next = limit(value)
+    if (next !== savedWidth) general({ sidebarWidth: next })
+  }
+
+  function resizeWithPointer(event: React.PointerEvent) {
+    const { pointerId, clientX } = event
+    if (drag.current) {
+      if (drag.current.pointerId === pointerId) setPreview(limit(clientX - drag.current.offset))
+      return
+    }
+    // After a native window drag, WebKitGTK can send the next button press as pointermove.
+    if (!event.isPrimary || event.button !== 0 || event.buttons !== 1) return
+    event.currentTarget.setPointerCapture(pointerId)
+    drag.current = { pointerId, offset: clientX - width }
+  }
+
+  function resizeWithKeys(event: React.KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    save(width + (event.key === 'ArrowLeft' ? -10 : 10))
+  }
+
+  return (
+    <aside
+      id="librarySidebar"
+      aria-label={t('Library')}
+      className={closed ? 'closed' : ''}
+      style={{ width: resizable ? width : undefined }}
+      onDragEnd={reset}
+      onDrop={reset}
+    >
+      {children}
+      {resizable && (
+        <div
+          className="sidebarDivider"
+          role="separator"
+          tabIndex={0}
+          aria-label={t('Resize sidebar')}
+          aria-controls="librarySidebar"
+          aria-orientation="vertical"
+          aria-valuemin={sidebarWidth.minimum}
+          aria-valuemax={maximum}
+          aria-valuenow={width}
+          onKeyDown={resizeWithKeys}
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={resizeWithPointer}
+          onPointerMove={resizeWithPointer}
+          onPointerUp={(event) => {
+            if (drag.current?.pointerId !== event.pointerId) return
+            save(event.clientX - drag.current.offset)
+            cancelDrag()
+          }}
+          onLostPointerCapture={cancelDrag}
+        />
+      )}
+    </aside>
+  )
 }
 
 export function Sidebar() {
@@ -189,12 +286,7 @@ export function Sidebar() {
   }
   return (
     <>
-      <aside
-        aria-label={t('Library')}
-        className={closed ? 'closed' : ''}
-        onDragEnd={reset}
-        onDrop={reset}
-      >
+      <SidebarFrame reset={reset}>
         <div className="tools">
           {(
             [
@@ -299,7 +391,7 @@ export function Sidebar() {
           </nav>
         )}
         {dragged && pointer && <OrderPreview pointer={pointer} name={title(dragged.path)} />}
-      </aside>
+      </SidebarFrame>
       <div id="shade" onClick={() => patch({ closed: true })} />
     </>
   )
