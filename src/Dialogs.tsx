@@ -79,7 +79,7 @@ import { Search, Replace } from './Search'
 import { Viewer } from './Attachments'
 import { clearChat, proofread } from './assistant'
 import { correctedBody, parseCorrections, type Correction } from './proofreading'
-import { headings, label as noteLabel, retargetWikilink } from './links'
+import { headings, label as noteLabel, references, retargetWikilink } from './links'
 
 export function Heading({ text }: { text: string }) {
   return (
@@ -399,9 +399,23 @@ function prepareWikilinkUpdate({ source, link, offset }: NonNullable<Dialog['wik
   return { path: source.path, text }
 }
 
+function ReviewPaths({ paths }: { paths: string[] }) {
+  return (
+    <ul className="reviewPaths">
+      {paths.map((path) => (
+        <li key={path}>{path}</li>
+      ))}
+    </ul>
+  )
+}
+
 function Action({ item }: { item: Dialog }) {
   const { kind, path = '', tag = '', directory = '', wikilink } = item
   const { snapshot, prefs, root, section, notes, dialogs, paused } = useDesk()
+  const referringNotes = useMemo(
+    () => (kind === 'delete' ? references(path, notes, files()).map((note) => note.path) : []),
+    [kind, path, notes, snapshot.attachments],
+  )
   const [value, setValue] = useState(() => {
     if (wikilink) return title(wikilink.link.path)
     if (kind === 'rename') return title(path)
@@ -777,7 +791,7 @@ function Action({ item }: { item: Dialog }) {
         </p>
       )}
       {['delete', 'deleteFolder'].includes(kind) && (
-        <p>
+        <p id="deletionDescription">
           {name(root)} / {directory || path}
           <br />
           {(directory ? prefs.home.startsWith(directory + '/') : prefs.home === path) && (
@@ -789,8 +803,15 @@ function Action({ item }: { item: Dialog }) {
               : 'Move this note to the trash?',
           )}{' '}
           {t('The deletion may sync to other devices.')}
+          {referringNotes.length > 0 && (
+            <>
+              <br />
+              {t('Deleting this note will break links in these notes.')}
+            </>
+          )}
         </p>
       )}
+      {referringNotes.length > 0 && <ReviewPaths paths={referringNotes} />}
       {kind === 'conflict' && conflict && (
         <>
           <p>
@@ -896,11 +917,7 @@ function AttachmentAction({ item }: { item: Dialog }) {
               {t('Move all unreferenced attachments in this library to the trash?')}
             </p>
           )}
-          <ul>
-            {paths.map((entry) => (
-              <li key={entry}>{entry}</li>
-            ))}
-          </ul>
+          <ReviewPaths paths={paths} />
         </>
       )}
       <div role="alert">
@@ -1265,6 +1282,12 @@ function Modal({ item }: { item: Dialog }) {
     dismiss()
   }
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
+  const attachmentAction = Object.hasOwn(attachmentActions, kind)
+  const descriptions: Record<string, string> = {
+    delete: 'deletionDescription',
+    deleteFolder: 'deletionDescription',
+    unsaved: 'saveWarning',
+  }
   const titles: Record<string, string> = {
     ...attachmentActions,
     addFolder: 'Add folder',
@@ -1311,13 +1334,7 @@ function Modal({ item }: { item: Dialog }) {
       data-tauri-drag-region={menu ? undefined : true}
       aria-label={titles[kind] ? t(titles[kind]) : label(kind)}
       role={kind === 'unsaved' ? 'alertdialog' : undefined}
-      aria-describedby={
-        kind === 'unsaved'
-          ? 'saveWarning'
-          : Object.hasOwn(attachmentActions, kind)
-            ? 'attachmentDescription'
-            : undefined
-      }
+      aria-describedby={attachmentAction ? 'attachmentDescription' : descriptions[kind]}
       className={menu ? 'popup' : ''}
       id={ids[kind]}
       ref={ref}
@@ -1331,7 +1348,7 @@ function Modal({ item }: { item: Dialog }) {
     >
       {menu ? (
         <Menu item={item} />
-      ) : Object.hasOwn(attachmentActions, kind) ? (
+      ) : attachmentAction ? (
         <AttachmentAction item={item} />
       ) : kind === 'cycleNotes' ? (
         <NoteSwitcher item={item} />

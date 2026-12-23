@@ -1265,11 +1265,51 @@ test('a stale folder rename leaves tags and links untouched', async ({ page }) =
   expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
 })
 
+test('deleting a linked note lists each referring note once and leaves its links intact', async ({
+  page,
+}) => {
+  await page.evaluate(() => sessionStorage.setItem('nativeWindow', 'yes'))
+  await page.reload()
+  const note = page.locator('nav [data-path="A.md"]')
+  const remove = page.getByRole('menuitem', { name: /Delete note/ })
+  const warning = page.locator('#noteForm')
+  const sources = warning.getByRole('listitem')
+  await note.click({ button: 'right' })
+  await remove.click()
+  await expect(warning).toContainText('Deleting this note will break links in these notes.')
+  await expect(sources).toHaveText(['Team Work/Plan.md'])
+  await expect(warning.getByRole('button', { name: 'Cancel' })).toBeFocused()
+
+  const before = await page.evaluate(() => {
+    const desk = window as any
+    const notes = desk.libraries['/Notes']
+    notes['A.md'] += '\n\n[[A#Decisions]]'
+    notes['Archive/Plan.md'] = '[Read](../A.md)'
+    notes['Z.md'] = '![[A#Decisions]] [[A|Notes]]'
+    notes['Example.md'] = '`[[A]]`'
+    desk.notifyLibraryChange()
+    return notes
+  })
+  await expect(sources).toHaveText(['Archive/Plan.md', 'Team Work/Plan.md', 'Z.md'])
+  await page.keyboard.press('Escape')
+  await expect(warning).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
+
+  await note.click({ button: 'right' })
+  await remove.click()
+  await warning.getByRole('button', { name: 'Move to trash' }).click()
+  await expect(note).toHaveCount(0)
+  delete before['A.md']
+  expect(await page.evaluate(() => (window as any).libraries['/Notes'])).toEqual(before)
+})
+
 test('a failed move to trash preserves the selected note and allows retry', async ({ page }) => {
   const note = page.locator('nav [data-path="Z.md"]')
   await page.evaluate(() => (window as any).locked.add('Z.md'))
   await note.click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Delete note/ }).click()
+  await expect(page.locator('#noteForm')).not.toContainText('will break links')
+  await expect(page.locator('#noteForm').getByRole('listitem')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused()
   const confirm = page.getByRole('button', { name: 'Move to trash' })
   await confirm.click()

@@ -225,16 +225,17 @@ footer .unsaved {
 #attachmentAction {
   overflow-wrap: anywhere;
 }
-#attachmentAction ul,
+.reviewPaths,
 #unsavedNotes ul {
   padding: 0;
   max-height: 40dvh;
   overflow: auto;
 }
-#attachmentAction li {
+.reviewPaths li {
   padding: 8px 10px;
   list-style: none;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   border-top: 1px solid var(--line);
 }
 #unsavedNotes li {
