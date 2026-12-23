@@ -1,8 +1,11 @@
-## What’s new in 1.0.3
+## What’s new in 1.0.4
 
-- Review AI proofreading suggestions for the current note and apply corrections individually or all at once.
-- Cycle through recent notes with **Ctrl+Tab** and choose from seven color palettes for the Modern theme.
-- PDF exports now include inline images. You can also preview the file path before copying it.
+- Use **AI actions** to translate a note or selection into English, German, French, Italian or Rumantsch. Undo the translation in one step.
+- Paste or drop files into notes. Notolith reuses files already in **Attachments** and updates links when you rename an attachment.
+- Drag checkboxes to reorder or nest tasks. **Ctrl+click** a link or image in the preview to edit its Markdown (**Cmd+click** on macOS).
+- Review affected backlinks before moving a note or nonempty folder to the system trash.
+- Resize the sidebar by dragging its edge. Notolith remembers the width and reveals the active note when you follow a link.
+- The interface is now available in French and Italian.
 
 ## Installation
 

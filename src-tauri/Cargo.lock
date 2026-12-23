@@ -2509,7 +2509,7 @@ dependencies = [
 
 [[package]]
 name = "notolith"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "async-trait",
  "blake3",
