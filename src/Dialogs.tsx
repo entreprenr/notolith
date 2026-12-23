@@ -46,11 +46,13 @@ import {
   batch,
   change,
   closeWindow,
+  countLabel,
   current,
   dialog,
   dismiss,
   edit,
   ensureSaved,
+  errorText,
   files,
   general,
   notice,
@@ -421,7 +423,7 @@ function Action({ item }: { item: Dialog }) {
         if (!cancelled) setInventory(result)
       })
       .catch((error) => {
-        if (!cancelled) setError(String(error))
+        if (!cancelled) setError(errorText(error))
       })
     return () => {
       cancelled = true
@@ -602,7 +604,7 @@ function Action({ item }: { item: Dialog }) {
       if (kind === 'clearChat') focus('.composer textarea')
       if (kind === 'addFolder') focus('nav [data-tag].on')
     } catch (error) {
-      setError(String(error))
+      setError(errorText(error))
       setRevision(state().snapshot.notes[path]?.text)
       setMerge(undefined)
       setRevisions(folderRevisions(directory))
@@ -698,7 +700,7 @@ function Action({ item }: { item: Dialog }) {
                 <br />
               </span>
             ))}
-          {branchPath} → {next} · {count} {t('notes')}
+          {branchPath} → {next} · {countLabel(count, 'note', 'notes')}
         </p>
       )}
       {merge?.kind === 'tag' && (
@@ -751,8 +753,9 @@ function Action({ item }: { item: Dialog }) {
       )}
       {kind === 'deleteFolder' && inventory && (
         <p>
-          {directory} · {inventory.notes} {t('notes')} · {inventory.folders} {t('folders')} ·{' '}
-          {inventory.others} {t('other files')}
+          {directory} · {countLabel(inventory.notes, 'note', 'notes')} ·{' '}
+          {countLabel(inventory.folders, 'folder', 'folders')} ·{' '}
+          {countLabel(inventory.others, 'other file', 'other files')}
         </p>
       )}
       {['delete', 'deleteFolder'].includes(kind) && (
@@ -826,7 +829,7 @@ function UnsavedNotes({ item }: { item: Dialog }) {
     try {
       await action()
     } catch (error) {
-      setError(String(error))
+      setError(errorText(error))
     } finally {
       setBusy(false)
     }
@@ -1155,9 +1158,16 @@ function Modal({ item }: { item: Dialog }) {
   const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
   const titles: Record<string, string> = {
     addFolder: 'Add folder',
+    branch: item.directory ? 'Rename folder…' : 'Rename tag…',
+    choose: 'Choose a folder',
     clearChat: 'Clear chat',
+    conflict: 'Note changed on disk',
+    convert: item.directory ? 'Convert to virtual tag' : 'Convert to folder',
+    deleteFolder: 'Delete folder',
     export: 'Export to PDF',
+    references: 'Backlinks',
     unsaved: 'Unsaved notes',
+    viewer: 'Attachment viewer',
   }
   const ids: Record<string, string> = {
     add: 'addNote',

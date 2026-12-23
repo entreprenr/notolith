@@ -16,11 +16,13 @@ import {
   X,
 } from 'lucide-react'
 import { Dropdown } from './Dropdown'
+import { languageFor, languages } from './languages'
 import { OrderPreview, useOrderDrag } from './OrderPreview'
 import {
   configure,
   dialog,
   dismiss,
+  errorText,
   general,
   preference,
   preferences,
@@ -203,7 +205,7 @@ function Libraries({ roots, root }: { roots: string[]; root: string }) {
       await reorderLibraries(order)
       setError('')
     } catch (error) {
-      setError(t('Could not save library order.') + ' ' + t(String(error)))
+      setError(t('Could not save library order.') + ' ' + errorText(error))
     }
   }
 
@@ -484,7 +486,7 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                 <div className="detail">
                   <b>{t('Language')}</b>
                   <p>
-                    {t('System')} · {t(navigator.language.startsWith('de') ? 'German' : 'English')}
+                    {t('System')} · {t(languages[languageFor(navigator.language)].name)}
                   </p>
                 </div>
                 <Dropdown
@@ -492,9 +494,10 @@ export function Settings({ initial = 'General' }: { initial?: string }) {
                   value={settings.language}
                   onChange={(event) => general({ language: event.target.value })}
                 >
-                  {['System', 'English', 'German'].map((text, index) => (
-                    <option value={['system', 'en', 'de'][index]} key={text}>
-                      {t(text)}
+                  <option value="system">{t('System')}</option>
+                  {Object.entries(languages).map(([code, language]) => (
+                    <option value={code} key={code}>
+                      {t(language.name)}
                     </option>
                   ))}
                 </Dropdown>

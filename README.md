@@ -1,6 +1,6 @@
 # Notolith
 
-Notolith is a desktop Markdown editor for local folders.
+Notolith is a desktop Markdown editor for local folders. Its [interface](docs/behavior.md#settings-and-updates) is available in English, German, French and Italian.
 
 - Edit offline with [shortcuts](docs/features.md#common-default-shortcuts), [live preview, automatic list renumbering and syntax highlighting](docs/behavior.md#editing-and-metadata).
 - Read on [one or two pages](docs/behavior.md#opening-and-reading-notes) and switch between recent notes with **Ctrl+Tab**. Choose from [seven Modern palettes or the Medieval theme](docs/behavior.md#settings-and-updates) in light or dark mode for each library.

@@ -41,7 +41,7 @@ async function checkRelease(automatic = false) {
       (event) => {
         if (event.event === 'Progress') {
           received += event.data.chunkLength
-          set({ status: Math.round(received / 1024) + ' KB' })
+          set({ status: Math.round(received / 1024) + ' ' + t('KB') })
         }
       },
       { timeout: 900000 },

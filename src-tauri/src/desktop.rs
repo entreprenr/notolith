@@ -142,6 +142,8 @@ Type=Application
 Name=Notolith
 Comment=Read and edit Markdown notes
 Comment[de]=Markdown-Notizen lesen und bearbeiten
+Comment[fr]=Lire et modifier des notes Markdown
+Comment[it]=Leggi e modifica note Markdown
 Exec={executable}
 Icon={icon}
 Terminal=false
@@ -198,6 +200,8 @@ mod tests {
         let launcher = data.join(format!("applications/{APPLICATION_ID}.desktop"));
         let entry = fs::read_to_string(&launcher).unwrap();
         assert!(entry.contains(&format!("Exec={}", executable_field(&updated).unwrap())));
+        assert!(entry.contains("Comment[fr]=Lire et modifier des notes Markdown"));
+        assert!(entry.contains("Comment[it]=Leggi e modifica note Markdown"));
         assert!(entry.contains("X-Notolith-Version=1.0.1"));
         assert_eq!(register_appimage(data, &path, &version).unwrap(), updated);
         assert_eq!(fs::read_to_string(launcher).unwrap(), entry);

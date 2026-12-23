@@ -35,7 +35,8 @@ Notolith runs a React application in a Tauri desktop window. The library folder 
 | [Book.tsx](../src/Book.tsx), [Editor.tsx](../src/Editor.tsx) | Reading pages, details, clips, scroll restoration, CodeMirror and completion |
 | [Dialogs.tsx](../src/Dialogs.tsx), [Dropdown.tsx](../src/Dropdown.tsx) | Modal focus, action forms, confirmations and choice navigation |
 | [Settings.tsx](../src/Settings.tsx), [Updates.tsx](../src/Updates.tsx) | Preference panels, shortcut editing and updater state |
-| [de.ts](../src/de.ts), [app.css](../src/app.css), [desk.css](../src/desk.css) | German translations with English fallback, shared layout and controls, light and dark syntax colors and PDF styles |
+| [languages.ts](../src/languages.ts), [de.ts](../src/de.ts), [fr.ts](../src/fr.ts), [it.ts](../src/it.ts) | Language choices, locale detection, plural forms and translation catalogs with English fallback |
+| [app.css](../src/app.css), [desk.css](../src/desk.css) | Shared layout and controls, light and dark syntax colors and PDF styles |
 | [Modern](../src/themes/modern/theme.css), [Green](../src/themes/modern/green.css) | The desk and preview use the selected library’s palette and appearance independently. Green preserves the original colors. The other palettes share an OKLCH lightness scale. Gray sets chroma to zero. |
 | [Medieval](../src/themes/medieval/theme.css) | Book layout, preview, ornaments, theme fonts and textures. Lora stays in `public/` because PDF export also uses it. |
 | [splash.webp](../public/splash.webp), [compact-splash.webp](../public/compact-splash.webp) | The illustration fills the splash window. Widths up to 1920 CSS pixels at 1× use a 1920 × 1080 copy. Larger windows and higher pixel densities use the lossless 3840 × 2160 original. |

@@ -6,6 +6,7 @@ import { Dropdown } from './Dropdown'
 import { eligible } from './commands'
 import {
   activeProvider,
+  errorText,
   general,
   native,
   notice,
@@ -432,7 +433,7 @@ function Account({ provider }: { provider: Exclude<Provider, 'Ollama'> }) {
       if (token !== generation && !connected) return
       saveAccount(provider, account)
     } catch (error) {
-      if (token === generation) setError(t(String(error)))
+      if (token === generation) setError(errorText(error))
     }
   }
   return (
@@ -446,7 +447,7 @@ function Account({ provider }: { provider: Exclude<Provider, 'Ollama'> }) {
           {connected && <div className="badge">{connected}</div>}
           {downloading ? (
             <p role="status">
-              {t('Downloading AI client…')} {clientDownload.megabytes} MB
+              {t('Downloading AI client…')} {clientDownload.megabytes} {t('MB')}
             </p>
           ) : (
             signingIn && <p role="status">{t('Complete sign-in in your browser.')}</p>
@@ -578,7 +579,7 @@ export function Servers({ root }: { root: string }) {
           ),
         )
     } catch (error) {
-      if (token === generation) setError(t(String(error)))
+      if (token === generation) setError(errorText(error))
     } finally {
       patch({ assistantAction: '' })
       setConnecting('')
@@ -593,7 +594,7 @@ export function Servers({ root }: { root: string }) {
       try {
         warning = await invoke<string | null>('forget_mcp', { root, url: server.url })
       } catch (error) {
-        setError(t(String(error)))
+        setError(errorText(error))
         return
       } finally {
         patch({ assistantAction: '' })

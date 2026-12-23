@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
 import { draftsFile } from './settingsStorage'
 import { minimumSplash, showDesk } from './splash'
-import { notice, t } from './store'
+import { errorText, notice, t } from './store'
 
 type InterruptedSave = {
   name: string
@@ -42,7 +42,7 @@ export function Recovery({ finish }: { finish: () => void }) {
     try {
       await action()
     } catch (error) {
-      setError(t(String(error)))
+      setError(errorText(error))
     } finally {
       setBusy(false)
     }

@@ -44,7 +44,7 @@ Editing, browsing, search and PDF export work locally. Chat, remote MCP services
 
 ## Preferences and desktop integration
 
-- Choose English, German or the system language. Set the [theme and light or dark appearance](behavior.md#settings-and-updates) per library. Modern offers seven color palettes. Medieval adds gold-framed initials and ornamental dividers.
+- Choose English, German, French, Italian or the system language. Set the [theme and light or dark appearance](behavior.md#settings-and-updates) per library. Modern offers seven color palettes. Medieval adds gold-framed initials and ornamental dividers.
 - Find commands by name or shortcut, reassign keys, check conflicts and reset individual bindings or all shortcuts. Use context menus, keyboard navigation and touch actions.
 - Restore window size, maximization and [position where supported](behavior.md#layout-and-controls). Use native folder and PDF save dialogs, window controls and external URL handling. Linux AppImages register a desktop launcher and icon.
 - View installed and last checked versions, open release notes, control automatic checks, check manually, defer installation or install and restart in updater-enabled builds.

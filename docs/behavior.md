@@ -265,7 +265,9 @@ Place files under the library’s top-level `Attachments` folder using the files
 
 ## Settings and updates
 
-Language, shortcut overrides, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings apply across libraries. System language uses German for a German locale and English otherwise.
+In **Settings → General → Language**, choose English, German, French or Italian. The default **System** option follows the system language, including regional variants, and falls back to English for unsupported languages. Changes apply immediately across libraries and leave your notes untouched.
+
+Shortcut overrides, page zoom, automatic updates, AI connections, the default provider and each provider’s model settings also apply across libraries.
 
 In **Settings → Keyboard shortcuts**, the **Note editor** group contains the editing toggle and Markdown formatting and insertion commands. Notolith checks for shortcut conflicts across **Reading desk** and **Note editor** together. It checks **Search** modes separately.
 

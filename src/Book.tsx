@@ -20,7 +20,9 @@ import {
   current,
   dialog,
   edit,
+  errorText,
   files,
+  lang,
   listing,
   noteDates,
   notice,
@@ -442,7 +444,7 @@ function Title({ path }: { path: string }) {
       if (blur) {
         setEditing(false)
         notice(error)
-      } else setError(String(error))
+      } else setError(errorText(error))
     } finally {
       busy.current = false
     }
@@ -489,11 +491,12 @@ function Title({ path }: { path: string }) {
   )
 }
 export function Sheet({ note }: { note?: Note }) {
+  const language = lang()
   const conversation = useConversation()
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (note) body.current?.replaceChildren(renderMarkdown(note.body, note.path))
-  }, [note?.text, note?.path])
+  }, [note?.text, note?.path, language])
   return (
     <div
       className={'sideSheet ' + (!note ? 'chat' : '')}

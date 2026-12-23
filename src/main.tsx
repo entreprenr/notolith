@@ -21,6 +21,7 @@ import { Recovery } from './Recovery'
 import { Dialogs } from './Dialogs'
 import { context, eligible, fullscreen, hint, label, run, shortcuts } from './commands'
 import {
+  errorText,
   lang,
   listing,
   mac,
@@ -337,7 +338,7 @@ void startup().then(
         <WindowButtons />
         <section role="alert">
           <h2>{t('Could not load settings')}</h2>
-          <p>{String(error)}</p>
+          <p>{errorText(error)}</p>
           <button onClick={() => location.reload()}>{t('Retry')}</button>
         </section>
       </main>,

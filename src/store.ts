@@ -22,7 +22,7 @@ import {
   type Info,
 } from './model'
 import { rewrite, type Link } from './links'
-import { german } from './de'
+import { languageFor, quantity, translate } from './languages'
 import { draftsFile, loadSettings, settings, type Drafts, type General } from './settingsStorage'
 
 export const native = isTauri()
@@ -102,13 +102,17 @@ export const useDesk = create<State>(() => ({
 export const state = useDesk.getState
 export const patch = useDesk.setState
 export const activeProvider = (desk: State) => desk.prefs.provider || desk.general.provider
-export const lang = () =>
-  state().general.language === 'system'
-    ? navigator.language.startsWith('de')
-      ? 'de'
-      : 'en'
-    : state().general.language
-export const t = (text: string) => (lang() === 'de' ? (german[text] ?? text) : text)
+export function lang() {
+  const { language } = state().general
+  return languageFor(language === 'system' ? navigator.language : language)
+}
+export const t = (text: string) => translate(lang(), text)
+export function errorText(error: unknown) {
+  return t(error instanceof Error ? error.message : String(error))
+}
+export function countLabel(count: number, singular: string, plural: string) {
+  return quantity(lang(), count, singular, plural)
+}
 export function date(value?: number | null) {
   return value == null
     ? t('Unavailable')
@@ -138,7 +142,7 @@ export function preference(update: Partial<Preferences>, root = state().root) {
 let timer: number
 export function notice(message: unknown) {
   clearTimeout(timer)
-  patch({ notice: t(String(message)) })
+  patch({ notice: errorText(message) })
   timer = window.setTimeout(() => patch({ notice: '' }), 5000)
 }
 export function dialog(kind: string, options: Partial<Dialog> = {}) {
@@ -390,7 +394,7 @@ export async function closeWindow(keepDrafts = false) {
       throw error
     }
     await draftsFile.flush()
-    if (!globalThis.confirm(String(error) + '\n\n' + t('Close without saving settings?'))) return
+    if (!globalThis.confirm(errorText(error) + '\n\n' + t('Close without saving settings?'))) return
   }
   await getCurrentWindow().destroy()
 }

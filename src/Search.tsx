@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { batch, dismiss, native, openNote, t, useDesk } from './store'
+import { batch, countLabel, dismiss, native, openNote, t, useDesk } from './store'
 import { name, searchNotes } from './model'
 import { openFile } from './markdown'
 import { binding, chord, label } from './commands'
@@ -139,7 +139,10 @@ export function Search() {
   )
 }
 type Update = ReturnType<typeof replace>
-const total = (rows: Row[]) => rows.reduce((sum, row) => sum + row.matches.length, 0)
+function summary(rows: Row[]) {
+  const matches = rows.reduce((sum, row) => sum + row.matches.length, 0)
+  return countLabel(matches, 'match', 'matches') + ' · ' + countLabel(rows.length, 'file', 'files')
+}
 export function Replace({ path }: { path: string }) {
   const { notes, root } = useDesk()
   const [query, setQuery] = useState(''),
@@ -243,7 +246,7 @@ export function Replace({ path }: { path: string }) {
         }}
       >
         <h2 data-tauri-drag-region>
-          {t('Replace')} · {total(review.rows)} {t('matches')} · {review.rows.length} {t('files')}
+          {t('Replace')} · {summary(review.rows)}
         </h2>
         <p>{t(review.all ? 'Includes unchecked files.' : 'Checked files only.')}</p>
         <p>
@@ -300,9 +303,7 @@ export function Replace({ path }: { path: string }) {
           />{' '}
           {t('Select all')}
         </label>
-        <span role="status">
-          {total(rows)} {t('matches')} · {rows.length} {t('files')}
-        </span>
+        <span role="status">{summary(rows)}</span>
       </div>
       <div id="rpRows">
         {error && <p role="alert">{t(error)}</p>}
@@ -355,7 +356,7 @@ export function Replace({ path }: { path: string }) {
           disabled={!selected.length || busy}
           onClick={() => setReview({ rows: selected, all: false })}
         >
-          {t('Replace in')} {selected.length} {t(selected.length === 1 ? 'file' : 'files')}
+          {t('Replace in')} {countLabel(selected.length, 'file', 'files')}
         </button>
         <button disabled={!rows.length || busy} onClick={() => setReview({ rows, all: true })}>
           {t('Replace all')}

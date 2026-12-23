@@ -1184,7 +1184,7 @@ test('a stale folder rename leaves tags and links untouched', async ({ page }) =
 test('folder deletion previews hidden contents without listing them in All notes', async ({ page }) => {
   await page.locator('nav [data-tag="Team Work"]').click({ button: 'right' })
   await page.locator('[data-action="deleteFolder"]').click()
-  await expect(page.locator('#noteForm')).toContainText('2 notes · 1 folders · 3 other files')
+  await expect(page.locator('#noteForm')).toContainText('2 notes · 1 folder · 3 other files')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.locator('[data-section="all"] .count')).toHaveText('3')
 })
@@ -3140,6 +3140,95 @@ test('settings, theme and language', async ({ page }) => {
   await page.getByLabel('Language').selectOption('de')
   await expect(page.getByRole('tab', { name: 'Allgemein' })).toBeVisible()
 })
+
+for (const [code, option, language, settings, general, notes, system] of [
+  ['fr', 'French', 'Langue', 'Paramètres', 'Général', 'Toutes les notes', 'Système · Anglais'],
+  ['it', 'Italian', 'Lingua', 'Impostazioni', 'Generali', 'Tutte le note', 'Sistema · Inglese'],
+]) {
+  test(`${option} applies immediately and survives a restart`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await pressShortcut(page, 'settings')
+    await page.getByRole('combobox', { name: 'Language' }).click()
+    const menu = page.getByRole('listbox', { name: 'Language' })
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await menu.getByRole('option', { name: option }).click()
+    const dialog = page.getByRole('dialog', { name: settings })
+    await expect(dialog.getByRole('tab', { name: general })).toBeVisible()
+    await expect(dialog.getByText(system)).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: language })).toHaveValue(code)
+    for (const panel of ['#prefMenu', '#prefContent']) {
+      expect(await page.locator(panel).evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(
+        true,
+      )
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#heading')).toHaveText(notes)
+    await expect(page.locator('.rendered h2')).toHaveText('Decisions')
+    await expect
+      .poll(() =>
+        page.evaluate(() => JSON.parse(sessionStorage.getItem('settings')!).value.general.language),
+      )
+      .toBe(code)
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang', code)
+    await expect(page.locator('#heading')).toHaveText(notes)
+  })
+}
+
+test('French replacement counts and actions fit a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await pressShortcut(page, 'settings')
+  await page.getByLabel('Language').selectOption('fr')
+  await page.keyboard.press('Escape')
+  await pressShortcut(page, 'replace')
+  const dialog = page.getByRole('dialog', { name: 'Remplacer' })
+  await dialog.getByLabel('Rechercher').fill('Review')
+  await expect(dialog.getByText('1 occurrence · 1 fichier')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Tout remplacer' })).toBeInViewport({ ratio: 1 })
+})
+
+test('changing language refreshes editor controls without losing task edits or undo history', async ({
+  page,
+}) => {
+  await page.getByRole('checkbox', { name: 'Review' }).check()
+  await expect(page.getByRole('button', { name: 'Remove task' })).toBeVisible()
+  await pressShortcut(page, 'settings')
+  await page.getByLabel('Language').selectOption('it')
+  await page.keyboard.press('Escape')
+  const editor = page.getByRole('textbox', { name: 'Nota', exact: true })
+  await expect(editor.getByRole('button', { name: 'Elimina attività' })).toBeVisible()
+  await editor.focus()
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('checkbox', { name: 'Review' })).not.toBeChecked()
+})
+
+test('system language follows regional changes unless a language is selected', async ({ page }) => {
+  async function changeLocale(locale: string) {
+    await page.evaluate((language) => {
+      Object.defineProperty(navigator, 'language', { value: language, configurable: true })
+      window.dispatchEvent(new Event('languagechange'))
+    }, locale)
+  }
+  await pressShortcut(page, 'settings')
+  await changeLocale('fr-CH')
+  await expect(page.getByText('Système · Français')).toBeVisible()
+  await expect(page.getByLabel('Langue').locator('option')).toHaveText([
+    'Système',
+    'Anglais',
+    'Allemand',
+    'Français',
+    'Italien',
+  ])
+  await changeLocale('it-CH')
+  await expect(page.getByText('Sistema · Italiano')).toBeVisible()
+  await page.getByLabel('Lingua').selectOption('fr')
+  await changeLocale('es-ES')
+  await expect(page.getByText('Système · Anglais')).toBeVisible()
+  await page.getByLabel('Langue').selectOption('system')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+})
+
 test('edit preview and rename with incoming links', async ({ page }) => {
   await page.locator('.rendered h2').click()
   await expect(page.locator('.cm-line').first()).toContainText('## Decisions')

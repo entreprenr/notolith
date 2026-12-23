@@ -17,7 +17,19 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { date, dialog, dismiss, lang, patch, state, t, useDesk, type Dialog } from './store'
+import {
+  countLabel,
+  date,
+  dialog,
+  dismiss,
+  errorText,
+  lang,
+  patch,
+  state,
+  t,
+  useDesk,
+  type Dialog,
+} from './store'
 import { fullscreen, hint } from './commands'
 import { name, parent } from './model'
 import { referenceIndex } from './links'
@@ -125,7 +137,7 @@ export function Attachments() {
               {files.map((path, index) => {
                 const sources = (indexByPath.get(path) ?? []).map((note) => note.path)
                 const { size, created, modified } = attachments[path]
-                const description = sources.length + ' ' + t('notes')
+                const description = countLabel(sources.length, 'note', 'notes')
                 return (
                   <tr
                     key={path}
@@ -149,7 +161,7 @@ export function Attachments() {
                       {new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }).format(
                         size > 1024 ? size / 1024 : size,
                       )}{' '}
-                      {size > 1024 ? 'KB' : 'B'}
+                      {t(size > 1024 ? 'KB' : 'B')}
                     </td>
                     <td>
                       <button
@@ -236,7 +248,7 @@ export function Viewer({ item }: { item: Dialog }) {
       setPdf(document)
       setPage((value) => Math.min(Math.max(value, 1), document!.numPages))
     }
-    void open().catch((error) => setText(String(error)))
+    void open().catch((error) => setText(errorText(error)))
     return () => {
       disposed = true
       void document?.destroy()
@@ -264,7 +276,7 @@ export function Viewer({ item }: { item: Dialog }) {
         surface.current?.replaceChildren(canvas)
       })
       .catch((error) => {
-        if (!stopped) setText(String(error))
+        if (!stopped) setText(errorText(error))
       })
     function keys(event: KeyboardEvent) {
       if (event.defaultPrevented) return

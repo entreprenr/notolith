@@ -2,7 +2,7 @@ import { boundCommand, chord } from './commands'
 import { formatMarkdown, isFormattingCommand } from './formatting'
 import { indentList } from './listIndent'
 import { withBody } from './noteText'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
   BlockType,
   EditorView,
@@ -15,6 +15,7 @@ import {
   type DecorationSet,
 } from '@codemirror/view'
 import {
+  Compartment,
   EditorSelection,
   EditorState,
   Prec,
@@ -52,7 +53,7 @@ import {
   type CompletionContext,
   type Completion,
 } from '@codemirror/autocomplete'
-import { current, edit, files, paths, state, t } from './store'
+import { current, edit, files, lang, paths, state, t } from './store'
 import { type Note, name, title } from './model'
 import { headings, resolve, shortest } from './links'
 import { addLinkedNote, noteBlocks, renderMarkdown, validNoteTarget } from './markdown'
@@ -620,6 +621,7 @@ const selectionCaret = layer({
   },
 })
 
+const editorLabels = new Compartment()
 const focusChange = StateEffect.define<boolean>(),
   refresh = StateEffect.define<null>()
 function editsActiveLine(transaction: Transaction) {
@@ -729,6 +731,14 @@ function previews(path: string) {
   })
 }
 export function Editor({ note }: { note: Note }) {
+  const language = lang()
+  const labels = useMemo(
+    () => [
+      EditorView.contentAttributes.of({ 'aria-label': t('Note') }),
+      EditorState.phrases.of({ Completions: t('Completions') }),
+    ],
+    [language],
+  )
   const host = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   const dependencies = useRef(new Map<string, string>())
@@ -755,7 +765,7 @@ export function Editor({ note }: { note: Note }) {
         previewSelection,
         selectionCaret,
         highlightActiveLine(),
-        EditorView.contentAttributes.of({ 'aria-label': t('Note') }),
+        editorLabels.of(labels),
         autocompletion({
           override: [completeLanguage, completions],
           activateOnTypingDelay: 80,
@@ -850,6 +860,11 @@ export function Editor({ note }: { note: Note }) {
       view.destroy()
     }
   }, [note.path])
+  useLayoutEffect(() => {
+    const view = editor.current
+    if (view && editorLabels.get(view.state) !== labels)
+      view.dispatch({ effects: [editorLabels.reconfigure(labels), refresh.of(null)] })
+  }, [labels])
   useLayoutEffect(() => {
     host.current?.dispatchEvent(new Event('sync'))
   }, [note.body])

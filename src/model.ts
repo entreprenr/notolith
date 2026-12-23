@@ -69,9 +69,7 @@ export const title = (path: string) => name(path).replace(/\.md$/i, '')
 export const join = (folder: string, file: string) => (folder ? folder + '/' + file : file)
 
 export function displayPath(path: string) {
-  return path
-    .replace(/^\\\\\?\\UNC\\/i, '\\\\')
-    .replace(/^\\\\\?\\(?=[A-Za-z]:\\)/, '')
+  return path.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\(?=[A-Za-z]:\\)/, '')
 }
 
 export function copyPaths(root: string, path: string, windows: boolean) {

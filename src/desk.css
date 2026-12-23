@@ -2821,20 +2821,20 @@ h1 [role='alert']:not(:empty) {
 :is(#autoUpdates, .aiEnabled):focus-visible {
   outline-offset: 3px;
 }
-html:lang(de) #preferences .keyRow {
+html:not(:lang(en)) #preferences .keyRow {
   flex-wrap: wrap;
 }
-html:lang(de) .keyRow > span {
+html:not(:lang(en)) .keyRow > span {
   min-width: min(125px, 100%);
 }
-html:lang(de) #preferences .keyRow .binding {
+html:not(:lang(en)) #preferences .keyRow .binding {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-html:lang(de) #prefMenu button {
+html:not(:lang(en)) #prefMenu button {
   min-width: 0;
 }
-html:lang(de) #prefMenu [role='tablist'] {
+html:not(:lang(en)) #prefMenu [role='tablist'] {
   grid-template-columns: minmax(0, 1fr);
 }
 #versionBox {
@@ -2890,16 +2890,16 @@ html:lang(de) #prefMenu [role='tablist'] {
 #actions button {
   overflow-wrap: anywhere;
 }
-html:lang(de) #actions {
+html:not(:lang(en)) #actions {
   width: min(386px, calc(100vw - 16px));
 }
-html:lang(de) #prefMenu button {
+html:not(:lang(en)) #prefMenu button {
   hyphens: auto;
 }
-html:lang(de) #fileTable th button {
+html:not(:lang(en)) #fileTable th button {
   font-size: 11px;
 }
-html:lang(de) #prefMenu h2 {
+html:not(:lang(en)) #prefMenu h2 {
   font-size: 24px;
 }
 @container (max-width:470px) {
@@ -2932,17 +2932,17 @@ html:lang(de) #prefMenu h2 {
   }
 }
 @media (max-width: 560px) {
-  html:lang(de) #prefMenu h2 {
+  html:not(:lang(en)) #prefMenu h2 {
     font: 600 12px system-ui;
     text-align: center;
   }
-  html:lang(de) #prefMenu button {
+  html:not(:lang(en)) #prefMenu button {
     font-size: 11px;
   }
-  html:lang(de) #heading {
+  html:not(:lang(en)) #heading {
     font-size: 15px;
   }
-  html:lang(de) #ai {
+  html:not(:lang(en)) #ai {
     font-size: 11px;
     padding-inline: 5px;
   }
@@ -3360,7 +3360,8 @@ html[data-fullscreen] #windowActions #exitFullscreen {
     flex: 1 auto;
     text-align: center;
   }
-  .rpOptions span {
+  .rpOptions span,
+  .rpActions button {
     padding-inline: 7px;
   }
   .rpInputs {
