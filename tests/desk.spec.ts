@@ -380,7 +380,8 @@ test.beforeEach(async ({ page }) => {
           if (sessionStorage.getItem('pause') === (command === 'connect_mcp' ? 'connect' : action))
             return new Promise((resolve, reject) => {
               cancel = () => {
-                if (sessionStorage.getItem('lateReply')) resolve({ answer: 'Late reply', calls: [] })
+                const answer = action === 'translate' ? '{"translation":"Late reply"}' : 'Late reply'
+                if (sessionStorage.getItem('lateReply')) resolve({ answer, calls: [] })
                 else reject(Error('Codex stopped'))
               }
             })
@@ -438,7 +439,7 @@ test.beforeEach(async ({ page }) => {
             sessionStorage.setItem('connectedMcp', JSON.stringify(parameters))
             return parameters.url === 'https://example.org/mcp'
           }
-          if (action === 'ask' || action === 'proofread') {
+          if (action === 'ask' || action === 'proofread' || action === 'translate') {
             const { root, prompt, selection } = parameters.question
             const servers: string[] = parameters.question.servers.map(
               (server: { url: string }) => server.url,
@@ -8772,7 +8773,7 @@ test('outline jumps follow moved preview blocks after an edit', async ({ page })
   await expect(page.locator('.rendered').filter({ hasText: 'Second' })).toBeFocused()
 })
 
-async function enableProofreading(page: Page, answer: string) {
+async function enableAiActions(page: Page, answer: string) {
   await page.evaluate((answer) => {
     const settings = JSON.parse(sessionStorage.getItem('settings')!)
     settings.value.claude = true
@@ -8794,12 +8795,27 @@ async function enableProofreading(page: Page, answer: string) {
   await expect(page.getByRole('button', { name: 'Ask your library' })).toBeVisible()
 }
 
-test('AI proofreading opens AI integration from the menu and shortcut when setup is missing', async ({
+function noteRequest(page: Page) {
+  return page.evaluate(() => ({
+    provider: sessionStorage.getItem('provider'),
+    selection: JSON.parse(sessionStorage.getItem('selection')!),
+    prompt: JSON.parse(sessionStorage.getItem('prompt')!),
+    servers: JSON.parse(sessionStorage.getItem('selectedServers')!),
+  }))
+}
+
+test('AI actions open AI integration from the menu and shortcuts when setup is missing', async ({
   page,
 }) => {
   await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
-  const action = page.getByRole('menuitem', { name: /AI proofreading/ })
   await expect(page.getByRole('menuitem', { name: /Delete note/ })).toBeInViewport({ ratio: 1 })
+  const arrowRight = (action: string) =>
+    page
+      .locator(`#actions [data-action="${action}"] > svg`)
+      .evaluate((arrow) => arrow.getBoundingClientRect().right)
+  expect(await arrowRight('ai')).toBeCloseTo(await arrowRight('copy'), 0)
+  await page.getByRole('menuitem', { name: 'AI actions' }).click()
+  const action = page.getByRole('menuitem', { name: /Proofread…/ })
   await expect(action).toContainText(/(Alt|Option)\+Shift\+S/)
   await action.click()
   const integration = page.getByRole('tab', { name: 'AI integration', selected: true })
@@ -8816,7 +8832,10 @@ test('AI proofreading opens AI integration from the menu and shortcut when setup
       ),
     )
     .toBe(true)
-  await enableProofreading(page, '[]')
+  await page.keyboard.press('Alt+Shift+t')
+  await expect(integration).toBeVisible()
+  await page.keyboard.press('Escape')
+  await enableAiActions(page, '[]')
   await pressShortcut(page, 'nextLibrary')
   await expect(page.locator('.noteTitle')).toHaveText('Private')
   await page.keyboard.press('Alt+Shift+s')
@@ -8832,7 +8851,7 @@ test('AI proofreading reviews the current draft without chat or tools and applie
     { from: 'about the library', to: 'about our library' },
     { from: 'retorisch', to: 'rhetorisch' },
   ]
-  await enableProofreading(page, 'Answer\n```json\n' + JSON.stringify(corrections) + '\n```')
+  await enableAiActions(page, 'Answer\n```json\n' + JSON.stringify(corrections) + '\n```')
   await page.locator('.rendered h2').click()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.insertText(' retorisch')
@@ -8841,14 +8860,7 @@ test('AI proofreading reviews the current draft without chat or tools and applie
   await expect(review.getByRole('row')).toHaveCount(4)
   const original =
     '## Decisions\n\nA short paragraph about the library.\n\n- [ ] Review\n\n[[Plan]] retorisch'
-  expect(
-    await page.evaluate(() => ({
-      provider: sessionStorage.getItem('provider'),
-      selection: JSON.parse(sessionStorage.getItem('selection')!),
-      prompt: JSON.parse(sessionStorage.getItem('prompt')!),
-      servers: JSON.parse(sessionStorage.getItem('selectedServers')!),
-    })),
-  ).toEqual({
+  expect(await noteRequest(page)).toEqual({
     provider: 'Claude',
     selection: { model: 'sonnet' },
     prompt: { body: original },
@@ -8874,9 +8886,10 @@ test('AI proofreading reviews the current draft without chat or tools and applie
 test('AI proofreading targets a sidebar note and Cancel keeps only applied corrections', async ({
   page,
 }) => {
-  await enableProofreading(page, '[{"from":"Last","to":"Final"},{"from":"page","to":"note"}]')
+  await enableAiActions(page, '[{"from":"Last","to":"Final"},{"from":"page","to":"note"}]')
   await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: /AI proofreading/ }).click()
+  await page.getByRole('menuitem', { name: 'AI actions' }).click()
+  await page.getByRole('menuitem', { name: /Proofread…/ }).click()
   const review = page.getByRole('dialog', { name: 'AI proofreading' })
   await expect(review).toContainText('Z.md')
   await review.getByRole('button', { name: 'Apply', exact: true }).last().click()
@@ -8890,7 +8903,7 @@ test('AI proofreading targets a sidebar note and Cancel keeps only applied corre
 test('AI proofreading handles malformed, empty, cancelled and stale replies without editing', async ({
   page,
 }) => {
-  await enableProofreading(page, '[{"from":"Decisions","to":"Plans"},]')
+  await enableAiActions(page, '[{"from":"Decisions","to":"Plans"},]')
   const review = page.getByRole('dialog', { name: 'AI proofreading' })
   await page.keyboard.press('Alt+Shift+s')
   await expect(review.getByRole('alert')).toContainText('invalid')
@@ -8929,7 +8942,7 @@ test('AI proofreading fits a narrow German desk and keeps suggested Markdown lit
   page,
 }) => {
   const replacement = '**Entscheidungen** <b>Text</b>'
-  await enableProofreading(page, JSON.stringify([{ from: 'Decisions', to: replacement }]))
+  await enableAiActions(page, JSON.stringify([{ from: 'Decisions', to: replacement }]))
   await page.evaluate(() => {
     const settings = JSON.parse(sessionStorage.getItem('settings')!)
     settings.value.general.language = 'de'
@@ -8949,4 +8962,133 @@ test('AI proofreading fits a narrow German desk and keeps suggested Markdown lit
   await expect
     .poll(() => page.evaluate(() => (window as any).libraries['/Notes']['A.md']))
     .toContain(replacement)
+})
+
+test('AI translation sends only the selected occurrence and undoes it separately from typing', async ({
+  page,
+}) => {
+  await enableAiActions(page, '{"translation":"Décisions"}')
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' / Decisions')
+  for (let index = 0; index < 'Decisions'.length; index++) await page.keyboard.press('Shift+ArrowLeft')
+  await page.keyboard.press('Shift+F10')
+  await page.getByRole('menuitem', { name: 'AI actions' }).click()
+  const translate = page.getByRole('menuitem', { name: /Translate selection/ })
+  await expect(translate).toContainText(/(Alt|Option)\+Shift\+T/)
+  await translate.click()
+  await page.getByRole('menuitem', { name: /French/ }).click()
+  await expect(page.locator('.noteBody')).toContainText('Decisions / Décisions')
+  expect(await noteRequest(page)).toEqual({
+    provider: 'Claude',
+    selection: { model: 'sonnet' },
+    prompt: { body: 'Decisions', language: 'French' },
+    servers: [],
+  })
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('.noteBody')).toContainText('Decisions / Decisions')
+})
+
+test('AI translation keeps a right-clicked selection through menu navigation and the shortcut', async ({
+  page,
+}) => {
+  await enableAiActions(page, '{"translation":"Decisioni"}')
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('End')
+  for (let index = 0; index < 'Decisions'.length; index++) await page.keyboard.press('Shift+ArrowLeft')
+  const position = await textPosition(page.locator('.cm-activeLine'), 'cisions')
+  await page.mouse.click(position.x, position.y, { button: 'right' })
+  const actions = page.getByRole('menuitem', { name: 'AI actions' })
+  await actions.press('ArrowRight')
+  await page.keyboard.press('ArrowDown')
+  const translate = page.getByRole('menuitem', { name: /Translate selection/ })
+  await expect(translate).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('menuitem', { name: /English/ })).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(translate).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(actions).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('Alt+Shift+t')
+  await page.keyboard.press('4')
+  await expect(page.locator('.noteBody')).toContainText('Decisioni')
+  expect((await noteRequest(page)).prompt).toEqual({ body: 'Decisions', language: 'Italian' })
+})
+
+test('AI translation offers five numbered languages and translates the body without YAML', async ({
+  page,
+}) => {
+  const translation = '## Entscheide\n\nEin kurzer Absatz.\n\n- [ ] Prüfen\n\n[[Plan]]'
+  await enableAiActions(page, JSON.stringify({ translation }))
+  const saved = () => page.evaluate(() => (window as any).libraries['/Notes']['A.md'] as string)
+  const original = await saved()
+  const prefix = '---\ntags: [Strategy]\nAuthor: Maya\n---\n'
+  await page.keyboard.press('Alt+Shift+t')
+  const languages = ['English', 'German', 'French', 'Italian', 'Rumantsch']
+  for (const [index, language] of languages.entries()) {
+    const choice = page.getByRole('menuitem', { name: new RegExp(language) })
+    await expect(choice.locator('kbd')).toHaveText(String(index + 1))
+  }
+  await page.keyboard.press('2')
+  await expect.poll(saved).toBe(prefix + translation)
+  expect((await noteRequest(page)).prompt).toEqual({
+    body: original.slice(prefix.length),
+    language: 'German',
+  })
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(saved).toBe(original)
+})
+
+test('AI translation from the sidebar targets the chosen note and allows immediate undo', async ({
+  page,
+}) => {
+  await enableAiActions(page, '{"translation":"Ultima pagina."}')
+  await page.locator('.rendered h2').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'AI actions' }).click()
+  await page.getByRole('menuitem', { name: /Translate note/ }).click()
+  await page.keyboard.press('5')
+  await expect(page.locator('.noteTitle')).toHaveText('Z')
+  await expect(page.locator('.noteBody')).toHaveText('Ultima pagina.')
+  expect((await noteRequest(page)).prompt).toEqual({ body: 'Last page.', language: 'Rumantsch' })
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('.noteBody')).toHaveText('Last page.')
+})
+
+test('AI translation rejects malformed, cancelled and stale results without editing', async ({
+  page,
+}) => {
+  await enableAiActions(page, '{"translation":"incomplete')
+  const dialog = page.getByRole('dialog', { name: 'AI translation' })
+  await page.keyboard.press('Alt+Shift+t')
+  await page.keyboard.press('1')
+  await expect(dialog.getByRole('alert')).toContainText('invalid')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    sessionStorage.setItem('pause', 'translate')
+    sessionStorage.setItem('lateReply', 'yes')
+  })
+  await page.keyboard.press('Alt+Shift+t')
+  await page.keyboard.press('4')
+  await expect(dialog.getByRole('status').locator('.spinner')).toBeVisible()
+  await expect(dialog).toContainText('Claude')
+  await expect(dialog).toContainText('sonnet')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.noteBody')).toContainText('Decisions')
+  await page.keyboard.press('Alt+Shift+t')
+  await page.keyboard.press('3')
+  await expect(dialog.getByRole('status')).toBeVisible()
+  await page.evaluate(() => {
+    const desk = window as any
+    desk.libraries['/Notes']['A.md'] = 'Updated on disk'
+    desk.notifyLibraryChange()
+  })
+  await expect(dialog.getByRole('alert')).toContainText('note changed')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.noteBody')).toHaveText('Updated on disk')
+  expect(await page.evaluate(() => (window as any).saveAttempts)).toEqual([])
 })

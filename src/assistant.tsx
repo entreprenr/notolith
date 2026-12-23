@@ -29,6 +29,7 @@ import {
 } from './model'
 import { libraryTools, type ToolCall } from './libraryTools'
 import { openFile, renderAnswer } from './markdown'
+import type { TranslationLanguage } from './translation'
 
 type ChatResult = { answer: string; calls: (Omit<McpCall, 'server'> & { url: string })[] }
 
@@ -85,10 +86,10 @@ type RequestOptions = {
 
 async function request<T = string>(
   provider: Provider,
-  action: 'login' | 'account' | 'logout' | 'models' | 'ask' | 'proofread',
+  action: 'login' | 'account' | 'logout' | 'models' | 'ask' | 'proofread' | 'translate',
   { ollamaUrl, servers = [], prompt, library, reconnect }: RequestOptions = {},
 ) {
-  const scoped = action === 'ask' || action === 'proofread'
+  const scoped = action === 'ask' || action === 'proofread' || action === 'translate'
   if (scoped && (!eligible() || activeProvider(state()) !== provider)) throw Error(t('AI disabled'))
   if (state().assistantAction) throw Error(t('Request already in progress'))
   const token = generation
@@ -118,7 +119,7 @@ async function request<T = string>(
   patch({ assistantAction: action === 'login' || scoped ? action + ':' + provider : action })
   try {
     const { general } = state()
-    const model = general[providerSettings[provider].model]
+    const model = selectedModel(provider)
     const selection = provider === 'Codex' ? { model, effort: general.effort } : { model }
     const question = scoped ? { servers, prompt, root, selection } : undefined
     if (provider === 'Ollama') ollamaUrl ??= general.ollamaUrl
@@ -135,15 +136,20 @@ async function request<T = string>(
     patch({ assistantAction: '', clientDownload: undefined })
   }
 }
-export async function proofread(body: string, signal: AbortSignal) {
+export function selectedModel(provider: Provider) {
+  return state().general[providerSettings[provider].model]
+}
+export async function noteAction(body: string, signal: AbortSignal, language?: TranslationLanguage) {
   const token = generation
   const provider = activeProvider(state())
+  const action = language ? 'translate' : 'proofread'
+  const prompt = language ? { body, language } : { body }
   const cancel = () => {
-    if (token === generation && state().assistantAction === 'proofread:' + provider) permission()
+    if (token === generation && state().assistantAction === action + ':' + provider) permission()
   }
   signal.addEventListener('abort', cancel)
   try {
-    const { answer } = await request<ChatResult>(provider, 'proofread', { prompt: { body } })
+    const { answer } = await request<ChatResult>(provider, action, { prompt })
     if (token !== generation) throw Error('Cancelled')
     return answer
   } finally {

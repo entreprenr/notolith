@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
 import { ChevronRight, Clock, FileText, LoaderCircle, X } from 'lucide-react'
 import { Dropdown, positionDropdown } from './Dropdown'
@@ -57,6 +58,7 @@ import {
   files,
   general,
   notice,
+  narrow,
   openNote,
   paths,
   perform,
@@ -65,6 +67,7 @@ import {
   resolveConflict,
   retrySave,
   select,
+  sidebarSection,
   state,
   switchLibrary,
   t,
@@ -77,8 +80,16 @@ import {
 import { Settings, Help } from './Settings'
 import { Search, Replace } from './Search'
 import { Viewer } from './Attachments'
-import { clearChat, proofread } from './assistant'
+import { clearChat, noteAction, selectedModel } from './assistant'
 import { correctedBody, parseCorrections, type Correction } from './proofreading'
+import {
+  noteEditor,
+  translationChanged,
+  translationEdit,
+  translationLanguages,
+  translationSource,
+  type TranslationLanguage,
+} from './translation'
 import { folderReferences, headings, label as noteLabel, references, retargetWikilink } from './links'
 
 export function Heading({ text }: { text: string }) {
@@ -119,7 +130,7 @@ function menuActions(item: Dialog, folders: string[]) {
     'pin',
     'bookmark',
     'replace',
-    'proofread',
+    'ai',
     'rename',
     'move',
     'export',
@@ -133,9 +144,21 @@ function menuActions(item: Dialog, folders: string[]) {
 function Menu({ item }: { item: Dialog }) {
   const { prefs, assistantAction, root } = useDesk()
   const { path = '', tag = '', chip, kind, position } = item
-  const [copy, setCopy] = useState(kind === 'copy'),
-    [fallback, setFallback] = useState('')
+  const [submenu, setSubmenu] = useState(
+    kind === 'copy' ? 'copy' : kind === 'languages' ? 'translate' : '',
+  )
+  const [fallback, setFallback] = useState('')
+  const [target] = useState(() => {
+    if (!path || item.section === 'files') return
+    const note = current(path)
+    if (!note) return
+    const editor = noteEditor(path)
+    const range = editor?.hasFocus ? editor.state.selection.main : undefined
+    return { note, selection: range?.empty ? undefined : range }
+  })
+  const translateLabel = target?.selection ? 'Translate selection' : 'Translate note'
   const menu = useRef<HTMLDivElement>(null)
+  const returnTo = useRef('')
   useLayoutEffect(() => {
     if (kind === 'property') return
     const element = menu.current!
@@ -149,17 +172,23 @@ function Menu({ item }: { item: Dialog }) {
     const observer = new ResizeObserver(place)
     observer.observe(element)
     window.addEventListener('resize', place)
-    element.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
+    const previous = returnTo.current
+    returnTo.current = ''
+    const first = previous ? `[data-action="${previous}"]` : 'button:not(:disabled, [data-back])'
+    element.querySelector<HTMLElement>(first)?.focus()
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', place)
     }
-  }, [copy, kind, position])
+  }, [submenu, kind, position])
   const folders = tree().get(key(tag))?.folders ?? []
-  const actions = menuActions(item, folders)
+  const actions = submenu === 'ai' ? ['proofread', 'translate'] : menuActions(item, folders)
   const isFolder = chip ? !!item.directory : folders.length > 0
   const names: Record<string, string> = {
     ...attachmentActions,
+    ai: 'AI actions',
+    proofread: 'Proofread…',
+    translate: translateLabel,
     addFolder: 'Add folder',
     clip: 'Clip to the side',
     pin: prefs.home === path ? 'Unpin from home' : 'Pin as home',
@@ -186,6 +215,15 @@ function Menu({ item }: { item: Dialog }) {
       setFallback(value)
     }
   }
+  function back() {
+    returnTo.current = submenu
+    setSubmenu(submenu === 'translate' ? 'ai' : '')
+  }
+  function translate(language: TranslationLanguage) {
+    if (!target || assistantAction) return
+    dismiss()
+    void run('translate', { path, origin: item.origin, translation: { ...target, language } })
+  }
   return (
     <div
       id="actions"
@@ -193,24 +231,56 @@ function Menu({ item }: { item: Dialog }) {
       role="menu"
       onKeyDown={(event) => {
         arrow(event)
-        if (copy && ['Escape', 'ArrowLeft'].includes(event.key) && kind !== 'copy') {
+        if (submenu && kind === 'menu' && ['Escape', 'ArrowLeft'].includes(event.key)) {
           event.preventDefault()
-          setCopy(false)
+          return back()
         }
-        if (event.key === 'ArrowRight' && (event.target as HTMLElement).dataset.action === 'copy')
-          setCopy(true)
+        const button = event.target as HTMLElement
+        if (event.key === 'ArrowRight' && button.matches('[aria-haspopup="menu"]')) {
+          event.preventDefault()
+          return button.click()
+        }
+        if (
+          submenu === 'translate' &&
+          !event.nativeEvent.isComposing &&
+          !event.ctrlKey &&
+          !event.metaKey
+        ) {
+          const digit = event.code.match(/^(?:Digit|Numpad)([1-5])$/)?.[1] ?? event.key
+          const language = translationLanguages[Number(digit) - 1]
+          if (language) {
+            event.preventDefault()
+            if (!event.repeat) translate(language)
+          }
+        }
       }}
     >
       <strong title={item.section === 'files' ? path : undefined}>
-        {tag ||
-          (item.section === 'files' || kind === 'references' ? path : title(path)) ||
-          label(item.section ?? '')}
+        {submenu === 'translate'
+          ? t(translateLabel)
+          : tag ||
+            (item.section === 'files' || kind === 'references' ? path : title(path)) ||
+            label(item.section ?? '')}
       </strong>
-      {copy ? (
+      {submenu && kind === 'menu' && (
+        <button data-back onClick={back}>
+          ← {t(submenu === 'translate' ? 'Back to AI actions' : 'Back to note actions')}
+        </button>
+      )}
+      {submenu === 'translate' ? (
+        translationLanguages.map((language, index) => (
+          <button
+            key={language}
+            role="menuitem"
+            disabled={!!assistantAction}
+            onClick={() => translate(language)}
+          >
+            {t(language)}
+            <kbd>{index + 1}</kbd>
+          </button>
+        ))
+      ) : submenu === 'copy' ? (
         <>
-          {kind !== 'copy' && (
-            <button onClick={() => setCopy(false)}>← {t('Back to note actions')}</button>
-          )}
           {[
             ['From library folder', relative],
             ['From system root', absolute],
@@ -266,28 +336,32 @@ function Menu({ item }: { item: Dialog }) {
           </button>
         </>
       ) : (
-        actions.map((id) => (
-          <button
-            role="menuitem"
-            key={id}
-            data-action={id}
-            disabled={
-              (id === 'clear' && !prefs.recent.length) ||
-              (id === 'clearAttachments' && !attachmentUsage().unused.length) ||
-              (id === 'proofread' && !!assistantAction)
-            }
-            onClick={() => {
-              if (id === 'copy') return setCopy(true)
-              dismiss()
-              void run(id, item)
-            }}
-          >
-            {names[id] ? t(names[id]) : label(id)}
-            {id === 'renameAttachment' && shortcut('rename') && <kbd>{shortcut('rename')}</kbd>}
-            {shortcut(id) && <kbd>{shortcut(id)}</kbd>}
-            {id === 'copy' && <ChevronRight />}
-          </button>
-        ))
+        actions.map((id) => {
+          const nested = id === 'copy' || id === 'ai' || id === 'translate'
+          return (
+            <button
+              role="menuitem"
+              key={id}
+              data-action={id}
+              aria-haspopup={nested ? 'menu' : undefined}
+              disabled={
+                (id === 'clear' && !prefs.recent.length) ||
+                (id === 'clearAttachments' && !attachmentUsage().unused.length) ||
+                ((id === 'ai' || submenu === 'ai') && !!assistantAction)
+              }
+              onClick={() => {
+                if (nested) return setSubmenu(id)
+                dismiss()
+                void run(id, item)
+              }}
+            >
+              {names[id] ? t(names[id]) : label(id)}
+              {id === 'renameAttachment' && shortcut('rename') && <kbd>{shortcut('rename')}</kbd>}
+              {shortcut(id) && <kbd>{shortcut(id)}</kbd>}
+              {nested && <ChevronRight />}
+            </button>
+          )
+        })
       )}
     </div>
   )
@@ -1086,12 +1160,36 @@ function PdfExport({ request, cancel }: { request: PdfRequest; cancel: () => voi
   )
 }
 
-function Proofreading({ path }: { path: string }) {
-  const [{ note, root, provider }] = useState(() => ({
-    note: current(path)!,
-    root: state().root,
-    provider: activeProvider(state()),
-  }))
+function applyTranslation(item: Dialog, answer: string) {
+  if (state().dialogs.at(-1) !== item) throw Error('Cancelled')
+  const translation = item.translation!
+  const { path, body } = translation.note
+  const change = translationEdit(translation, answer)
+  const { active, files, wide, clip, closed } = state()
+  if (active !== path || files || (!wide && clip === 'chat') || (narrow.matches && !closed)) {
+    const section = item.origin?.closest('nav') ? sidebarSection() : undefined
+    flushSync(() => openNote(path, section))
+  }
+  const editor = noteEditor(path)
+  if (!editor || editor.state.doc.toString() !== body.replaceAll('\r\n', '\n'))
+    throw Error(translationChanged)
+  if (change) editor.dispatch(change)
+  dismiss()
+  focus('.noteBody .cm-content')
+}
+
+function NoteAction({ item }: { item: Dialog }) {
+  const { translation } = item
+  const [{ note, root, provider, model }] = useState(() => {
+    const provider = activeProvider(state())
+    return {
+      note: translation?.note ?? current(item.path)!,
+      root: state().root,
+      provider,
+      model: selectedModel(provider),
+    }
+  })
+  const { path } = note
   const [corrections, setCorrections] = useState<Correction[]>()
   const [applied, setApplied] = useState(new Set<Correction>())
   const [expected, setExpected] = useState(note.text)
@@ -1106,21 +1204,25 @@ function Proofreading({ path }: { path: string }) {
   }
   const stale = useDesk(changed)
   useEffect(() => {
-    if (stale) return setError('The note changed. Run proofreading again.')
+    if (stale)
+      return setError(translation ? translationChanged : 'The note changed. Run proofreading again.')
     if (error) return
     if (note.invalid) return setError('Invalid YAML')
-    if (!note.body.trim()) return setCorrections([])
+    const body = translation ? translationSource(translation) : note.body
+    if (!body.trim()) return translation ? setError('No text to translate.') : setCorrections([])
     const controller = new AbortController()
     const { signal } = controller
-    void proofread(note.body, signal)
+    void noteAction(body, signal, translation?.language)
       .then((answer) => {
-        if (!signal.aborted) setCorrections(parseCorrections(answer, note.body))
+        if (signal.aborted || changed(state())) return
+        if (!translation) return setCorrections(parseCorrections(answer, body))
+        applyTranslation(item, answer)
       })
       .catch((reason) => {
         if (!signal.aborted) setError(reason instanceof Error ? reason.message : String(reason))
       })
     return () => controller.abort()
-  }, [note, stale, error])
+  }, [item, note, stale, error, translation])
 
   function apply(single?: Correction) {
     if (!corrections || changed(state())) return
@@ -1136,16 +1238,16 @@ function Proofreading({ path }: { path: string }) {
 
   return (
     <>
-      <Heading text={label('proofread')} />
-      <small>
-        {path} · {provider}
-      </small>
+      <Heading text={label(item.kind)} />
+      <small>{[path, provider, model].filter(Boolean).join(' · ')}</small>
       {error ? (
         <p role="alert">{t(error)}</p>
       ) : !corrections ? (
         <p role="status">
           <LoaderCircle className="spinner" />
-          {t('Proofreading…')}
+          {translation
+            ? t('Translating to {language}…').replace('{language}', t(translation.language))
+            : t('Proofreading…')}
         </p>
       ) : !corrections.length ? (
         <p role="status">{t('No corrections suggested.')}</p>
@@ -1275,7 +1377,7 @@ function Modal({ item }: { item: Dialog }) {
     item.pdf?.controller.abort()
     dismiss()
   }
-  const menu = ['menu', 'copy', 'property', 'references'].includes(kind)
+  const menu = ['menu', 'copy', 'languages', 'property', 'references'].includes(kind)
   const attachmentAction = Object.hasOwn(attachmentActions, kind)
   const descriptions: Record<string, string> = {
     delete: 'deletionDescription',
@@ -1293,6 +1395,7 @@ function Modal({ item }: { item: Dialog }) {
     convert: item.directory ? 'Convert to virtual tag' : 'Convert to folder',
     deleteFolder: 'Delete folder',
     export: 'Export to PDF',
+    languages: 'AI translation',
     references: 'Backlinks',
     unsaved: 'Unsaved notes',
     viewer: 'Attachment viewer',
@@ -1303,6 +1406,7 @@ function Modal({ item }: { item: Dialog }) {
     cycleNotes: 'noteSwitcher',
     export: 'pdfExport',
     proofread: 'proofreading',
+    translate: 'translation',
     settings: 'preferences',
     viewer: 'fileViewer',
     replace: 'replaceDesk',
@@ -1350,8 +1454,8 @@ function Modal({ item }: { item: Dialog }) {
         <NoteSwitcher item={item} />
       ) : kind === 'export' ? (
         <PdfExport request={item.pdf!} cancel={cancel} />
-      ) : kind === 'proofread' ? (
-        <Proofreading path={item.path!} />
+      ) : kind === 'proofread' || kind === 'translate' ? (
+        <NoteAction item={item} />
       ) : kind === 'unsaved' ? (
         <UnsavedNotes item={item} />
       ) : kind === 'settings' ? (

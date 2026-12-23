@@ -395,7 +395,10 @@ function Keys({ help = false }: { help?: boolean }) {
               <div className="keyRow" key={id}>
                 <span>{label(id)}</span>
                 {help ? (
-                  <kbd>{shortcut(id)}</kbd>
+                  <kbd>
+                    {shortcut(id)}
+                    {id === 'translate' && ', 1–5'}
+                  </kbd>
                 ) : (
                   <>
                     <button className="binding" onClick={() => record(id)}>

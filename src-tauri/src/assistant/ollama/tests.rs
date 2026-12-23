@@ -1,5 +1,5 @@
 use super::*;
-use crate::assistant::thread_options;
+use crate::assistant::{tests::note_tools, thread_options, Assistant, NoteAction, Provider};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
@@ -265,6 +265,48 @@ fn models_without_tools_receive_excerpts_and_cannot_request_tools() {
     };
     assert_eq!(chat().unwrap(), "Cedar");
     assert_eq!(chat().unwrap_err(), INVALID);
+    requests.join().unwrap();
+}
+
+#[test]
+fn translation_skips_tools_and_note_excerpts_for_every_local_model() {
+    let (client, listener) = server();
+    let requests = thread::spawn(move || {
+        for _ in 0..2 {
+            let request = exchange(
+                &listener,
+                "POST /api/chat",
+                json!({
+                    "done":true,
+                    "message":{"role":"assistant","content":r#"{"translation":"Bonjour"}"#}
+                }),
+            );
+            assert!(request.get("tools").is_none());
+            assert_eq!(
+                request["messages"],
+                json!([
+                    {"role":"system","content":crate::assistant::TRANSLATION},
+                    {"role":"user","content":json!({"body":"Hello","language":"French"}).to_string()}
+                ])
+            );
+        }
+    });
+    let assistant = Assistant::default();
+    let desk = crate::Desk::default();
+    for supports_tools in [true, false] {
+        let model = Model {
+            id: "local".into(),
+            reference: "local".into(),
+            tools: supports_tools,
+            vision: false,
+        };
+        let tools = note_tools(&assistant, &desk, Provider::Ollama, NoteAction::Translate);
+        let answer = client
+            .ask(json!({"body":"Hello","language":"French"}), tools, &model)
+            .unwrap();
+        assert_eq!(answer["answer"], r#"{"translation":"Bonjour"}"#);
+        assert_eq!(answer["calls"], json!([]));
+    }
     requests.join().unwrap();
 }
 

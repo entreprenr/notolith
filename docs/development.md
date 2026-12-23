@@ -126,7 +126,9 @@ The [Claude tests](../src-tauri/src/assistant/claude/tests.rs) run the downloade
 
 The [Ollama tests](../src-tauri/src/assistant/ollama/tests.rs) use a loopback server and need no model installation. For a manual check, leave the suggested address in **AI integration** and choose **Connect to Ollama**. Refresh the list after a download. Try a model with tools and one without. Check that changing the port, stopping the server or removing a model never causes a cloud request. Test a note with unsaved edits and verify current-note isolation.
 
-Test [AI proofreading](behavior.md#ai-proofreading) with a disposable note that contains YAML and two spelling errors. Check the menu and Alt+Shift+S before setup, then connect a mock provider. Verify that it receives only the Markdown body and no tools. Apply one row, cancel and check the saved text. Repeat with Apply all and a file changed on disk during review.
+Test [AI actions](behavior.md#ai-actions) with a disposable note containing YAML and two spelling errors. Check the menu and shortcuts before setup, then connect a mock provider. Verify that neither action sends YAML, chat history or tools. For proofreading, apply one row, cancel and check the saved text. Repeat with Apply all and a file changed on disk during review.
+
+Translate one occurrence of a repeated phrase with **Alt+Shift+T**, then **2**. Check that the provider receives only that phrase and German as the target. Repeat with a whole note from the sidebar. Verify one-step undo, cancellation and a late reply after an external edit.
 
 Switch providers with chat open. Check the logos in the account rows, both provider selectors and the chat header in light and dark mode. Check that only the active conversation appears, then clear it and verify the other conversations after a restart. With a pending question, check the loading icon, reduced motion and cancellation.
 

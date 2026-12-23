@@ -27,6 +27,7 @@ import {
 } from './model'
 import { referenceIndex, rewrite, type Link } from './links'
 import { languageFor, quantity, translate } from './languages'
+import type { TranslationRequest } from './translation'
 import { draftsFile, loadSettings, settings, type Drafts, type General } from './settingsStorage'
 
 export const native = isTauri()
@@ -46,6 +47,7 @@ export type Dialog = Target & {
   page?: number
   origin?: HTMLElement
   pdf?: PdfRequest
+  translation?: TranslationRequest
   restoreFocus?: () => void
   position?: { x: number; y: number }
 }

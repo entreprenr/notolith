@@ -1942,6 +1942,9 @@ html[data-fullscreen] #fileViewer {
   width: 14px;
   color: var(--menuIcon, var(--subtle));
 }
+#actions [aria-haspopup='menu'] > svg:only-child {
+  margin-left: auto;
+}
 #actions.properties {
   max-height: min(410px, calc(100dvh - 16px));
   scroll-padding-top: 51px;

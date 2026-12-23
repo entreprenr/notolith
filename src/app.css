@@ -263,6 +263,7 @@ footer .unsaved {
 #noteForm .buttons,
 #attachmentAction .buttons,
 #pdfExport .buttons,
+#translation .buttons,
 #proofreading .buttons,
 #interruptedSaves .buttons,
 #unsavedNotes .buttons {
@@ -277,13 +278,16 @@ footer .unsaved {
   width: min(740px, 94vw);
   overflow-wrap: anywhere;
 }
-#proofreading small {
+#translation {
+  overflow-wrap: anywhere;
+}
+:is(#proofreading, #translation) small {
   margin: 0;
   font: 13px system-ui;
   letter-spacing: normal;
   color: var(--secondary);
 }
-#proofreading [role='status'] {
+:is(#proofreading, #translation) [role='status'] {
   display: flex;
   align-items: center;
   gap: 8px;

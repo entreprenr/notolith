@@ -50,6 +50,7 @@ export const commands: Record<string, [string, string]> = {
   theme: ['Toggle light and dark mode', 'Alt+Shift+L'],
   chat: ['Ask your library', 'Ctrl+K'],
   proofread: ['AI proofreading', 'Alt+Shift+S'],
+  translate: ['AI translation', 'Alt+Shift+T'],
   libraries: ['Switch library', 'Ctrl+O'],
   cycle: ['Next library', 'Ctrl+Shift+O'],
   bookmarks: ['Bookmarks', 'Alt+1'],
@@ -335,13 +336,14 @@ export function run(id: string, options: Partial<Dialog> = {}) {
     }
   }
   if (!path || !current(path)) return
-  if (id === 'proofread') {
+  if (id === 'proofread' || id === 'translate') {
     const desk = state()
     if (desk.assistantAction) return
     const origin = options.origin ?? (document.activeElement as HTMLElement)
     if (!eligible() || (activeProvider(desk) === 'Ollama' && !desk.general.ollamaModel))
       return dialog('settings', { tab: 'AI integration', origin })
-    return dialog(id, { path, origin })
+    if (id === 'translate' && !options.translation) return dialog('languages', { path, origin })
+    return dialog(id, { path, origin, translation: options.translation })
   }
   if (id === 'pin' || id === 'bookmark') return bookmark(path, id === 'pin')
   if (id === 'clip' && state().wide) return patch({ clip: path })
