@@ -28,6 +28,7 @@ Verify each fix by rerunning the affected tests.
 ## Feature development
 
 Feature specifications are located in `.agents/specs/`. They are only written for complex features, simple features may just be prompted.
+Whenever it can speed up development, delegate tasks to subagents, as long as they don't get in each other's way.
 
 When implementing a feature:
 1. Read the corresponding `spec.md`.
