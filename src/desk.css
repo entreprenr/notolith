@@ -2954,8 +2954,9 @@ html:not(:lang(en)) #prefMenu h2 {
 }
 @media (max-width: 560px) {
   html:not(:lang(en)) #prefMenu h2 {
-    font: 600 12px system-ui;
+    font: 600 11px system-ui;
     text-align: center;
+    overflow-wrap: anywhere;
   }
   html:not(:lang(en)) #prefMenu button {
     font-size: 11px;
@@ -3395,6 +3396,10 @@ html[data-fullscreen] #windowActions #exitFullscreen {
   #rpSelected {
     flex-basis: 100%;
     order: 1;
+  }
+  .rpFeedback {
+    min-height: 0;
+    padding-block: 4px;
   }
   .rpActions {
     gap: 6px;
