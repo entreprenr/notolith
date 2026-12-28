@@ -300,6 +300,9 @@ fn create_splash(app: &App, screen: Option<&Screen>, can_move: bool) -> tauri::R
         .closable(false)
         .disable_drag_drop_handler()
         .background_color(tauri::window::Color(252, 218, 150, 255));
+    // Windows adds a border and rounded corners with the native shadow.
+    #[cfg(windows)]
+    let builder = builder.shadow(false);
     #[cfg(target_os = "linux")]
     let builder = builder.data_directory(crate::data::webview_profile(app)?);
     let builder = match screen {
