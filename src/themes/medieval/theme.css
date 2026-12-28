@@ -21,7 +21,9 @@
 
 @media screen {
   html[data-theme='medieval'] {
-    --desk: #372016;
+    --oak: url('./oak.webp');
+    --desk: #775e50;
+    --sidebarPaperTone: brightness(1.025);
     --rail: #e7d5b2;
     --paper: #eed7a9;
     --sheet: #fff1ce;
@@ -62,7 +64,8 @@
     --divider-overhang: 8px;
   }
   html[data-theme='medieval'][data-mode='dark'] {
-    --desk: #160f0c;
+    --desk: #503f38;
+    --sidebarPaperTone: brightness(0.2) sepia(1) saturate(1.8) hue-rotate(-16deg);
     --rail: #251a15;
     --paper: #382618;
     --panel: #32251e;
@@ -179,11 +182,15 @@
 @media screen {
   html[data-theme='medieval'] body {
     background:
-      radial-gradient(ellipse at 58% 20%, #b4845238, transparent 78%),
-      repeating-linear-gradient(91deg, #260c0408 0 1px, transparent 2px 6px), var(--desk);
+      radial-gradient(ellipse at 58% 20%, #b4845224, transparent 78%),
+      var(--desk) var(--oak) center / cover;
+    background-blend-mode: normal, multiply;
   }
   html[data-theme='medieval'] :is(header, footer, main.browsing #fileBar) {
     color: var(--deskInk);
+  }
+  html[data-theme='medieval'] :is(header, footer, #fileBar) button:disabled {
+    opacity: 0.68;
   }
   html[data-theme='medieval'] :is(header, footer, #fileBar) button:hover {
     color: #fff4db;
@@ -227,13 +234,43 @@
     filter: brightness(1.15);
   }
   html[data-theme='medieval'] aside {
-    border-right: 1px solid var(--edge);
+    isolation: isolate;
+    padding-right: 26px;
+    padding-bottom: 14px;
+    border-right-color: #1d0c06;
+    background-image: var(--oak);
+    background-size: max(270%, 115dvh);
+    background-position: center 80%;
     box-shadow:
-      inset -6px 0 18px #2b0e031a,
-      3px 0 15px #0d06034a;
+      inset -12px 0 22px #39160145,
+      3px 0 5px #10060185,
+      10px 0 18px #10060166;
   }
-  html[data-theme='medieval'] aside:not(.closed) {
-    background-image: linear-gradient(90deg, #7c3b1a14, transparent 18%, transparent 93%, #52270a12);
+  html[data-theme='medieval'] aside::before,
+  html[data-theme='medieval'] aside::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+  }
+  html[data-theme='medieval'] aside::before {
+    inset: 0 0 0 auto;
+    width: 11px;
+    background: linear-gradient(90deg, transparent, #14070199);
+  }
+  html[data-theme='medieval'] aside::after {
+    inset: 0 12px 8px 0;
+    background: url('./sidebar-paper.webp') right bottom / max(106%, 48dvh) max(106%, 560px) no-repeat;
+    filter: var(--sidebarPaperTone) drop-shadow(1px 2px 2px #180900bb);
+  }
+  html[data-theme='medieval'] aside.closed {
+    padding-right: 8px;
+  }
+  html[data-theme='medieval'] aside.closed::before {
+    width: 6px;
+  }
+  html[data-theme='medieval'] aside.closed::after {
+    right: 5px;
   }
   html[data-theme='medieval'] #fileBar label {
     border-color: var(--edge);

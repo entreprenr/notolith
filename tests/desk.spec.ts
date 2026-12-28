@@ -3557,7 +3557,43 @@ test('replace review, undo, search and attachments', async ({ page }) => {
   await page.locator('#backToNotes').click()
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
 })
-test('the desk gradient continues into the notch above the Medieval spine', async ({ page }) => {
+
+test('Medieval keeps the paper edges visible on resized and collapsed sidebars', async ({ page }) => {
+  const sidebar = page.locator('aside')
+  const divider = page.getByRole('separator', { name: 'Resize sidebar' })
+  async function expectPaperOnWood() {
+    await expect(sidebar).toHaveCSS('background-image', /oak\.webp/)
+    const paper = await sidebar.evaluate((panel) => {
+      const style = getComputedStyle(panel, '::after')
+      return {
+        image: style.backgroundImage,
+        right: parseFloat(style.right),
+        bottom: parseFloat(style.bottom),
+      }
+    })
+    expect(paper.image).toContain('sidebar-paper.webp')
+    expect(paper.right).toBeGreaterThan(0)
+    expect(paper.bottom).toBeGreaterThan(0)
+  }
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    await expect(page.locator('body')).toHaveCSS('background-image', /oak\.webp/)
+    await divider.hover()
+    await page.mouse.down()
+    const width = mode === 'Light' ? 600 : 202
+    await page.mouse.move(width, 400)
+    await page.mouse.up()
+    await expect(sidebar).toHaveCSS('width', width + 'px')
+    await expectPaperOnWood()
+    await page.locator('#sidebar').click()
+    await expect(sidebar).toHaveCSS('width', '62px')
+    await expectPaperOnWood()
+    await page.locator('#sidebar').click()
+    await expect(sidebar).toHaveCSS('width', width + 'px')
+  }
+})
+
+test('the wood grain continues into the notch above the Medieval spine', async ({ page }) => {
   const book = page.locator('main > section')
   for (const mode of ['Light', 'Dark']) {
     await selectTheme(page, 'Medieval', mode)
