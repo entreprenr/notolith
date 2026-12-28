@@ -723,7 +723,7 @@ footer .ask {
 .noteBody {
   --codeBackground: var(--soft);
 }
-.noteBody .rendered pre {
+.noteBody .rendered :is(pre, code) {
   background: var(--codeBackground);
 }
 .noteBody .cm-editor .cm-content :is(.cm-line.sourceCode, pre.fencedCode) {

@@ -8556,8 +8556,28 @@ test('syntax coloring keeps code layout and caret positions in every theme', asy
   }
 })
 
-test('Medieval code blocks let the page show through in both modes', async ({ page }) => {
-  await replaceNoteBody(page, ['```', 'example', '```'])
+test('Medieval code blocks keep the same top and bottom rules while editing', async ({ page }) => {
+  await replaceNoteBody(page, ['```js', 'const count = 1', '```'])
+  const preview = page.locator('.cm-content pre')
+  const rows = page.locator('.cm-content .sourceCode')
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    const rules = await preview.evaluate((element) => getComputedStyle(element).boxShadow)
+    await clickPreviewText(preview, 'count')
+    const [top, middle, bottom] = await rows.evaluateAll((lines) =>
+      lines.map((line) => getComputedStyle(line).boxShadow),
+    )
+    expect(top).toContain('inset')
+    expect(middle).toBe('none')
+    expect(bottom).toContain('inset')
+    expect(rules).toBe(top + ', ' + bottom)
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('rounded inline code shares the code block tint in both themes', async ({ page }) => {
+  await replaceNoteBody(page, ['An `example`.', '', '```', 'example', '```'])
+  const inline = page.locator('.cm-content p code')
   const preview = page.locator('.cm-content pre')
   for (const theme of ['modern', 'medieval']) {
     for (const mode of ['light', 'dark']) {
@@ -8565,13 +8585,16 @@ test('Medieval code blocks let the page show through in both modes', async ({ pa
         ({ theme, mode }) => Object.assign(document.documentElement.dataset, { theme, mode }),
         { theme, mode },
       )
+      const background = await preview.evaluate((element) => getComputedStyle(element).backgroundColor)
+      await expect(inline).toHaveCSS('background-color', background)
+      await expect(inline).toHaveCSS('border-radius', '4px')
       const opacity = await preview.evaluate((element) => {
         const context = document.createElement('canvas').getContext('2d')!
         context.fillStyle = getComputedStyle(element).backgroundColor
         context.fillRect(0, 0, 1, 1)
         return context.getImageData(0, 0, 1, 1).data[3] / 255
       })
-      expect(opacity).toBeCloseTo(theme === 'medieval' ? 0.6 : 1)
+      expect(opacity).toBeCloseTo(theme === 'medieval' ? 0.4 : 1)
       if (theme === 'medieval')
         await expect(preview.locator('code')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     }

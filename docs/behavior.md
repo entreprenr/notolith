@@ -77,7 +77,7 @@ Select text in the note body and use a [formatting shortcut](features.md#common-
 
 From the start of a line, **Shift+Up** and **Shift+Down** extend the selection to the start of the previous or next Markdown line, even if it wraps. From within a line, they keep the caret near its original horizontal position. If a shorter line gets in the way, the caret returns to that position when the text is long enough.
 
-The editor highlights the full line at the moving end of the selection. In the Medieval theme, the page texture shows through the line highlight and code blocks in both modes.
+The editor highlights the full line at the moving end of the selection. In Medieval, the parchment shows through the line highlight, inline code and code blocks. Inline code has rounded corners. Thin rules frame the top and bottom of each code block in both view and edit mode.
 
 **Ctrl+Shift+L** (**Cmd+Shift+L** on macOS) starts a checkbox list with `- [ ] ` and leaves the caret ready for the first task. Press **Enter** to continue the list. On existing text, the shortcut adds a checkbox to the current line or each selected nonblank line. It preserves indentation, bullets, numbers and existing checkboxes.
 
