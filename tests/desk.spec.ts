@@ -4112,19 +4112,24 @@ test('external change before autosave pauses writes and protects the discarded d
   await expect(page.locator('.prose')).toHaveText('another edit')
   expect(await page.evaluate(() => sessionStorage.getItem('recovered'))).toContain('new edits')
 })
-test('Medieval pinning adds a brass pin to the same ribbon and keeps the sidebar icon', async ({
+test('Medieval pinning adds a brass pin to the satin ribbon and keeps the sidebar icon', async ({
   page,
 }) => {
   const ribbon = page.locator('.bookmark')
   const ribbonStyle = () =>
     ribbon.evaluate((element) => {
-      const style = getComputedStyle(element)
-      return [style.background, style.boxShadow]
+      const fabric = getComputedStyle(element, '::before')
+      return { background: fabric.background, top: fabric.top, shadow: getComputedStyle(element).filter }
     })
-  await page.keyboard.press('ControlOrMeta+Shift+b')
   for (const mode of ['Light', 'Dark']) {
     await selectTheme(page, 'Medieval', mode)
+    expect((await ribbonStyle()).background).not.toContain('ribbon-weave.svg')
+    await page.keyboard.press('ControlOrMeta+Shift+b')
+    await expect(ribbon).toHaveAttribute('aria-pressed', 'true')
     const unpinned = await ribbonStyle()
+    expect(unpinned.background).toContain('ribbon-weave.svg')
+    expect(parseFloat(unpinned.top)).toBeLessThan(0)
+    expect(unpinned.shadow).toContain('drop-shadow')
     await page.keyboard.press('ControlOrMeta+Shift+h')
     await expect(ribbon).toHaveAccessibleName('Remove bookmark and unpin')
     expect(await ribbonStyle()).toEqual(unpinned)
@@ -4134,6 +4139,7 @@ test('Medieval pinning adds a brass pin to the same ribbon and keeps the sidebar
     await page.keyboard.press('ControlOrMeta+Shift+h')
     await expect(ribbon).toHaveAccessibleName('Remove bookmark')
     await expect(ribbon.locator('img')).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+Shift+b')
   }
 })
 

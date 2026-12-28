@@ -21,8 +21,8 @@
       <stop offset="1" stop-color="#989ca5"/>
     </linearGradient>
   </defs>
-  <g transform="rotate(39 24 24)" stroke="#592704" stroke-width=".8">
-    <path d="M21.7 27h4.6L24 51Z" fill="url(#steel)" stroke="none"/>
+  <g transform="translate(5 0) rotate(24 24 24)" stroke="#592704" stroke-width=".8">
+    <path d="M21.7 27h4.6L24 50Z" fill="url(#steel)" stroke="none"/>
     <path d="M9 26q0-10 15-10t15 10v2c0 7-30 7-30 0Z" fill="url(#brass)"/>
     <path d="M9 26c1 6 29 6 30 0" fill="none" stroke="#ffdf80"/>
     <path d="M17 10h14l1 12c0 4-16 4-16 0Z" fill="url(#brass)"/>

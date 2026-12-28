@@ -376,15 +376,15 @@
     background: transparent;
     border: 0;
     border-radius: clamp(6px, 1vw, 19px);
-    box-shadow:
-      0 2px 0 #402314,
-      0 4px 0 #1b0b06,
-      0 7px 9px #1008038a,
-      0 15px 28px #10080355;
+    --bookShadow: 0 2px 0 #402314, 0 4px 0 #1b0b06, 0 7px 9px #1008038a, 0 15px 28px #10080355;
+    box-shadow: var(--bookShadow);
   }
-  /* Keep the side and bottom shadows without drawing a straight line across the spine. */
-  html[data-theme='medieval'] section:has(> article + article) {
-    clip-path: inset(0 -60px -60px);
+  html[data-theme='medieval'] section:has(> article) {
+    overflow: visible;
+  }
+  html[data-theme='medieval'] section:has(> article)::before,
+  html[data-theme='medieval'] section:has(> article)::after {
+    border-radius: inherit;
   }
   html[data-theme='medieval'] section::before,
   html[data-theme='medieval'] section::after {
@@ -400,6 +400,16 @@
   }
   html[data-theme='medieval'] section::after {
     display: none;
+  }
+  /* Clip only the spread's shadow at the spine so the ribbon can wrap over the top. */
+  html[data-theme='medieval'] section:has(> article + article) {
+    box-shadow: none;
+  }
+  html[data-theme='medieval'] section:has(> article + article)::after {
+    display: block;
+    background: none;
+    box-shadow: var(--bookShadow);
+    clip-path: inset(0 -60px -60px);
   }
   html[data-theme='medieval'][data-mode='dark'] section:has(> article + article)::before,
   .medieval[data-mode='dark'] .tinyBook {
@@ -541,20 +551,30 @@
     --stripe: #706f6c80;
   }
   html[data-theme='medieval'] .bookmark[aria-pressed='true'] {
+    clip-path: none;
+    background: none;
+    box-shadow: none;
+    filter: drop-shadow(0.7px 1px 1px #2a0d043d);
+  }
+  html[data-theme='medieval'] .bookmark[aria-pressed='true']::before {
+    content: '';
+    position: absolute;
+    inset: -3px 0 0;
+    border-radius: 14% 14% 0 0 / 4px 4px 0 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
     background:
-      linear-gradient(90deg, #200b0780, transparent 10% 89%, #19070470),
-      linear-gradient(#1d090650, transparent 22%, #21070050), #931c17;
-    box-shadow:
-      inset 0 0 0 2px #32140944,
-      inset 0 0 0 3px #f4ce763b;
+      linear-gradient(#270403d9, #5e080755 1.5px, #ffb09780 3px, #ff644b35 5px, transparent 8px),
+      linear-gradient(90deg, #350004a8, #ff998649 6%, transparent 11% 87%, #ffab8f40 93%, #260103aa),
+      linear-gradient(106deg, #39000a55 8%, #ff907653 32%, transparent 51%, #41000a59 72%, #ff63452b),
+      url('./ribbon-weave.svg?no-inline') center top repeat #99151b;
   }
   html[data-theme='medieval'] .bookmark:is(:hover, :focus-visible) {
     height: clamp(45px, 11.5cqh, 98px);
   }
-  html[data-theme='medieval'] .bookmark[aria-pressed='true']:is(:hover, :focus-visible) {
-    background-color: #ba482e;
+  html[data-theme='medieval'] .bookmark[aria-pressed='true']:is(:hover, :focus-visible)::before {
+    background-color: #bd2926;
   }
-  html[data-theme='medieval'][data-tab-focus] .bookmark[aria-pressed='true']:focus-visible {
+  html[data-theme='medieval'][data-tab-focus] .bookmark[aria-pressed='true']:focus-visible::before {
     box-shadow: inset 0 0 0 3px #fff2c9;
   }
   html[data-theme='medieval'] .bookmark.home img {
