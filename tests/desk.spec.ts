@@ -6933,6 +6933,30 @@ test('Tab and Shift+Tab renumber both levels in one undo step and save the numbe
     .toContain(nested.join('\n'))
 })
 
+test('Medieval lists cycle through three drawings and keep each frame when checked', async ({
+  page,
+}) => {
+  await replaceNoteBody(page, ['- [ ] One', '- Ordinary', '- [ ] Two', '- [ ] Three', '- [ ] Four'])
+  const tasks = page.locator('.cm-content').getByRole('checkbox')
+  const frames = () =>
+    tasks.evaluateAll((inputs) => inputs.map((input) => getComputedStyle(input, '::before').maskImage))
+  await expect(tasks).toHaveCount(4)
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    const empty = await frames()
+    expect(new Set(empty.slice(0, 3)).size).toBe(3)
+    expect(empty[3]).toBe(empty[0])
+    for (const task of await tasks.all()) await task.check()
+    expect(await frames()).toEqual(empty)
+    const marks = await tasks.evaluateAll((inputs) =>
+      inputs.map((input) => getComputedStyle(input).backgroundImage),
+    )
+    expect(new Set(marks.slice(0, 3)).size).toBe(3)
+    expect(marks[3]).toBe(marks[0])
+    for (const task of await tasks.all()) await task.uncheck()
+  }
+})
+
 test('Medieval task checkboxes toggle without changing the list line height', async ({ page }) => {
   await replaceNoteBody(page, ['- Ordinary', '- [ ] Review'])
   const items = page.locator('.cm-content li')

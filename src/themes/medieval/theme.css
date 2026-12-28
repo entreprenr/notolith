@@ -138,6 +138,21 @@
 }
 
 @media screen and (not (forced-colors: active)) {
+  html[data-theme='medieval'],
+  html[data-theme='medieval'] .rendered li {
+    --checkboxFrame: url('./checkbox.svg?no-inline');
+    --checkmark: url('./checkmark.svg');
+  }
+  html[data-theme='medieval']
+    .rendered
+    li:nth-child(3n + 2 of :has(> input, > :is(p, .taskLabel) > input)) {
+    --checkboxFrame: url('./checkbox-slanted.svg?no-inline');
+    --checkmark: url('./checkmark-slanted.svg');
+  }
+  html[data-theme='medieval'] .rendered li:nth-child(3n of :has(> input, > :is(p, .taskLabel) > input)) {
+    --checkboxFrame: url('./checkbox-rounded.svg?no-inline');
+    --checkmark: url('./checkmark-rounded.svg');
+  }
   html[data-theme='medieval'] :where(#root) input[type='checkbox'] {
     width: 1em;
     height: 1em;
@@ -156,11 +171,11 @@
     width: 100%;
     height: 100%;
     background: var(--ornament);
-    mask: url('./checkbox.svg?no-inline') center / contain no-repeat;
+    mask: var(--checkboxFrame) center / contain no-repeat;
   }
   html[data-theme='medieval'] #root input[type='checkbox']:checked {
     background:
-      url('./checkmark.svg') center / 76% no-repeat,
+      var(--checkmark) center / 76% no-repeat,
       var(--checkboxFill);
   }
   html[data-theme='medieval'] #root input[type='checkbox']:indeterminate {
