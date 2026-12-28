@@ -2,6 +2,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { memo, useEffect, useLayoutEffect, useRef, useState, Fragment, useMemo } from 'react'
 import { BookOpen, Folder, Link, PenLine, Pin, Plus, Tag, Trash2, X } from 'lucide-react'
 import { Editor, editMargin } from './Editor'
+import brassPin from './themes/medieval/brass-pin.svg'
 import { positionDropdown } from './Dropdown'
 import { headings, label, references } from './links'
 import {
@@ -613,7 +614,8 @@ export function Book() {
         )}
         onClick={() => run('bookmark')}
       >
-        {home && <Pin />}
+        {home &&
+          (prefs.theme === 'medieval' ? <img src={brassPin} alt="" draggable={false} /> : <Pin />)}
       </button>
     </>
   )

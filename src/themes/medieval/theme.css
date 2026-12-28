@@ -267,12 +267,13 @@
     --paperInset: 11px;
     --paperPadding: 14px;
     --paperTrim: 5px;
+    --bevelWidth: 11px;
     padding-inline: var(--paperPadding) calc(var(--paperPadding) + var(--paperInset) + var(--paperTrim));
     padding-bottom: 48px;
     border-right-color: #1d0c06;
-    background-image: var(--oak);
-    background-size: max(270%, 115dvh);
-    background-position: center 80%;
+    background:
+      linear-gradient(90deg, transparent, #14070199) right / var(--bevelWidth) 100% no-repeat,
+      var(--rail) var(--oak) center 80% / max(270%, 115dvh);
     box-shadow:
       inset -12px 0 22px #39160145,
       3px 0 5px #10060185,
@@ -284,16 +285,17 @@
     position: absolute;
     pointer-events: none;
     z-index: -1;
+    inset: -32px var(--paperInset) 8px -32px;
+    border-image: url('./sidebar-paper.webp') 0 180 180 0 fill / 0 54px 54px 0;
   }
+  /* Cast the shadow from the sheet's silhouette, including the turned corner. */
   html[data-theme='medieval'] aside::before {
-    inset: 0 0 0 auto;
-    width: 11px;
-    background: linear-gradient(90deg, transparent, #14070199);
+    transform: translate(1px, 1px);
+    filter: brightness(0) blur(2px);
+    opacity: 0.55;
   }
   html[data-theme='medieval'] aside::after {
     --cut: calc(100% - var(--paperTrim));
-    inset: -32px var(--paperInset) 8px -32px;
-    border-image: url('./sidebar-paper.webp') 0 180 180 0 fill / 0 54px 54px 0;
     clip-path: polygon(
       0 0,
       var(--cut) 0,
@@ -312,11 +314,10 @@
     --paperInset: 6px;
     --paperTrim: 3px;
     --paperPadding: 0px;
+    --bevelWidth: 6px;
     padding-bottom: 34px;
   }
-  html[data-theme='medieval'] aside.closed::before {
-    width: 6px;
-  }
+  html[data-theme='medieval'] aside.closed::before,
   html[data-theme='medieval'] aside.closed::after {
     border-image-width: 0 32px 32px 0;
   }
@@ -539,7 +540,7 @@
   html[data-theme='medieval'][data-mode='light'] .bookmark[aria-pressed='false'] {
     --stripe: #706f6c80;
   }
-  html[data-theme='medieval'] .bookmark.yes {
+  html[data-theme='medieval'] .bookmark[aria-pressed='true'] {
     background:
       linear-gradient(90deg, #200b0780, transparent 10% 89%, #19070470),
       linear-gradient(#1d090650, transparent 22%, #21070050), #931c17;
@@ -550,11 +551,18 @@
   html[data-theme='medieval'] .bookmark:is(:hover, :focus-visible) {
     height: clamp(45px, 11.5cqh, 98px);
   }
-  html[data-theme='medieval'] .bookmark.yes:is(:hover, :focus-visible) {
+  html[data-theme='medieval'] .bookmark[aria-pressed='true']:is(:hover, :focus-visible) {
     background-color: #ba482e;
   }
-  html[data-theme='medieval'][data-tab-focus] .bookmark.yes:focus-visible {
+  html[data-theme='medieval'][data-tab-focus] .bookmark[aria-pressed='true']:focus-visible {
     box-shadow: inset 0 0 0 3px #fff2c9;
+  }
+  html[data-theme='medieval'] .bookmark.home img {
+    position: absolute;
+    top: 12%;
+    width: 94%;
+    max-height: 60%;
+    filter: drop-shadow(1px 2px 1px #240702aa);
   }
   html[data-theme='medieval'] article + article .bookmark {
     right: 17%;

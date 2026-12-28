@@ -3590,13 +3590,18 @@ test('Medieval keeps the paper edges visible on resized and collapsed sidebars',
     await expect(sidebar).toHaveCSS('background-image', /oak\.webp/)
     const paper = await sidebar.evaluate((panel) => {
       const style = getComputedStyle(panel, '::after')
+      const shadow = getComputedStyle(panel, '::before')
       return {
         image: style.borderImageSource,
+        shadowImage: shadow.borderImageSource,
+        shadowFilter: shadow.filter,
         right: parseFloat(style.right),
         bottom: parseFloat(style.bottom),
       }
     })
     expect(paper.image).toContain('sidebar-paper.webp')
+    expect(paper.shadowImage).toBe(paper.image)
+    expect(paper.shadowFilter).toContain('blur(')
     expect(paper.right).toBeGreaterThan(0)
     expect(paper.bottom).toBeGreaterThan(0)
   }
@@ -4107,6 +4112,31 @@ test('external change before autosave pauses writes and protects the discarded d
   await expect(page.locator('.prose')).toHaveText('another edit')
   expect(await page.evaluate(() => sessionStorage.getItem('recovered'))).toContain('new edits')
 })
+test('Medieval pinning adds a brass pin to the same ribbon and keeps the sidebar icon', async ({
+  page,
+}) => {
+  const ribbon = page.locator('.bookmark')
+  const ribbonStyle = () =>
+    ribbon.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return [style.background, style.boxShadow]
+    })
+  await page.keyboard.press('ControlOrMeta+Shift+b')
+  for (const mode of ['Light', 'Dark']) {
+    await selectTheme(page, 'Medieval', mode)
+    const unpinned = await ribbonStyle()
+    await page.keyboard.press('ControlOrMeta+Shift+h')
+    await expect(ribbon).toHaveAccessibleName('Remove bookmark and unpin')
+    expect(await ribbonStyle()).toEqual(unpinned)
+    await expect(ribbon.locator('img')).toBeVisible()
+    await ribbon.locator('img').evaluate((pin: HTMLImageElement) => pin.decode())
+    await expect(page.locator('nav [data-path="A.md"] .lucide-pin')).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+Shift+h')
+    await expect(ribbon).toHaveAccessibleName('Remove bookmark')
+    await expect(ribbon.locator('img')).toHaveCount(0)
+  }
+})
+
 test('bookmark shortcuts and labels in English and German', async ({ page }) => {
   const section = page.locator('[data-section="bookmarks"]')
   const ribbon = page.locator('.bookmark')

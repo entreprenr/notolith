@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="brass">
+      <stop stop-color="#7f410b"/>
+      <stop offset=".12" stop-color="#ffcc59"/>
+      <stop offset=".29" stop-color="#fffad5"/>
+      <stop offset=".43" stop-color="#ffda74"/>
+      <stop offset=".7" stop-color="#ba650f"/>
+      <stop offset=".88" stop-color="#804008"/>
+      <stop offset="1" stop-color="#ffcf66"/>
+    </linearGradient>
+    <radialGradient id="cap" cx=".3" cy=".23" r=".8">
+      <stop stop-color="#fffef1"/>
+      <stop offset=".35" stop-color="#ffe797"/>
+      <stop offset=".78" stop-color="#ec9c22"/>
+      <stop offset="1" stop-color="#995009"/>
+    </radialGradient>
+    <linearGradient id="steel">
+      <stop stop-color="#7c7977"/>
+      <stop offset=".42" stop-color="#fff"/>
+      <stop offset="1" stop-color="#989ca5"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(39 24 24)" stroke="#592704" stroke-width=".8">
+    <path d="M21.7 27h4.6L24 51Z" fill="url(#steel)" stroke="none"/>
+    <path d="M9 26q0-10 15-10t15 10v2c0 7-30 7-30 0Z" fill="url(#brass)"/>
+    <path d="M9 26c1 6 29 6 30 0" fill="none" stroke="#ffdf80"/>
+    <path d="M17 10h14l1 12c0 4-16 4-16 0Z" fill="url(#brass)"/>
+    <path d="M17 12h14v5q-7 3-14 0Z" fill="#61240066" stroke="none"/>
+    <path d="M12 9h24v4c0 6-24 6-24 0Z" fill="url(#brass)"/>
+    <ellipse cx="24" cy="9" rx="12" ry="5.6" fill="url(#cap)" stroke="#ffe49c"/>
+  </g>
+</svg>
