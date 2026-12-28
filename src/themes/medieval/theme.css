@@ -32,7 +32,6 @@
     --sidebarPaperTone: brightness(1.025);
     --rail: #e7d5b2;
     --paper: #eed7a9;
-    --sheet: #fff1ce;
     --panel: #fcf0d6;
     --well: #fff7e4;
     --soft: #ead6af;
@@ -846,7 +845,54 @@ html[data-theme='medieval'] .backlinks button {
   font-family: var(--bookType);
 }
 [data-theme='medieval'] .sideSheet {
+  --fold: 15px;
   inset: 7.5% 12% 8% 7%;
+  box-shadow:
+    1px 2px 5px -1px #301c0b66,
+    3px 7px 16px #301c0b33;
+}
+[data-theme='medieval'] .sideSheet::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: -3px;
+  /* Use the interior of the sidebar paper, leaving its folded corner outside the cut. */
+  background: url('./sidebar-paper.webp') 15% 25% / 136% 122% no-repeat;
+  filter: var(--sidebarPaperTone);
+  --cut: calc(100% - 3px);
+  clip-path: polygon(
+    2px 3px,
+    22% 1px,
+    43% 3px,
+    71% 2px,
+    calc(var(--cut) - var(--fold)) 4px,
+    var(--cut) calc(4px + var(--fold)),
+    calc(100% - 1px) 18%,
+    var(--cut) 36%,
+    calc(100% - 2px) 52%,
+    calc(100% - 4px) 77%,
+    calc(100% - 2px) var(--cut),
+    73% calc(100% - 1px),
+    48% var(--cut),
+    19% calc(100% - 4px),
+    3px calc(100% - 2px),
+    1px 81%,
+    4px 59%,
+    2px 38%,
+    3px 16%
+  );
+}
+[data-theme='medieval'] .sideSheet::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: 1px;
+  right: 0;
+  width: var(--fold);
+  height: var(--fold);
+  background: linear-gradient(45deg, #fff9e6, #ebd6ad 36%, #c3a676 50%, transparent 51%);
+  filter: var(--sidebarPaperTone) drop-shadow(-1px 2px 1.5px #26120255);
 }
 @media (max-width: 920px), (max-height: 550px) {
   html[data-theme='medieval'] .sideSheet {

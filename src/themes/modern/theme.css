@@ -1,5 +1,18 @@
 @import './green.css';
 
+html[data-theme='modern'] .sideSheet {
+  background:
+    var(--sheetShade, linear-gradient(112deg, #fffbef33, transparent 44%, #c1ab750b 92%, #af9b6c1c)),
+    var(--sheet);
+  border: 1px solid var(--sheetBorder, #87754c38);
+  box-shadow: 1px 5px 18px var(--softShadow, #412e1426);
+}
+html[data-theme='modern'][data-mode='dark'] .sideSheet {
+  background: linear-gradient(115deg, #ffffff06, transparent 48%, #0001), var(--soft);
+  border-color: var(--sheetRim, #ffefe327);
+  box-shadow: 1px 5px 18px #0003;
+}
+
 /* A swatch can preview another library, so it needs its own hue and chroma
    even on a Gray desk. */
 [data-palette='red'] {

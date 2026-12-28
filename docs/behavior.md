@@ -51,7 +51,7 @@ At a window width of 680 pixels or less, the sidebar collapses. Opening it overl
 
 The book uses the space beside the sidebar. Two pages appear when that space is wider than it is tall and at least 520 pixels wide. A square or taller viewer shows one page, as does a window 680 pixels wide or narrower.
 
-The note title and its divider stay visible as you scroll. In two-page view, the note is on the left and its details are on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat uses the same space. In single-page view, Tags, Backlinks and Properties appear below the note body. Chat overlays the page and closes when opening a note.
+The note title and its divider stay visible as you scroll. In two-page view, the note is on the left and its details are on the right. **Clip to the side** replaces the details with a read-only reference that stays while paging. Chat and clipped notes share the same sheet. Modern uses square corners and a soft shadow. Medieval uses the sidebar parchment with slightly uneven edges and a small fold at the top right. In single-page view, Tags, Backlinks and Properties appear below the note body. Chat overlays the page and closes when opening a note.
 
 In Medieval, a gold frame surrounds the first character of each note title on the page and in clipped notes. The initial uses [UnifrakturMaguntia](https://fonts.google.com/specimen/UnifrakturMaguntia), a blackletter font bundled for offline use. While you rename a note, the title uses a uniform typeface and keeps its original height so the text below stays in place.
 

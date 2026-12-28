@@ -3770,27 +3770,10 @@ article.covered > .sideSheet {
   flex-direction: column;
   min-width: 0;
   transform: rotate(1.05deg);
-  border-radius: 2px 3px 5px 2px;
   color: var(--ink);
   font: 14px/1.5 system-ui;
   text-align: left;
-  background:
-    var(--sheetShade, linear-gradient(112deg, #fffbef33, transparent 44%, #c1ab750b 92%, #af9b6c1c)),
-    var(--sheet);
-  border: 1px solid var(--sheetBorder, #87754c38);
-  box-shadow:
-    0 1px 2px var(--mediumShadow, #37220c38),
-    2px 5px 12px var(--softShadow, #412e1426),
-    6px 13px 20px -9px var(--mediumShadow, #42230d3b);
   overflow-wrap: anywhere;
-}
-html[data-mode='dark'] .sideSheet {
-  --sheet: var(--soft);
-  background: linear-gradient(115deg, #ffffff06, transparent 48%, #0001), var(--sheet);
-  border-color: var(--sheetRim, #ffefe327);
-  box-shadow:
-    0 2px 4px #0006,
-    3px 8px 20px #0005;
 }
 article:only-child .sideSheet {
   inset-inline: 7%;

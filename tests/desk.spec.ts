@@ -4488,6 +4488,42 @@ test('following a backlink updates history even with Recent notes open', async (
   await expect(titles).toHaveText(['Plan', 'A'])
 })
 
+for (const theme of ['Modern', 'Medieval']) {
+  test(`${theme} uses the same paper for clipped notes and chat`, async ({ page }) => {
+    await enableAiActions(page, 'Ready')
+    const sheet = page.locator('.sideSheet')
+    async function expectPaper() {
+      await expect(sheet).toHaveCSS('border-radius', '0px')
+      const fold = await sheet.evaluate(
+        (element) => getComputedStyle(element, '::after').backgroundImage,
+      )
+      if (theme === 'Modern') {
+        expect(fold).toBe('none')
+        await expect(sheet).not.toHaveCSS('box-shadow', 'none')
+        return
+      }
+      const paper = await sheet.evaluate((element) => {
+        const style = getComputedStyle(element, '::before')
+        return { texture: style.backgroundImage, cut: style.clipPath }
+      })
+      expect(fold).toContain('linear-gradient')
+      expect(paper.texture).toContain('sidebar-paper.webp')
+      expect(paper.cut).toMatch(/^polygon\(/)
+      await expect(sheet.locator('.wireClip')).toBeVisible()
+    }
+    for (const mode of ['Light', 'Dark']) {
+      await selectTheme(page, theme, mode)
+      await page.locator('.noteTitle').click({ button: 'right' })
+      await page.getByRole('menuitem', { name: /Clip to the side/ }).click()
+      await expectPaper()
+      await page.getByRole('button', { name: 'Unclip note' }).click()
+      await page.getByRole('button', { name: 'Ask your library' }).click()
+      await expectPaper()
+      await page.getByRole('button', { name: 'Close chat' }).click()
+    }
+  })
+}
+
 test('pin, clip and remove history independently', async ({ page }) => {
   await page.locator('[data-path="Z.md"]').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /Pin as home/ }).click()
