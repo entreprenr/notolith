@@ -153,6 +153,7 @@ Local server identifiers accept ASCII letters, digits and hyphens. The executabl
 
 | Symptom | Where to look |
 | --- | --- |
+| Linux reports a watch limit or Vite reports `ENOSPC` while watching files | IDEs and development servers share your inotify quota. Close unused projects or run `CHOKIDAR_USEPOLLING=1 pnpm tauri dev --no-watch`. Vite polls for changes. Restart the command after Rust edits. |
 | Blank library picker in a browser | Launch `pnpm tauri dev` for native IPC. Use the Playwright fixture for simulated libraries. |
 | Ctrl+Shift+I also opens the WebKit inspector on Linux | Debug builds enable developer tools. Check inline code formatting in a release build or the Playwright fixture. |
 | Vite or Playwright cannot start | Free port 1420. Vite uses a strict port and Playwright owns its test server. |

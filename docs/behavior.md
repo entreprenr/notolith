@@ -227,7 +227,7 @@ Pending copies use `Notolith-save-*.md` with a matching JSON file that identifie
 
 After the last failed attempt, **Unsaved notes** lists affected files in the active library. Restore access and choose **Retry** beside a file to rescan and check its original text before saving. Saved files leave the list. Choose **Keep editing** or press Escape to dismiss the alert. The warning button in the footer reopens it.
 
-Notolith watches the active folder and also schedules a scan every minute. An external rename can look like a missing file plus a new note.
+Notolith watches the active folder and schedules a scan every minute. If the operating system runs out of file watches, the library still opens. External edits may take about a minute to appear. Reopening the library retries live watching. An external rename can look like a missing file plus a new note.
 
 | State at rescan | Result |
 | --- | --- |

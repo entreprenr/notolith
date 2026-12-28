@@ -25,7 +25,7 @@ use tauri_plugin_opener::OpenerExt;
 
 #[derive(Default)]
 struct Desk {
-    active: Mutex<Option<(PathBuf, RecommendedWatcher)>>,
+    active: Mutex<Option<(PathBuf, Option<RecommendedWatcher>)>>,
 }
 type Result<T> = std::result::Result<T, String>;
 fn message(error: impl std::fmt::Display) -> String {
@@ -57,6 +57,16 @@ fn database(app: &AppHandle, root: &str) -> Result<PathBuf> {
     Ok(cache(app)?.join(format!("{}.sqlite", blake3::hash(root.as_bytes()).to_hex())))
 }
 impl Desk {
+    fn activate(&self, root: PathBuf, watcher: notify::Result<RecommendedWatcher>) -> Result<()> {
+        let watcher = match watcher {
+            Ok(watcher) => Some(watcher),
+            Err(error) if watch_limit_reached(&error) => None,
+            Err(error) => return Err(message(error)),
+        };
+        *self.active.lock().map_err(message)? = Some((root, watcher));
+        Ok(())
+    }
+
     fn with_library<T>(&self, root: &str, work: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
         let guard = self.active.lock().map_err(message)?;
         let (current, _) = guard.as_ref().ok_or("No active library")?;
@@ -119,6 +129,32 @@ async fn configure(app: AppHandle, remove: Option<String>) -> Result<Vec<String>
     }
     Ok(paths)
 }
+fn watch_limit_reached(error: &notify::Error) -> bool {
+    match &error.kind {
+        notify::ErrorKind::MaxFilesWatch => true,
+        #[cfg(target_os = "linux")]
+        notify::ErrorKind::Io(source) => source.raw_os_error() == Some(libc::EMFILE),
+        _ => false,
+    }
+}
+
+fn watch_library(app: AppHandle, root: &Path) -> notify::Result<RecommendedWatcher> {
+    let watched_root = root.to_owned();
+    let mut watcher = RecommendedWatcher::new(
+        move |event: notify::Result<notify::Event>| {
+            if event
+                .as_ref()
+                .map_or(true, |event| needs_rescan(&watched_root, event))
+            {
+                let _ = app.emit("library-change", ());
+            }
+        },
+        notify::Config::default().with_follow_symlinks(false),
+    )?;
+    watcher.watch(root, RecursiveMode::Recursive)?;
+    Ok(watcher)
+}
+
 fn needs_rescan(root: &Path, event: &notify::Event) -> bool {
     if event.need_rescan() {
         return true;
@@ -151,6 +187,46 @@ fn watcher_ignores_dot_folder_contents_but_detects_moves_across_the_boundary() {
     assert!(needs_rescan(root, &notify::Event::default()));
 }
 
+#[test]
+fn watch_limit_allows_opening_and_rescanning_the_library() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().canonicalize().unwrap();
+    let note = root.join("Note.md");
+    fs::write(&note, "original").unwrap();
+    let desk = Desk::default();
+    let limit = notify::Error::new(notify::ErrorKind::MaxFilesWatch);
+    desk.activate(root.clone(), Err(limit)).unwrap();
+    let scan = || {
+        desk.with_library(root.to_str().unwrap(), |path| {
+            library::scan(path).map_err(message)
+        })
+        .unwrap()
+    };
+    assert_eq!(scan().notes["Note.md"].text, "original");
+    fs::write(&note, "external edit").unwrap();
+    let modified = note.metadata().unwrap().modified().unwrap();
+    assert_eq!(scan().notes["Note.md"].text, "external edit");
+    assert_eq!(note.metadata().unwrap().modified().unwrap(), modified);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn inotify_instance_limit_also_allows_periodic_scans() {
+    let limit = notify::Error::io(std::io::Error::from_raw_os_error(libc::EMFILE));
+    assert!(watch_limit_reached(&limit));
+}
+
+#[test]
+fn other_watcher_errors_preserve_the_active_library() {
+    let desk = Desk::default();
+    let limit = notify::Error::new(notify::ErrorKind::MaxFilesWatch);
+    desk.activate("current".into(), Err(limit)).unwrap();
+    let missing = notify::Error::new(notify::ErrorKind::PathNotFound);
+    assert!(desk.activate("missing".into(), Err(missing)).is_err());
+    assert!(desk.with_library("current", |_| Ok(())).is_ok());
+    assert!(desk.with_library("missing", |_| Ok(())).is_err());
+}
+
 #[tauri::command]
 async fn scan(
     app: AppHandle,
@@ -162,22 +238,9 @@ async fn scan(
         if !libraries(app.clone())?.contains(&root) {
             return Err("Unknown library".into());
         }
-        let handle = app.clone();
-        let watched_root = PathBuf::from(&root);
-        let mut watcher =
-            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                if event
-                    .as_ref()
-                    .map_or(true, |event| needs_rescan(&watched_root, event))
-                {
-                    let _ = handle.emit("library-change", ());
-                }
-            })
-            .map_err(message)?;
-        watcher
-            .watch(Path::new(&root), RecursiveMode::Recursive)
-            .map_err(message)?;
-        *desk.active.lock().map_err(message)? = Some((PathBuf::from(&root), watcher));
+        let path = PathBuf::from(&root);
+        let watcher = watch_library(app.clone(), &path);
+        desk.activate(path, watcher)?;
     }
     desk.with_library(&root, |path| {
         let mut snapshot = library::scan(path).map_err(message)?;

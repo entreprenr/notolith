@@ -11,6 +11,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'pnpm vite --mode testdesk',
+    env: { CHOKIDAR_USEPOLLING: '1' },
     url: 'http://localhost:1420',
     reuseExistingServer: false,
   },
