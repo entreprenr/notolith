@@ -1,11 +1,11 @@
-## What’s new in 1.0.4
+## What’s new in 1.0.5
 
-- Use **AI actions** to translate a note or selection into English, German, French, Italian or Rumantsch. Undo the translation in one step.
-- Paste or drop files into notes. Notolith reuses files already in **Attachments** and updates links when you rename an attachment.
-- Drag checkboxes to reorder or nest tasks. **Ctrl+click** a link or image in the preview to edit its Markdown (**Cmd+click** on macOS).
-- Review affected backlinks before moving a note or nonempty folder to the system trash.
-- Resize the sidebar by dragging its edge. Notolith remembers the width and reveals the active note when you follow a link.
-- The interface is now available in French and Italian.
+- The **Medieval** theme now sets your notes on an oak desk with a folded paper sidebar, satin bookmarks, handwritten labels and hand-drawn checkboxes.
+- Clipped notes and AI conversations now appear on parchment with a folded corner in Medieval. Modern uses crisp edges and a softer shadow.
+- Context menus have compact title bars. Right-click another item to switch directly to its menu. Press **↓** or **↑** to start at the first or last action.
+- The caret follows the moving end of a selection. Clicking to the right of **×** on a completed task places the caret at the end of the line.
+- On Linux, libraries still open when the system runs out of file watches. Notolith checks for external changes once a minute until live watching is available on reopening.
+- On Windows, the splash screen opens without a border or rounded corners.
 
 ## Installation
 
