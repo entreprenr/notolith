@@ -568,6 +568,8 @@
     z-index: 2;
     top: 0;
     right: 10%;
+    transform-origin: top center;
+    rotate: 2deg;
     width: clamp(19px, 2.55cqw, 33px);
     height: clamp(42px, 10.6cqh, 86px);
     color: #f2d799;

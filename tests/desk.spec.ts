@@ -4119,17 +4119,28 @@ test('Medieval pinning adds a brass pin to the satin ribbon and keeps the sideba
   const ribbonStyle = () =>
     ribbon.evaluate((element) => {
       const fabric = getComputedStyle(element, '::before')
-      return { background: fabric.background, top: fabric.top, shadow: getComputedStyle(element).filter }
+      const ribbon = getComputedStyle(element)
+      return {
+        background: fabric.background,
+        top: fabric.top,
+        shadow: ribbon.filter,
+        rotate: ribbon.rotate,
+        origin: ribbon.transformOrigin,
+      }
     })
   for (const mode of ['Light', 'Dark']) {
     await selectTheme(page, 'Medieval', mode)
-    expect((await ribbonStyle()).background).not.toContain('ribbon-weave.svg')
+    const placeholder = await ribbonStyle()
+    expect(placeholder.background).not.toContain('ribbon-weave.svg')
+    expect(placeholder.rotate).toBe('2deg')
     await page.keyboard.press('ControlOrMeta+Shift+b')
     await expect(ribbon).toHaveAttribute('aria-pressed', 'true')
     const unpinned = await ribbonStyle()
     expect(unpinned.background).toContain('ribbon-weave.svg')
     expect(parseFloat(unpinned.top)).toBeLessThan(0)
     expect(unpinned.shadow).toContain('drop-shadow')
+    expect(unpinned.rotate).toBe(placeholder.rotate)
+    expect(unpinned.origin).toBe(placeholder.origin)
     await page.keyboard.press('ControlOrMeta+Shift+h')
     await expect(ribbon).toHaveAccessibleName('Remove bookmark and unpin')
     expect(await ribbonStyle()).toEqual(unpinned)
