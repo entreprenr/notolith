@@ -7,6 +7,12 @@
   }
 }
 @font-face {
+  font-family: 'Caveat';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./Caveat-Variable.ttf') format('truetype');
+}
+@font-face {
   font-family: 'UnifrakturMaguntia';
   font-display: swap;
   src: url('./UnifrakturMaguntia-Book.ttf') format('truetype');
@@ -412,12 +418,36 @@
     background-color: var(--panel);
     border-radius: 4px;
   }
-  html[data-theme='medieval'] nav small {
-    font-family: var(--folio);
-    font-size: 14px;
-    letter-spacing: 1.65px;
-    color: var(--labelInk);
-    font-weight: 700;
+  html[data-theme='medieval'] #librarySidebar nav {
+    container-type: inline-size;
+  }
+  html[data-theme='medieval'] #librarySidebar .line select,
+  html[data-theme='medieval'] #librarySidebar nav :is(.treeTop, #attachmentToggle, .sidebarLink) {
+    font:
+      700 21px/1.15 'Caveat',
+      var(--bookType);
+  }
+  html[data-theme='medieval'] #librarySidebar .line select {
+    padding-block: 0;
+  }
+  html[data-theme='medieval'] #librarySidebar nav :is(.treeTop, #attachmentToggle, .sidebarLink) {
+    font-size: clamp(18px, 11cqi, 21px);
+    overflow-wrap: anywhere;
+  }
+  html[data-theme='medieval'] #librarySidebar nav .count {
+    font:
+      600 18px/1.1 'Caveat',
+      var(--bookType);
+    white-space: nowrap;
+  }
+  @container (max-width: 185px) {
+    html[data-theme='medieval'] #librarySidebar nav :is(.treeTop, #attachmentToggle, .sidebarLink) {
+      gap: 4px;
+      padding-inline: 2px;
+    }
+    html[data-theme='medieval'] #librarySidebar nav :is(#attachmentToggle, .sidebarLink) {
+      padding-left: 19px;
+    }
   }
   html[data-theme='medieval'] nav .on,
   html[data-theme='medieval'] #prefMenu button[aria-selected='true'] {

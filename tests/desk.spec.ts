@@ -3583,6 +3583,50 @@ test('replace review, undo, search and attachments', async ({ page }) => {
   await expect(page.locator('.noteTitle')).toHaveText('Plan')
 })
 
+test('Medieval handwriting covers the switcher, top-level sidebar items and all sidebar counts', async ({
+  page,
+}) => {
+  await selectTheme(page, 'Medieval')
+  const switcher = page.getByRole('combobox', { name: 'Switch library' })
+  const section = page.locator('nav [data-section="all"]')
+  for (const label of [switcher, section, page.locator('#attachmentToggle')]) {
+    await expect(label).toHaveCSS('font-family', /Caveat/)
+  }
+  for (const count of await page.locator('nav .count').all()) {
+    await expect(count).toHaveCSS('font-family', /Caveat/)
+  }
+  for (const row of [
+    '[data-path="A.md"]',
+    '[data-path="Z.md"]',
+    '[data-tag="Team Work"]',
+    '[data-tag="Strategy"]',
+  ]) {
+    await expect(page.locator(`nav ${row} .treeLabel`)).toHaveCSS('font-family', 'system-ui')
+  }
+  expect(
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      return Array.from(document.fonts).some(
+        (font) => font.family === 'Caveat' && font.status === 'loaded',
+      )
+    }),
+  ).toBe(true)
+  await expect(page.locator('.noteTitle')).not.toHaveCSS('font-family', /Caveat/)
+
+  await switcher.click()
+  const picker = page.getByRole('listbox', { name: 'Switch library' })
+  await expect(picker.getByRole('option').first()).toHaveCSS('font-family', 'system-ui')
+  await page.keyboard.press('Escape')
+  await pressShortcut(page, 'settings')
+  await expect(page.getByRole('tab', { name: 'Themes' })).not.toHaveCSS('font-family', /Caveat/)
+  await page.keyboard.press('Escape')
+
+  await selectTheme(page, 'Modern')
+  await expect(switcher).not.toHaveCSS('font-family', /Caveat/)
+  await expect(section).not.toHaveCSS('font-family', /Caveat/)
+  await expect(section.locator('.count')).toHaveCSS('font-family', 'system-ui')
+})
+
 test('Medieval keeps the paper edges visible on resized and collapsed sidebars', async ({ page }) => {
   const sidebar = page.locator('aside')
   const divider = page.getByRole('separator', { name: 'Resize sidebar' })
@@ -3615,6 +3659,8 @@ test('Medieval keeps the paper edges visible on resized and collapsed sidebars',
     await page.mouse.up()
     await expect(sidebar).toHaveCSS('width', width + 'px')
     await expectPaperOnWood()
+    const attachments = sidebar.locator('#attachmentToggle')
+    expect(await attachments.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true)
     const margins = await sidebar.evaluate((panel) => {
       const sheet = getComputedStyle(panel, '::after')
       const trim = parseFloat(sheet.getPropertyValue('--paperTrim'))
