@@ -145,13 +145,25 @@
   }
   html[data-theme='medieval']
     .rendered
-    li:nth-child(3n + 2 of :has(> input, > :is(p, .taskLabel) > input)) {
+    li:nth-child(5n + 2 of :has(> input, > :is(p, .taskLabel) > input)) {
     --checkboxFrame: url('./checkbox-slanted.svg?no-inline');
     --checkmark: url('./checkmark-slanted.svg');
   }
-  html[data-theme='medieval'] .rendered li:nth-child(3n of :has(> input, > :is(p, .taskLabel) > input)) {
+  html[data-theme='medieval']
+    .rendered
+    li:nth-child(5n + 3 of :has(> input, > :is(p, .taskLabel) > input)) {
     --checkboxFrame: url('./checkbox-rounded.svg?no-inline');
     --checkmark: url('./checkmark-rounded.svg');
+  }
+  html[data-theme='medieval']
+    .rendered
+    li:nth-child(5n + 4 of :has(> input, > :is(p, .taskLabel) > input)) {
+    --checkboxFrame: url('./checkbox-tapered.svg?no-inline');
+    --checkmark: url('./checkmark-tapered.svg');
+  }
+  html[data-theme='medieval'] .rendered li:nth-child(5n of :has(> input, > :is(p, .taskLabel) > input)) {
+    --checkboxFrame: url('./checkbox-crossed.svg?no-inline');
+    --checkmark: url('./checkmark-crossed.svg');
   }
   html[data-theme='medieval'] :where(#root) input[type='checkbox'] {
     width: 1em;
