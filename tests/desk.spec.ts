@@ -7300,6 +7300,28 @@ test('only checked tasks in preview can be removed, including their nested lists
   await expect(remove).toHaveCount(0)
 })
 
+test('clicking beside a checked task in preview puts the caret at its source line end', async ({
+  page,
+}) => {
+  const tasks = ['- [x] First', '- [X] Finish **report**', '  - [x] Child', '- [x] Last', '  continued']
+  await replaceNoteBody(page, tasks)
+  const buttons = page.getByRole('button', { name: 'Remove task' })
+  for (const [index, distance, line] of [
+    [0, 60, tasks[0]],
+    [1, -2, tasks[1]],
+    [2, 2, tasks[2]],
+    [3, 60, tasks[4]],
+  ] as const) {
+    const bounds = (await buttons.nth(index).boundingBox())!
+    const x = bounds.x + (distance < 0 ? 0 : bounds.width) + distance
+    await page.mouse.click(x, bounds.y + bounds.height / 2)
+    await page.keyboard.type('!')
+    await expect(page.locator('.cm-activeLine')).toHaveText(line + '!')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+  }
+})
+
 test('removing the final checked task is undoable', async ({ page }) => {
   await replaceNoteBody(page, ['- [ ] Keep', '- [x] Done'])
   const remove = page.getByRole('button', { name: 'Remove task' })

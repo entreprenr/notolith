@@ -468,7 +468,7 @@ function alignCodePreview(block: HTMLElement, source: string) {
   if (code.textContent !== body) code.textContent = body
 }
 
-function addRemoveTaskButton(input: HTMLInputElement, remove: () => void) {
+function addRemoveTaskButton(input: HTMLInputElement, lineEnd: number, remove: () => void) {
   const label = input.parentElement!
   const nested = label.querySelector(':scope > :is(ul, ol, blockquote, pre, table, hr)')
   const last = nested ? nested.previousSibling : label.lastChild
@@ -486,6 +486,7 @@ function addRemoveTaskButton(input: HTMLInputElement, remove: () => void) {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'removeTask'
+  button.dataset.lineEnd = String(lineEnd)
   button.title = t('Remove task')
   button.setAttribute('aria-label', button.title)
   button.onclick = remove
@@ -508,18 +509,19 @@ function enableTasks(view: EditorView, block: HTMLElement, source: string) {
     (input) => input.closest('.rendered') === block,
   )
   if (!inputs.length) return
-  const tasks: { item: ListItem; marker: number }[] = []
+  const tasks: { item: ListItem; marker: number; lineEnd: number }[] = []
   markdownLanguage.parser.parse(source).iterate({
     enter(node) {
       if (node.name !== 'ListItem') return
       const item = node.node
-      const marker = item.getChild('Task')?.getChild('TaskMarker')
-      if (marker) tasks.push({ item, marker: marker.from + 1 })
+      const task = item.getChild('Task')
+      const marker = task?.getChild('TaskMarker')
+      if (task && marker) tasks.push({ item, marker: marker.from + 1, lineEnd: task.to })
     },
   })
   if (tasks.length !== inputs.length) return
   inputs.forEach((input, index) => {
-    const { item, marker } = tasks[index]
+    const { item, marker, lineEnd } = tasks[index]
     input.disabled = false
     input.onpointerdown = (event) => startTaskDrag(event, view, block, source, item)
     input.onchange = () => {
@@ -527,7 +529,7 @@ function enableTasks(view: EditorView, block: HTMLElement, source: string) {
       view.dispatch({ changes: { from, to: from + 1, insert: input.checked ? 'x' : ' ' } })
     }
     if (input.checked)
-      addRemoveTaskButton(input, () => {
+      addRemoveTaskButton(input, lineEnd, () => {
         const start = view.posAtDOM(block)
         removeTask(view, start + item.from, start + item.to)
       })
@@ -614,10 +616,26 @@ class Preview extends WidgetType {
   }
 }
 
+function checkedTaskEnd(target: Element, x: number, y: number) {
+  const item = target.closest('li')
+  if (!item) return
+  const button = item.querySelector<HTMLElement>('.removeTask')
+  if (!button || button.closest('li') !== item) return
+  const bounds = button.getBoundingClientRect()
+  const textEnd = bounds.left - parseFloat(getComputedStyle(button).marginInlineStart)
+  const center = bounds.top + bounds.height / 2
+  const height = parseFloat(getComputedStyle(item).lineHeight)
+  if (x >= Math.floor(textEnd) && Math.abs(y - center) <= height / 2)
+    return Number(button.dataset.lineEnd)
+}
+
 function pointerPosition(view: EditorView, { x, y }: { x: number; y: number }) {
-  const block = document.elementFromPoint(x, y)?.closest<HTMLElement>('.cm-content > .rendered')
-  if (block && view.contentDOM.contains(block)) {
+  const target = document.elementFromPoint(x, y)
+  const block = target?.closest<HTMLElement>('.cm-content > .rendered')
+  if (target && block && view.contentDOM.contains(block)) {
     const start = view.posAtDOM(block)
+    const taskEnd = checkedTaskEnd(target, x, y)
+    if (taskEnd !== undefined) return start + taskEnd
     for (const link of block.querySelectorAll<HTMLElement>('[data-link-start]')) {
       const edge = linkEdge(link, x, y)
       if (edge !== undefined) return start + edge

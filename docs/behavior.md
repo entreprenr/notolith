@@ -91,7 +91,7 @@ In the main preview, drag a checkbox up or down to reorder tasks. Drag right to 
 
 The task moves immediately with its continuation lines and children. Release to keep the change or press **Escape** to cancel. One undo reverses the whole drag.
 
-Click a checkbox to toggle just that task. Checking a parent leaves open subtasks readable. Use **×** after a checked task to remove it and its children. Clipped and embedded content is read-only.
+Click a checkbox to toggle just that task. Checking a parent leaves open subtasks readable. Click to the right of **×** to edit at the end of the checked line. Click **×** itself to remove the task and its children. Clipped and embedded content is read-only.
 
 Trailing spaces on the last list item stay editable without adding a blank line in preview. In the preview, checkboxes take the place of bullets. Task text, including wrapped lines and additional paragraphs, starts at the same position as ordinary list text. Long items can still wrap differently while editing.
 
