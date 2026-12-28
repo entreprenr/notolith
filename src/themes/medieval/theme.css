@@ -180,11 +180,40 @@
 }
 
 @media screen {
-  html[data-theme='medieval'] body {
+  html[data-theme='medieval'] body,
+  html[data-theme='medieval'] body::before {
+    /* Keep the same oak scan at native density when the window moves between displays. */
+    --deskGrain: image-set(
+      var(--oak) 1x,
+      var(--oak) 1.25x,
+      var(--oak) 1.5x,
+      var(--oak) 1.75x,
+      var(--oak) 2x,
+      var(--oak) 2.5x,
+      var(--oak) 3x,
+      var(--oak) 4x
+    );
     background:
       radial-gradient(ellipse at 58% 20%, #b4845224, transparent 78%),
-      var(--desk) var(--oak) center / cover;
+      var(--desk) var(--deskGrain) center repeat;
     background-blend-mode: normal, multiply;
+  }
+  /* Offset the knots without moving the vertical plank joints. */
+  html[data-theme='medieval'] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-position:
+      center,
+      center calc(50% + 293px);
+    mask-image: repeating-linear-gradient(
+      113deg,
+      transparent 0 60px,
+      black 330px 420px,
+      transparent 730px
+    );
   }
   html[data-theme='medieval'] :is(header, footer, main.browsing #fileBar) {
     color: var(--deskInk);

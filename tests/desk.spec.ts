@@ -3077,6 +3077,31 @@ test('attachments show creation dates before modified dates and sort each indepe
 test.describe('4K display at 200% scaling', () => {
   test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 })
 
+  test('Medieval tiles the desk at native resolution on wide displays', async ({ page }) => {
+    await selectTheme(page, 'Medieval')
+    await page.setViewportSize({ width: 2560, height: 720 })
+    const desk = await page.evaluate(async () => {
+      const style = getComputedStyle(document.body)
+      const oak = new Image()
+      oak.src = style.backgroundImage.match(/url\("([^"]+oak\.webp)"\)/)![1]
+      await oak.decode()
+      const tile = document.createElement('div')
+      tile.style.cssText = 'position: fixed; content: var(--deskGrain)'
+      document.body.append(tile)
+      const physicalWidth = tile.offsetWidth * devicePixelRatio
+      tile.remove()
+      return {
+        physicalWidth,
+        sourceWidth: oak.naturalWidth,
+        size: style.backgroundSize.split(', ').at(-1),
+        repeat: style.backgroundRepeat.split(', ').at(-1),
+      }
+    })
+    expect(desk.physicalWidth).toBe(desk.sourceWidth)
+    expect(desk.size).toBe('auto')
+    expect(desk.repeat).toBe('repeat')
+  })
+
   test('Medieval textures cover the book and attachment header at physical resolution', async ({
     page,
   }) => {
