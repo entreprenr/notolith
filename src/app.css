@@ -617,8 +617,15 @@ footer .ask {
 .noteBody .cm-focused .cm-activeLine {
   background: var(--activeLine, var(--hover));
 }
-.noteBody .selectionCaret {
-  border-left: 2px solid currentColor;
+.noteBody .cm-editor .selectionCaretLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.noteBody .selectionCaretLayer .selectionCaret {
+  position: absolute;
+  border-left: 1px solid currentColor;
 }
 .fileDropCaret {
   position: fixed;
@@ -626,7 +633,8 @@ footer .ask {
   pointer-events: none;
   border-left: 2px solid var(--ink);
 }
-.cm-editor .cm-scroller {
+.noteBody .cm-editor .cm-scroller {
+  position: relative;
   font: inherit;
   overflow: visible;
 }

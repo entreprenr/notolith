@@ -7488,6 +7488,45 @@ for (const modifier of ['ControlOrMeta', 'Alt'] as const) {
   })
 }
 
+async function expectCaretAtSelection(page: Page) {
+  await expect
+    .poll(() =>
+      page.locator('.selectionCaret').evaluate((caret) => {
+        const selection = window.getSelection()!
+        const range = document.createRange()
+        range.setStart(selection.focusNode!, selection.focusOffset)
+        range.collapse(true)
+        const endpoint = range.getBoundingClientRect()
+        const marker = caret.getBoundingClientRect()
+        return (
+          Math.abs(marker.left - endpoint.left) <= 1 &&
+          marker.top < endpoint.bottom &&
+          marker.bottom > endpoint.top
+        )
+      }),
+    )
+    .toBe(true)
+}
+
+test('mouse and keyboard selections keep the caret at the moving end of the text', async ({ page }) => {
+  await replaceNoteBody(page, ['First line', 'Second line', 'Third line', 'Last line'])
+  await page.addStyleTag({
+    content: '.cm-editor :is(.cm-scroller, .cm-layer, .cm-layer > *) { position: static }',
+  })
+  const paragraph = page.locator('.cm-content p')
+  const start = await textPosition(paragraph, 'First')
+  const end = await textPosition(paragraph, 'line')
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y)
+  await page.mouse.up()
+  await expectCaretAtSelection(page)
+  await page.keyboard.press('Shift+ArrowDown')
+  await expectCaretAtSelection(page)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.selectionCaret')).toHaveCount(0)
+})
+
 test('dragging from a preview selects Markdown across intervening blocks', async ({ page }) => {
   const lines = ['Start here', '', '- first', '- second', '', '```', 'code text', '```', 'Finish here']
   await replaceNoteBody(page, lines)
@@ -7709,6 +7748,7 @@ for (const count of [2, 3]) {
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
         count === 2 ? word : line,
       )
+      await expectCaretAtSelection(page)
       await page.keyboard.press('Escape')
     }
   })

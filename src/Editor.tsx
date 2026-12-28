@@ -667,6 +667,7 @@ const previewSelection = EditorView.mouseSelectionStyle.of((view, event) => {
 })
 
 const selectionCaret = layer({
+  class: 'selectionCaretLayer',
   above: true,
   update: (update) => update.selectionSet || update.docChanged || update.focusChanged,
   markers(view) {
