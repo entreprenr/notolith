@@ -8986,6 +8986,39 @@ async function enableAiActions(page: Page, answer: string) {
   await expect(page.getByRole('button', { name: 'Ask your library' })).toBeVisible()
 }
 
+test('the Medieval Ask your library clasp stays clickable as it presses down', async ({ page }) => {
+  await enableAiActions(page, 'Ready')
+  await selectTheme(page, 'Medieval')
+  const ask = page.getByRole('button', { name: 'Ask your library' })
+  const raised = (await ask.boundingBox())!
+  await page.mouse.move(raised.x + raised.width / 2, raised.y + 1)
+  await page.mouse.down()
+  expect((await ask.boundingBox())!.y).toBeGreaterThan(raised.y)
+  await page.mouse.up()
+  await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
+})
+
+test('the Medieval clasp clears the page counter with a long label and folds down to its icon', async ({
+  page,
+}) => {
+  await enableAiActions(page, 'Ready')
+  await selectTheme(page, 'Medieval', 'Dark')
+  await pressShortcut(page, 'settings')
+  await page.getByRole('tab', { name: 'General' }).click()
+  await page.getByLabel('Language').selectOption('fr')
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 600, height: 480 })
+  const ask = page.getByRole('button', { name: 'Interroger la bibliothèque' })
+  await expect(ask).toBeInViewport({ ratio: 1 })
+  await page.evaluate(() => document.fonts.ready)
+  const position = (await page.locator('#position').boundingBox())!
+  const labelled = (await ask.boundingBox())!
+  expect(labelled.x).toBeGreaterThan(position.x + position.width)
+  await page.setViewportSize({ width: 480, height: 480 })
+  await expect(ask.locator('svg')).toBeInViewport({ ratio: 1 })
+  expect((await ask.boundingBox())!.width).toBeLessThan(labelled.width)
+})
+
 function noteRequest(page: Page) {
   return page.evaluate(() => ({
     provider: sessionStorage.getItem('provider'),
