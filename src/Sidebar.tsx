@@ -41,12 +41,10 @@ export function arrow(event: React.KeyboardEvent, selector = 'button:not(:disabl
   if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return
   event.preventDefault()
   const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(selector))
-  buttons[
-    (buttons.indexOf(document.activeElement as HTMLElement) +
-      (event.key === 'ArrowDown' ? 1 : -1) +
-      buttons.length) %
-      buttons.length
-  ]?.focus()
+  const current = buttons.indexOf(document.activeElement as HTMLElement)
+  const down = event.key === 'ArrowDown'
+  const next = current < 0 ? (down ? 0 : -1) : (current + (down ? 1 : -1)) % buttons.length
+  buttons.at(next)?.focus()
 }
 
 function maximumSidebarWidth() {

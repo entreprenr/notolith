@@ -173,6 +173,7 @@ export function Attachments() {
                           dialog('references', {
                             path,
                             paths: sources,
+                            openedByPointer: event.detail > 0,
                             position: { x: event.clientX, y: event.clientY },
                           })
                         }}

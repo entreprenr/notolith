@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
@@ -21,6 +22,7 @@ import { Recovery } from './Recovery'
 import { Dialogs } from './Dialogs'
 import { context, eligible, fullscreen, hint, label, run, shortcuts } from './commands'
 import {
+  dismiss,
   errorText,
   lang,
   listing,
@@ -304,10 +306,16 @@ document.addEventListener('focusin', () => {
 })
 document.addEventListener('contextmenu', (event) => {
   if (!state().ready) return
-  const element = event.target as HTMLElement
-  if (state().dialogs.length || element.closest('.sideSheet,textarea,input')) return
+  let element = event.target as Element | null
+  if (element?.closest('dialog.popup')) {
+    event.preventDefault()
+    if (element.closest('#actions')) return
+    flushSync(dismiss)
+    element = document.elementFromPoint(event.clientX, event.clientY)
+  }
+  if (!element || state().dialogs.length || element.closest('.sideSheet,textarea,input')) return
   event.preventDefault()
-  context(element, event.clientX, event.clientY)
+  context(element, { openedByPointer: true, position: { x: event.clientX, y: event.clientY } })
 })
 let hold = 0
 document.addEventListener('pointerdown', (event) => {
@@ -316,7 +324,7 @@ document.addEventListener('pointerdown', (event) => {
   hold = window.setTimeout(() => {
     if (element.closest('.addTag,.addField')) element.closest<HTMLElement>('button')?.focus()
     else if (!element.closest('.sideSheet,input,textarea'))
-      context(element, event.clientX, event.clientY)
+      context(element, { openedByPointer: true, position: { x: event.clientX, y: event.clientY } })
   }, 550)
 })
 for (const type of ['pointermove', 'pointerup', 'pointercancel'])

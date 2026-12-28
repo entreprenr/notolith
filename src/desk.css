@@ -1146,7 +1146,8 @@ nav [data-tag].dropTarget {
   z-index: 15;
   width: min(348px, calc(100vw - 16px));
   overscroll-behavior: contain;
-  padding: 6px;
+  --menuPadding: 6px;
+  padding: var(--menuPadding);
   max-height: calc(100dvh - 16px);
   overflow: auto;
   border-radius: 12px;
@@ -1156,14 +1157,17 @@ nav [data-tag].dropTarget {
     0 9px 36px var(--mediumShadow, #1d322531),
     0 2px 5px var(--faintShadow, #1d322512);
 }
-#actions strong {
+#actions > strong {
   display: block;
-  margin: 7px 10px 9px;
+  margin: calc(-1 * var(--menuPadding)) calc(-1 * var(--menuPadding)) 4px;
+  padding: 3px 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 13px system-ui;
+  text-align: center;
+  font: 400 11px/15px system-ui;
   color: var(--secondary);
+  background: color-mix(in srgb, var(--ink) 6%, var(--panel));
 }
 #actions button {
   width: 100%;

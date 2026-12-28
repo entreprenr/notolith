@@ -50,6 +50,7 @@ export type Dialog = Target & {
   translation?: TranslationRequest
   restoreFocus?: () => void
   position?: { x: number; y: number }
+  openedByPointer?: boolean
 }
 const empty: Snapshot = { revision: '', notes: {}, attachments: {}, folders: {}, errors: [] }
 type State = {

@@ -792,6 +792,64 @@ test('note and manual tag menus and dialogs name the item being renamed', async 
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Strategy')
 })
 
+test('context menus keep long titles in a compact centered bar', async ({ page }) => {
+  const title = 'A long note title '.repeat(6).trim()
+  await page.locator('.noteTitle').click()
+  await page.locator('.titleField').fill(title)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.noteTitle')).toHaveText(title)
+  const menu = page.getByRole('menu')
+  const bar = menu.locator('> strong')
+  for (const theme of ['Modern', 'Medieval']) {
+    await selectTheme(page, theme)
+    await page.locator('.noteTitle').click({ button: 'right' })
+    await expect(bar).toHaveText(title)
+    await expect(bar).toHaveCSS('text-align', 'center')
+    await expect(bar).toHaveCSS('font-weight', '400')
+    await expect(bar).toHaveCSS('text-overflow', 'ellipsis')
+    const bounds = (await bar.boundingBox())!
+    expect(bounds.height).toBeLessThanOrEqual(22)
+    expect(bounds.y - (await menu.boundingBox())!.y).toBeLessThanOrEqual(2)
+    await menu.locator('[data-action="copy"]').click()
+    await expect(bar).toHaveText(title)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('pointer menus wait for arrow navigation and reopen on the new target', async ({ page }) => {
+  const menu = page.getByRole('menu')
+  const items = page.getByRole('menuitem')
+  const other = (await page.locator('nav [data-path="Z.md"]').boundingBox())!
+  const x = Math.floor(other.x + 20)
+  const y = Math.floor(other.y + other.height / 2)
+  await page.locator('.noteTitle').click({ button: 'right' })
+  await expect(menu).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(items.first()).toBeFocused()
+  await menu.locator('[data-action="copy"]').click()
+  await expect(menu).toBeFocused()
+  await page.evaluate(() => {
+    document.addEventListener(
+      'contextmenu',
+      (event) => {
+        document.body.toggleAttribute('data-prevented', event.defaultPrevented)
+      },
+      { once: true },
+    )
+  })
+  await page.mouse.click(x, y, { button: 'right' })
+  await expect(page.locator('body')).toHaveAttribute('data-prevented', '')
+  await expect(menu.locator('> strong')).toHaveText('Z')
+  await expect(menu).toBeFocused()
+  expect((await menu.boundingBox())!.x).toBe(x)
+  await page.keyboard.press('ArrowUp')
+  await expect(items.last()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(page.locator('nav [data-path="Z.md"]')).toBeFocused()
+})
+
 test('a note context menu adds a tag to that note until the last use is removed', async ({ page }) => {
   const strategy = page.locator('nav [data-tag="Strategy"]')
   await page.locator('nav [data-path="Z.md"]').click({ button: 'right' })

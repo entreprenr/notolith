@@ -152,11 +152,15 @@ export function target(element: Element | null): Partial<Dialog> {
       row,
   }
 }
-export function context(element: HTMLElement, x?: number, y?: number) {
+export function context(element: Element, trigger?: Pick<Dialog, 'openedByPointer' | 'position'>) {
   const options = target(element)
   if (!options.path && !options.tag && !options.section) return
   const rect = element.getBoundingClientRect()
-  dialog('menu', { ...options, position: { x: x ?? rect.left, y: y ?? rect.bottom } })
+  dialog('menu', {
+    ...options,
+    position: { x: rect.left, y: rect.bottom },
+    ...trigger,
+  })
 }
 export function toggleSidebar() {
   if (state().full) void fullscreen()
@@ -361,7 +365,11 @@ export function run(id: string, options: Partial<Dialog> = {}) {
       pdf: { note: current(path)!, controller: new AbortController() },
     })
   if (['delete', 'rename', 'move', 'copy', 'property', 'replace'].includes(id))
-    return dialog(id, { path, origin: options.origin ?? (document.activeElement as HTMLElement) })
+    return dialog(id, {
+      path,
+      openedByPointer: options.openedByPointer,
+      origin: options.origin ?? (document.activeElement as HTMLElement),
+    })
 }
 export function emptyFolder(directory: string) {
   const info = state().snapshot.folders[directory]

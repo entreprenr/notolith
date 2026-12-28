@@ -186,7 +186,7 @@ function Tags({ note }: { note: Note }) {
               data-chip="yes"
               data-tag={tag}
               data-directory={folder ? parent(note.path) : undefined}
-              onClick={(event) => context(event.currentTarget)}
+              onClick={(event) => context(event.currentTarget, { openedByPointer: event.detail > 0 })}
             >
               {folder ? <Folder /> : <Tag />}
               <span>{tag}</span>
@@ -303,7 +303,11 @@ function Properties({ note }: { note: Note }) {
     <div className="detailGroup fields">
       <div className="detailLabel">
         {t('Properties')}
-        <button className="addField" {...hint('property')} onClick={() => run('property')}>
+        <button
+          className="addField"
+          {...hint('property')}
+          onClick={(event) => run('property', { openedByPointer: event.detail > 0 })}
+        >
           <Plus />
         </button>
       </div>

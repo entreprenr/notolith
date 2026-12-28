@@ -159,6 +159,7 @@ function Menu({ item }: { item: Dialog }) {
   const translateLabel = target?.selection ? 'Translate selection' : 'Translate note'
   const menu = useRef<HTMLDivElement>(null)
   const returnTo = useRef('')
+  const pointerMenu = useRef(item.openedByPointer)
   useLayoutEffect(() => {
     if (kind === 'property') return
     const element = menu.current!
@@ -175,7 +176,8 @@ function Menu({ item }: { item: Dialog }) {
     const previous = returnTo.current
     returnTo.current = ''
     const first = previous ? `[data-action="${previous}"]` : 'button:not(:disabled, [data-back])'
-    element.querySelector<HTMLElement>(first)?.focus()
+    if (pointerMenu.current) element.focus()
+    else element.querySelector<HTMLElement>(first)?.focus()
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', place)
@@ -216,6 +218,7 @@ function Menu({ item }: { item: Dialog }) {
     }
   }
   function back() {
+    pointerMenu.current = false
     returnTo.current = submenu
     setSubmenu(submenu === 'translate' ? 'ai' : '')
   }
@@ -229,6 +232,7 @@ function Menu({ item }: { item: Dialog }) {
       id="actions"
       ref={menu}
       role="menu"
+      tabIndex={-1}
       onKeyDown={(event) => {
         arrow(event)
         if (submenu && kind === 'menu' && ['Escape', 'ArrowLeft'].includes(event.key)) {
@@ -349,8 +353,11 @@ function Menu({ item }: { item: Dialog }) {
                 (id === 'clearAttachments' && !attachmentUsage().unused.length) ||
                 ((id === 'ai' || submenu === 'ai') && !!assistantAction)
               }
-              onClick={() => {
-                if (nested) return setSubmenu(id)
+              onClick={(event) => {
+                if (nested) {
+                  pointerMenu.current = event.detail > 0
+                  return setSubmenu(id)
+                }
                 dismiss()
                 void run(id, item)
               }}
@@ -1422,8 +1429,12 @@ function Modal({ item }: { item: Dialog }) {
         : kind === 'property'
           ? anchorPropertyMenu(element)
           : undefined
-    element.querySelector<HTMLElement>('[data-initial]')?.focus()
-    if (menu) element.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
+    const initial = menu
+      ? item.openedByPointer
+        ? '#actions'
+        : 'button:not(:disabled)'
+      : '[data-initial]'
+    element.querySelector<HTMLElement>(initial)?.focus()
     return () => {
       stopPositioning?.()
       element.close()
