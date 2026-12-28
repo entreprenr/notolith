@@ -264,8 +264,11 @@
   }
   html[data-theme='medieval'] aside {
     isolation: isolate;
-    padding-right: 26px;
-    padding-bottom: 14px;
+    --paperInset: 11px;
+    --paperPadding: 14px;
+    --paperTrim: 5px;
+    padding-inline: var(--paperPadding) calc(var(--paperPadding) + var(--paperInset) + var(--paperTrim));
+    padding-bottom: 48px;
     border-right-color: #1d0c06;
     background-image: var(--oak);
     background-size: max(270%, 115dvh);
@@ -288,18 +291,34 @@
     background: linear-gradient(90deg, transparent, #14070199);
   }
   html[data-theme='medieval'] aside::after {
-    inset: 0 12px 8px 0;
-    background: url('./sidebar-paper.webp') right bottom / max(106%, 48dvh) max(106%, 560px) no-repeat;
-    filter: var(--sidebarPaperTone) drop-shadow(1px 2px 2px #180900bb);
+    --cut: calc(100% - var(--paperTrim));
+    inset: -32px var(--paperInset) 8px -32px;
+    border-image: url('./sidebar-paper.webp') 0 180 180 0 fill / 0 54px 54px 0;
+    clip-path: polygon(
+      0 0,
+      var(--cut) 0,
+      calc(var(--cut) - 1px) 19%,
+      calc(var(--cut) + 0.5px) 35%,
+      var(--cut) 53%,
+      calc(var(--cut) - 1px) 76%,
+      var(--cut) var(--cut),
+      62% calc(var(--cut) - 1px),
+      39% var(--cut),
+      0 calc(var(--cut) - 1px)
+    );
+    filter: var(--sidebarPaperTone);
   }
   html[data-theme='medieval'] aside.closed {
-    padding-right: 8px;
+    --paperInset: 6px;
+    --paperTrim: 3px;
+    --paperPadding: 0px;
+    padding-bottom: 34px;
   }
   html[data-theme='medieval'] aside.closed::before {
     width: 6px;
   }
   html[data-theme='medieval'] aside.closed::after {
-    right: 5px;
+    border-image-width: 0 32px 32px 0;
   }
   html[data-theme='medieval'] #fileBar label {
     border-color: var(--edge);

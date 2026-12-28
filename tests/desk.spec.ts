@@ -3591,7 +3591,7 @@ test('Medieval keeps the paper edges visible on resized and collapsed sidebars',
     const paper = await sidebar.evaluate((panel) => {
       const style = getComputedStyle(panel, '::after')
       return {
-        image: style.backgroundImage,
+        image: style.borderImageSource,
         right: parseFloat(style.right),
         bottom: parseFloat(style.bottom),
       }
@@ -3610,6 +3610,19 @@ test('Medieval keeps the paper edges visible on resized and collapsed sidebars',
     await page.mouse.up()
     await expect(sidebar).toHaveCSS('width', width + 'px')
     await expectPaperOnWood()
+    const margins = await sidebar.evaluate((panel) => {
+      const sheet = getComputedStyle(panel, '::after')
+      const trim = parseFloat(sheet.getPropertyValue('--paperTrim'))
+      const paperRight = panel.clientWidth - parseFloat(sheet.right) - trim
+      return ['.tools', '.line', 'nav .treeTop'].map((selector) => {
+        const bounds = panel.querySelector(selector)!.getBoundingClientRect()
+        return { left: bounds.left, right: paperRight - bounds.right }
+      })
+    })
+    for (const { left, right } of margins) {
+      expect(left).toBeGreaterThanOrEqual(12)
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1)
+    }
     await page.locator('#sidebar').click()
     await expect(sidebar).toHaveCSS('width', '62px')
     await expectPaperOnWood()
